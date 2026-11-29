@@ -3756,3 +3756,7 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 @container pb (max-width: 520px) { .pc-catbtn { font-size: 14px; padding-left: 14px; } }
 /* 시술 구성 표 머리: 긴 프로그램 이름 대신 '왼쪽 카드 / 오른쪽 카드'(2026-11-29 사용자 그림 — 어떤 두 프로그램이든 머리가 길어지지 않게), 연한 회색 둥근 칸 */
 .pct thead th .pct-side { display: block; padding: 12px 8px; border-radius: 10px; background: #f1f3f5; font-size: 17px; font-weight: 700; color: #1f2328; white-space: nowrap; }
+/* 카드 A / B 작은 표시 · 표 머리와 아래 설명은 PROGRAM A / PROGRAM B(2026-11-29 사용자 — '왼쪽 카드·오른쪽 카드' 대신 통일) */
+.pcz-ab { align-self: flex-start; display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 6px; background: #f1f3f5; color: #6b7280; font-size: 13px; font-weight: 700; letter-spacing: .02em; margin-bottom: -6px; }
+.pcz-abl { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 700; letter-spacing: .12em; color: #9aa0a8; }
+.pct thead th .pct-side { letter-spacing: .06em; }

@@ -127,6 +127,7 @@ export function ProgramCompare() {
       <header className="pcz-title">{eng && <small>{eng} PROGRAM</small>}<h3><i />{category} 프로그램 비교<i /></h3></header>
       <div className="pcz-two">
         {pair.map((p, i) => <div key={i} className={`pcz-card ${i ? "is-b" : "is-a"}`}>
+          <span className="pcz-ab">{i ? 'B' : 'A'}</span>
           {(() => { const plain = p && p.id !== LENTIGO_ID && !(lmode && addN(p)); const [nm, doc] = plain ? docSplit(p!.name) : ['', '']; return <div className="pcz-namebox"><ProgramPicker label={`프로그램 ${i + 1}`} value={sel[i]} onChange={v => choose(i as 0 | 1, v)} show={svName} options={(i ? listB : listA).map(x => ({ id: x.id, name: x.name }))} extra={boosters.length ? boostExtra(boosters, boost[i], v => setBoost(o => { const n: [string, string] = [o[0], o[1]]; n[i] = v; return n; })) : undefined}><b>{plain ? nameView(nm) : title(p, true)}</b></ProgramPicker>
           {doc ? <small className="pcz-doc">{doc}</small> : null}
           {(p as (Program & { boost?: string }) | undefined)?.boost ? <small className="pcz-boostname">+ {(p as Program & { boost?: string }).boost}</small> : null}</div>; })()}
@@ -153,7 +154,7 @@ export function ProgramCompare() {
           <label className="pc-only"><input type="checkbox" checked={onlyDiff} onChange={e => setOnlyDiff(e.target.checked)} /> 차이만 보기</label></div>
         <table className="pct">
           <colgroup><col className="pct-n" /><col /><col className="pct-n" /></colgroup>
-          <thead><tr><th className="is-a"><span className="pct-side">왼쪽 카드</span></th><th>시술 항목</th><th className="is-b"><span className="pct-side">오른쪽 카드</span></th></tr></thead>
+          <thead><tr><th className="is-a"><span className="pct-side">PROGRAM A</span></th><th>시술 항목</th><th className="is-b"><span className="pct-side">PROGRAM B</span></th></tr></thead>
           <tbody>
             {rows.map((r, k) => <tr key={k} className={rowDiff(r) ? "is-d" : undefined}>{tcell(r.a, r.b)}<th scope="row">{lmode && r.name === PICO_ROW ? `${r.name} (흑자 제거)` : r.name}</th>{tcell(r.b, r.a)}</tr>)}
             {!rows.length && <tr><td colSpan={3} className="is-empty">구성 같음</td></tr>}
@@ -161,7 +162,7 @@ export function ProgramCompare() {
         </table>
       </section> : null}
       {pair.some(p => p?.desc) && <section className="pcz-box pcz-desc pcz-desc2">
-        {pair.map((p, i) => <div key={i} className={i ? "is-b" : "is-a"}><h5>{noItems && p?.line ? <>{nameParts(p.name.replace(/\s*\([^()]*\)$/, ''))} <span className="pc-nw">{p.line}</span></> : title(p)}</h5>{p?.desc ? descView(p.desc, noItems) : <p className="is-empty">—</p>}</div>)}
+        {pair.map((p, i) => <div key={i} className={i ? "is-b" : "is-a"}><span className="pcz-abl">PROGRAM {i ? 'B' : 'A'}</span><h5>{noItems && p?.line ? <>{nameParts(p.name.replace(/\s*\([^()]*\)$/, ''))} <span className="pc-nw">{p.line}</span></> : title(p)}</h5>{p?.desc ? descView(p.desc, noItems) : <p className="is-empty">—</p>}</div>)}
       </section>}
     </div>
   </div>;
