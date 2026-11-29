@@ -184,8 +184,10 @@ export function MonthReport({ a, b, ly, book, team = [] }: { a: MonthRep; b: Mon
       <BankTable list={list} />
       <h4 className="iv-paysub">결제 요약</h4>
       {(() => { const bal = list.reduce((x, p) => x + (p.bal_used || 0), 0), why = list.find(p => p.bal_used)?.bal_used ? balLabel(list.find(p => p.bal_used)!) : '';
-        return <div className="iv-scroll"><table className="iv-form-tbl"><thead><tr><th className="c">결제 완료</th><th className="c">결제 예정</th>{bal > 0 && <th className="c">{why}</th>}{a.pay_leader ? <th className="c">팀장 결제</th> : null}<th className="c">합 계</th></tr></thead>
-          <tbody><tr><td className="num is-done">{won(a.pay_done || 0)}</td><td className="num is-due">{won(a.pay_due || 0)}</td>{bal > 0 && <td className="num">{won(bal)}</td>}{a.pay_leader ? <td className="num iv-leader-amt">{won(a.pay_leader)}</td> : null}<td className="num"><b>{won(hospitalSum(list))}</b></td></tr></tbody></table></div>; })()}
+        // 2026-11-29 사용자 1안: 계산 순서대로 구매 금액 | 잔액 차감 | 합계 | 결제 완료 | 결제 예정 (차감이 있을 때만 앞 두 칸)
+        const total = hospitalSum(list);
+        return <div className="iv-scroll"><table className="iv-form-tbl"><thead><tr>{bal > 0 && <><th className="c">구매 금액</th><th className="c">{why}</th></>}<th className="c">합 계</th><th className="c">결제 완료</th><th className="c">결제 예정</th>{a.pay_leader ? <th className="c">팀장 결제</th> : null}</tr></thead>
+          <tbody><tr>{bal > 0 && <><td className="num">{won(total + bal)}</td><td className="num">−{won(bal)}</td></>}<td className="num"><b>{won(total)}</b></td><td className="num is-done">{won(a.pay_done || 0)}</td><td className="num is-due">{won(a.pay_due || 0)}</td>{a.pay_leader ? <td className="num iv-leader-amt">{won(a.pay_leader)}</td> : null}</tr></tbody></table></div>; })()}
     </Block>; })()}
     <p className="iv-foot">출력 {new Date().toLocaleString('ko-KR')}</p>
   </article>;
