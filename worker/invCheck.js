@@ -46,11 +46,20 @@ export async function fixCheck(db) {
     after.push({ item_id: p.id, item: it.name, status: applied ? 'applied' : 'skipped', records: before, expected: p.expect.length });
   }
   // ③ 0보다 적은 재고
+  // ④ 취소한 입고인데 재고 증감이 남은 기록 · ⑤ 한 주문에 돈 나간 기록이 둘 이상(2026-11-29 사용자 '입고 취소했는데 재고 그대로·결제 중복 확인')
+  let cancel = [], dupPay = [];
+  try {
+    cancel = (await all(db, `SELECT t.date, i.name AS item FROM inv_tx t JOIN inv_items i ON i.id = t.item_id
+      WHERE t.deleted_at IS NULL AND t.cancelled_at IS NOT NULL AND (abs(coalesce(t.hospital_delta, 0)) > 0.0005 OR abs(coalesce(t.vendor_delta, 0)) > 0.0005) ORDER BY t.date`));
+    dupPay = (await all(db, `SELECT min(t.date) AS date, i.name AS item, count(*) AS n FROM inv_tx t JOIN inv_items i ON i.id = t.item_id
+      WHERE t.deleted_at IS NULL AND t.order_id IS NOT NULL AND t.kind IN ('in', 'prepaid_buy') AND coalesce(t.amount, 0) > 0
+      GROUP BY t.order_id HAVING count(*) > 1 ORDER BY min(t.date)`));
+  } catch { /* 예전 표(칸 없음) */ }
   const ledger = items.filter(it => Number(it.hospital_stock) < 0 || Number(it.vendor_stock) < 0).map(it => ({ item: it.name, hospital: r3(it.hospital_stock), vendor: r3(it.vendor_stock) }));
   return {
     imported,
     fixes: { dailyfix1: !!meta.dailyfix1, dailyfix2: !!meta.dailyfix2, dailyfix3: !!meta.dailyfix3, oldafter1: fixes.includes('oldafter1'), daily_next: Number(meta.dailyfix1_next || 0) },
-    daily, after, ledger,
-    ok: daily.wrong.length === 0 && after.every(a => a.status === 'applied') && ledger.length === 0,
+    daily, after, ledger, cancel, dupPay,
+    ok: daily.wrong.length === 0 && after.every(a => a.status === 'applied') && ledger.length === 0 && !cancel.length && !dupPay.length,
   };
 }

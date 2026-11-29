@@ -3785,3 +3785,15 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .pcs-row.is-none > span { color: #b8bdc4; }
 .pcs-empty { margin: 12px 0 4px; text-align: center; color: #9aa0a8; font-size: 15px; }
 @container sfw (max-width: 520px) { .pcs-col { padding: 0 10px; } .pcs-row { font-size: 15px; } .pcs-row > b { font-size: 16px; } }
+
+/* 숫자 점검(2026-11-29 사용자 시안 2): 월말보고서 맨 위 흰 카드 한 장, 다 맞으면 한 줄 */
+.sf-wrap .iv-check { background: #fff; border: 1px solid #e1e4e8; border-radius: 12px; padding: 14px 18px; margin: 0 0 16px; }
+.sf-wrap .iv-check-head { display: flex; align-items: center; gap: 10px; }
+.sf-wrap .iv-check-head b { font-size: 16px; font-weight: 700; }
+.sf-wrap .iv-check-head small { color: #7d838b; font-size: 13px; }
+.sf-wrap .iv-check-head .sf-btn { margin-left: auto; }
+.sf-wrap .iv-check-ic { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; background: #f1f3f5; color: #9aa0a8; flex: none; }
+.sf-wrap .iv-check-ic.is-ok { background: #e9f3ec; color: #3f7a58; }
+.sf-wrap .iv-check-ic.is-bad { background: #fbeceb; color: #c2504a; }
+.sf-wrap .iv-check ul { list-style: none; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid #eef1f4; display: grid; gap: 6px; font-size: 15px; line-height: 1.5; }
+.sf-wrap .iv-check li::before { content: '·'; color: #c2504a; font-weight: 700; margin-right: 8px; }

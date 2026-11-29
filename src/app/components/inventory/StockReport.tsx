@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LoadingBox } from '../Feedback';
+import { checkLines, type FixCheck } from '../../numCheck';
 import { announceInventory, fmtQty, invGet, invSend, shiftMonth, subscribeInventory, todayLocal } from '../../inventoryApi';
 import { askConfirm } from '../AlertDialog';
 import { InvThumb, Seg, errText } from './shared';
@@ -127,8 +128,24 @@ export function StockReport() {
         : <label className="sf-input"><span>연도</span><input type="number" value={year} onChange={e => setYear(e.target.value)} /></label>}
         <button type="button" className="sf-btn is-primary" onClick={() => window.print()}>PDF로 저장·인쇄</button></div></div>
     {error && <p className="sf-hint is-warn">{error}</p>}
+    {tab === 'month' && rep ? <NumCheck rep={rep.a} tick={tick} /> : null}
     {tab === 'month' ? (rep ? <MonthReport a={rep.a} b={rep.b} ly={rep.ly} book={book} team={monthTeam} /> : <LoadingBox />) : (yr ? <YearReport year={year} months={yr} team={team || []} book={book} prev={prev} /> : <LoadingBox />)}
   </div>;
+}
+
+// 숫자 점검(2026-11-29 사용자 시안 2, 월말보고서 맨 위, 인쇄 안 됨): 다 맞으면 한 줄, 틀린 곳만 쉬운 말로 — 고치지 않고 보여 주기만
+function NumCheck({ rep, tick }: { rep: MonthRep; tick: number }) {
+  const [chk, setChk] = useState<FixCheck | null>(null), [at, setAt] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(false);
+  const run = () => { setBusy(true); setErr(false); invGet('/fix-check').then((r: FixCheck) => { setChk(r); setAt(new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })); }, () => setErr(true)).finally(() => setBusy(false)); };
+  useEffect(run, [tick]);
+  const lines = chk ? checkLines(chk, rep) : [];
+  return <section className="iv-check iv-noprint">
+    <div className="iv-check-head"><span className={`iv-check-ic ${!chk ? '' : lines.length ? 'is-bad' : 'is-ok'}`}>{!chk ? '' : lines.length ? '!' : '✓'}</span>
+      <b>{err ? '숫자를 확인하지 못했어요' : !chk ? '숫자 확인 중' : lines.length ? `확인할 곳 ${lines.length}곳` : '숫자가 모두 맞아요'}</b>
+      {at && <small>{at} 확인</small>}
+      <button type="button" className="sf-btn" disabled={busy} onClick={run}>다시 확인</button></div>
+    {lines.length ? <ul>{lines.map((t, i) => <li key={i}>{t}</li>)}</ul> : null}
+  </section>;
 }
 
 export const won = (v: number) => `${Math.round(v).toLocaleString('ko-KR')}원`;
