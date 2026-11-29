@@ -3767,3 +3767,6 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 /* 지난 기록 넣기(2026-11-29 사용자 '1~5월 거래명세서 지난 기록용') — 전체 입출고 위 작은 버튼, 글자 길이만큼 */
 .iv-past-btn { margin-left: auto; cursor: pointer; font-size: 13px; padding: 0 12px; min-height: 32px; display: inline-flex; align-items: center; }
 
+
+/* 확인 내용 칸 이름 = 탭(2026-11-29 사용자 1안 '구분가게 탭으로') — 월말·연말 모두, 연한 청회색 알약 + 청회색 글자 */
+.sf-wrap .iv-tiles > div > dt { align-self: flex-start; display: inline-block; padding: 3px 10px; border-radius: 999px; background: #ecf1f6; color: #44617c; font-weight: 600; font-size: 12.5px; line-height: 18px; white-space: nowrap; }
