@@ -128,7 +128,7 @@ export function ProgramCompare() {
       <div className="pcz-two">
         {pair.map((p, i) => <div key={i} className={`pcz-card ${i ? "is-b" : "is-a"}`}>
           <span className="pcz-ab">{i ? 'B' : 'A'}</span>
-          {(() => { const plain = p && p.id !== LENTIGO_ID && !(lmode && addN(p)); const [nm, doc] = plain ? docSplit(p!.name) : ['', '']; return <div className="pcz-namebox"><ProgramPicker label={`프로그램 ${i + 1}`} value={sel[i]} onChange={v => choose(i as 0 | 1, v)} show={svName} options={(i ? listB : listA).map(x => ({ id: x.id, name: x.name, ...(LINE_GROUP.has(category) ? { cat: x.line ?? '' } : {}) }))} extra={boosters.length ? boostExtra(boosters, boost[i], v => setBoost(o => { const n: [string, string] = [o[0], o[1]]; n[i] = v; return n; })) : undefined}><b>{plain ? nameView(nm) : title(p, true)}</b></ProgramPicker>
+          {(() => { const plain = p && p.id !== LENTIGO_ID && !(lmode && addN(p)); const [nm, doc] = plain ? docSplit(p!.name) : ['', '']; return <div className="pcz-namebox"><ProgramPicker label={`프로그램 ${i + 1}`} value={sel[i]} onChange={v => choose(i as 0 | 1, v)} show={svName} options={pickOpts(category, i ? listB : listA)} extra={boosters.length ? boostExtra(boosters, boost[i], v => setBoost(o => { const n: [string, string] = [o[0], o[1]]; n[i] = v; return n; })) : undefined}><b>{plain ? nameView(nm) : title(p, true)}</b></ProgramPicker>
           {doc ? <small className="pcz-doc">{doc}</small> : null}
           {(p as (Program & { boost?: string }) | undefined)?.boost ? <small className="pcz-boostname">+ {(p as Program & { boost?: string }).boost}</small> : null}</div>; })()}
           {p?.id === LENTIGO_ID ? <div className="pcz-note">
@@ -310,6 +310,14 @@ const nameParts = (n?: string) => (n ? n.split(/\s+(?=\+\s|\()/).map((t, k) => <
 const itemText = (i: { qty: number | null; label?: string }) => (i.qty != null ? `${i.qty}회` : i.label || '포함');
 // 고르기 팝업 맨 위 묶음을 라인으로 나누는 탭(2026-11-29 제모 — 신체 / 신체 패키지 / 여성 얼굴 / 남성 얼굴)
 const LINE_GROUP = new Set(['제모']);
+// 제모는 남성 / 여성 / 신체 세 묶음(2026-11-29 사용자 '남,녀,신체로 나눠줘'): 라인 이름에 남성·여성이 들면 그쪽, 나머지(신체·신체 패키지)는 신체
+const SEX_GROUPS = ['남성', '여성', '신체'];
+const sexGroup = (line: string) => line.includes('남성') ? '남성' : line.includes('여성') ? '여성' : '신체';
+function pickOpts(category: string, list: { id: string; name: string; line?: string | null }[]) {
+  if (!LINE_GROUP.has(category)) return list.map(x => ({ id: x.id, name: x.name }));
+  const opts = list.map(x => ({ id: x.id, name: x.name, cat: sexGroup(x.line ?? '') }));
+  return opts.map((o, k) => ({ o, k })).sort((a, b) => SEX_GROUPS.indexOf(a.o.cat) - SEX_GROUPS.indexOf(b.o.cat) || a.k - b.k).map(x => x.o);
+}
 const CAT_EN: Record<string, string> = { 제모: 'HAIR REMOVAL', 색소: 'PIGMENT', 홍조: 'REDNESS', 여드름: 'ACNE', 흉터: 'SCAR', 모공: 'PORE', 리프팅: 'LIFTING', 스킨부스터: 'SKIN BOOSTER', 보톡스: 'BOTOX', 필러: 'FILLER', 이벤트: 'EVENT' };
 
 // 가격표 [편집] 아래: 고른 탭(이름 = category)의 라인 · 프로그램 자료 — 추가·수정·삭제
