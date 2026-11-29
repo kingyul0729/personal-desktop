@@ -286,7 +286,7 @@ export function PrepaidPanel({ input, onChange, method, onMethod, pad }: { input
   </div>;
 }
 
-// 단가표 탭(2026-11-29 사용자 시안 m2): 오프화이트 #F8F8F7 · 딥 차콜 #18181B, 920px 가운데 2단, 멘트·복사·원 단위 줄 없음.
+// 단가표 탭(2026-11-29 사용자 시안 m2): 차가운 무채색 #F6F7F9 · #1B1F27(2026-11-29 누런 화면 보완), 920px 가운데 2단, 멘트·복사·원 단위 줄 없음.
 // 숫자는 공개 저장소라 코드에 없음 — /api/unit-prices(단가표 파일로 넣기).
 type UnitRow = { unit: number; p3: number; p5: number };
 const man = (v: number) => `${(Math.round(v * 10000) / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 4 })}만`;
