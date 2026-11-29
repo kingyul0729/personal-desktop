@@ -14,7 +14,9 @@ export type MonthRep = { month: string; spend_total: number; spend_general: numb
   prepaid?: { id: number; name: string; stock_unit: string; vendor_stock: number; hospital_stock: number }[];
   stock?: { id: number; name: string; stock_unit: string; hospital_stock: number; min_stock: number }[]; as_of?: string | null;
   payments?: Pay[]; pay_done?: number; pay_due?: number; pay_leader?: number;
-  spend_buy?: number; bal_used?: number };
+  spend_buy?: number; bal_used?: number; bal_refund?: number };
+// 2026-11-29 사용자: 지출 합계 = 실제로 나간 돈 — 그 달 업체 잔액 환급 입금(환급일 달)을 뺀다
+export const netSpend = (m: MonthRep) => (m.spend_total || 0) - (m.bal_refund || 0);
 // 5번 결제 내역에서 업체 잔액으로 낸 금액만 표기(2026-11-19 사용자 '따로 블록 없이 결제됐다는 것만')
 export type Pay = { bal_used?: number; bal_reason?: string | null; refunds?: { date: string; amount: number }[]; vendor_id: number; name: string; company: string | null; payment_method: string | null; timing?: 'order' | 'month' | 'leader' | null; when: string; can_mark?: boolean; paid_mark?: boolean; amount: number; pay_dates?: string[]; in_dates?: string[]; in_items?: number; status?: string; lines?: { date: string; item: string; qty: number; unit: string; note: string | null; invoice?: 'done' | 'missing' | 'none'; invoice_ids?: string | null }[]; holder?: string | null; bank?: string | null; account?: string | null };
 const mdd = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
@@ -132,19 +134,20 @@ export function MonthReport({ a, b, book, team = [] }: { a: MonthRep; b: MonthRe
   const mm = (m: string) => `${Number(m.slice(5))}월`;
   const names = Array.from(new Set([...a.usage, ...b.usage].map(u => u.name)));
   const tiles: [string, string, string, string, boolean][] = [
-    ['지출 합계', won(a.spend_total), won(b.spend_total), diff(a.spend_total, b.spend_total, won), true],
+    ['지출 합계', won(netSpend(a)), won(netSpend(b)), diff(netSpend(a), netSpend(b), won), true],
     ['일반 구매', won(a.spend_general), won(b.spend_general), diff(a.spend_general, b.spend_general, won), false],
     ['선결제 신규 구매', won(a.spend_prepaid), won(b.spend_prepaid), diff(a.spend_prepaid, b.spend_prepaid, won), false],
     ['총 피부관리 인원', `${a.patients}명`, `${b.patients}명`, diff(a.patients, b.patients, v => `${v}명`), false],
     ['입고 건수', `${a.in_count}건`, `${b.in_count}건`, diff(a.in_count, b.in_count, v => `${v}건`), false],
     ['거래명세서 미등록', `${a.no_invoice}건`, `${b.no_invoice}건`, diff(a.no_invoice, b.no_invoice, v => `${v}건`), false],
+    ...(a.bal_refund || b.bal_refund ? [['환급 금액', won(a.bal_refund || 0), won(b.bal_refund || 0), diff(a.bal_refund || 0, b.bal_refund || 0, won), false] as [string, string, string, string, boolean]] : []),
   ];
   let n = 0;
   return <article className="iv-paper">
     <h2>{ml(a.month)} 피부팀 월말 보고 <small>비교: {ml(b.month)}</small></h2>
     <Block n={++n} title={`${mm(a.month)} 확인 내용`}>
       <dl className="iv-tiles">{tiles.map(([label, now, prev, d, main]) => <div key={label} className={main ? 'is-main' : ''}>
-        <dt>{label}</dt><dd><b>{now}</b>{main && a.spend_total >= 10000 && <small className="iv-read">{readWon(a.spend_total)}</small>}</dd>
+        <dt>{label}</dt><dd><b>{now}</b>{main && netSpend(a) >= 10000 && <small className="iv-read">{readWon(netSpend(a))}</small>}</dd>
         <dd className="iv-tile-cmp"><i>{mm(b.month)} {prev}</i> <span>{d}</span></dd></div>)}</dl>
       {a.no_amount ? <p className="sf-hint">금액 미입력 입고 {a.no_amount}건</p> : null}
     </Block>
@@ -190,11 +193,13 @@ export function yearStaff(list: StaffRow[], perf: PerfMonth[]): YearStaff[] {
 
 // 연말 보고(2026-11-12 사용자): 물품별 개수 칸 없이 ① 연간 확인 내용 ② 월별 합계 ③ 업체별 결제 ④ 업체 보관 잔량 ⑤ 직원 근무·연차.
 export function YearReport({ year, months, team = [], book }: { year: string; months: MonthRep[]; team?: YearStaff[]; book?: BookSum | null }) {
-  const sum = (k: 'spend_total' | 'spend_general' | 'spend_prepaid' | 'patients' | 'in_count') => months.reduce((s, m) => s + (m[k] || 0), 0);
+  const sum = (k: 'spend_total' | 'spend_general' | 'spend_prepaid' | 'patients' | 'in_count' | 'bal_refund') => months.reduce((s, m) => s + (m[k] || 0), 0);
+  const net = sum('spend_total') - sum('bal_refund'), refund = sum('bal_refund');
   const dash = (v: number, f: (v: number) => string = String) => (v ? f(v) : '—');
   const tiles: [string, string, boolean][] = [
-    ['연간 지출 합계', won(sum('spend_total')), true], ['일반 구매', won(sum('spend_general')), false], ['선결제 신규 구매', won(sum('spend_prepaid')), false],
+    ['연간 지출 합계', won(net), true], ['일반 구매', won(sum('spend_general')), false], ['선결제 신규 구매', won(sum('spend_prepaid')), false],
     ['총 피부관리 인원', `${sum('patients')}명`, false], ['입고 건수', `${sum('in_count')}건`, false],
+    ...(refund ? [['환급 금액', won(refund), false] as [string, string, boolean]] : []),
   ];
   // 업체별 결제: 달마다의 입고·결제 내역을 업체로 모은다
   const vendors = new Map<string, { name: string; method: string | null; months: Set<string>; amount: number; done: number; due: number; refund: number; bal: number; why: string; leader: boolean }>();
@@ -212,14 +217,14 @@ export function YearReport({ year, months, team = [], book }: { year: string; mo
     <div className={bookHasAny(book) ? 'iv-duo' : 'iv-solo'}>
     <Block n={++n} title={`${year}년 확인 내용`}>
       <dl className="iv-tiles">{tiles.map(([label, value, main]) => <div key={label} className={main ? 'is-main' : ''}>
-        <dt>{label}</dt><dd><b>{value}</b>{main && sum('spend_total') >= 10000 && <small className="iv-read">{readWon(sum('spend_total'))}</small>}</dd></div>)}</dl>
+        <dt>{label}</dt><dd><b>{value}</b>{main && net >= 10000 && <small className="iv-read">{readWon(net)}</small>}</dd></div>)}</dl>
     </Block>
     {bookHasAny(book) && <Block n={++n} title="예약표 집계"><BookSummary sum={book!} /></Block>}
     </div>
-    <Block n={++n} title="월별 합계"><div className="iv-scroll"><table className="sf-table iv-year"><thead><tr><th>월</th><th className="num">지출 합계</th><th className="num">일반 구매</th><th className="num">선결제 신규 구매</th><th className="num">총 피부관리 인원</th><th className="num">입고 건수</th></tr></thead>
-      <tbody>{months.map(m => <tr key={m.month}><td>{Number(m.month.slice(5))}월</td><td className="num">{dash(m.spend_total, won)}</td><td className="num">{dash(m.spend_general, won)}</td><td className="num">{dash(m.spend_prepaid, won)}</td>
+    <Block n={++n} title="월별 합계"><div className="iv-scroll"><table className="sf-table iv-year"><thead><tr><th>월</th><th className="num">지출 합계</th>{refund ? <th className="num">환급 입금</th> : null}<th className="num">일반 구매</th><th className="num">선결제 신규 구매</th><th className="num">총 피부관리 인원</th><th className="num">입고 건수</th></tr></thead>
+      <tbody>{months.map(m => <tr key={m.month}><td>{Number(m.month.slice(5))}월</td><td className="num">{dash(netSpend(m), won)}</td>{refund ? <td className="num">{m.bal_refund ? `−${won(m.bal_refund)}` : '—'}</td> : null}<td className="num">{dash(m.spend_general, won)}</td><td className="num">{dash(m.spend_prepaid, won)}</td>
         <td className="num">{dash(m.patients, v => `${v}명`)}</td><td className="num">{dash(m.in_count, v => `${v}건`)}</td></tr>)}
-        <tr className="iv-total-row"><td>합계</td><td className="num">{won(sum('spend_total'))}</td><td className="num">{won(sum('spend_general'))}</td><td className="num">{won(sum('spend_prepaid'))}</td><td className="num">{sum('patients')}명</td><td className="num">{sum('in_count')}건</td></tr></tbody></table></div></Block>
+        <tr className="iv-total-row"><td>합계</td><td className="num">{won(net)}</td>{refund ? <td className="num">−{won(refund)}</td> : null}<td className="num">{won(sum('spend_general'))}</td><td className="num">{won(sum('spend_prepaid'))}</td><td className="num">{sum('patients')}명</td><td className="num">{sum('in_count')}건</td></tr></tbody></table></div></Block>
     <Block n={++n} title="업체별 결제" sub={vendorList.length ? `거래 업체 ${vendorList.length}곳` : undefined}>
       {!vendorList.length ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table iv-year"><thead><tr><th>업체</th><th>결제 방법</th><th className="num">거래 개월 수</th><th className="num">결제 완료</th><th className="num">결제 예정</th><th className="num">결제금액</th></tr></thead>
         <tbody>{vendorList.map(v => <tr key={v.name}><td><b>{v.name}</b>{v.leader && <span className="iv-pstate is-leader iv-inline-tag">팀장 결제</span>}</td><td>{v.method || '—'}</td><td className="num">{v.months.size}개월</td><td className="num">{dash(v.done, won)}</td><td className="num">{dash(v.due, won)}</td><td className={`num${v.leader ? ' iv-leader-amt' : ''}`}>{v.bal ? <span className="iv-balcalc"><small>구매 금액 {won(v.amount + v.bal)}</small><small>{v.why} −{won(v.bal)}</small><b>{won(v.amount)}</b></span> : <b>{won(v.amount)}</b>}{v.refund ? <small className="iv-pay-co">환급 입금 {won(v.refund)}</small> : null}</td></tr>)}

@@ -3766,3 +3766,4 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 
 /* 지난 기록 넣기(2026-11-29 사용자 '1~5월 거래명세서 지난 기록용') — 전체 입출고 위 작은 버튼, 글자 길이만큼 */
 .iv-past-btn { margin-left: auto; cursor: pointer; font-size: 13px; padding: 0 12px; min-height: 32px; display: inline-flex; align-items: center; }
+
