@@ -3810,3 +3810,12 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .price-program .uc-err { color: #c2504a; font-size: 13px; margin: 6px 0 0; }
 @container (max-width: 680px) { .price-program .uc { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
 @media (max-width: 720px) { .price-program .uc { grid-template-columns: minmax(0, 1fr); gap: 20px; } .pc-mode-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }
+
+/* 계산 탭·단가표 카드 강조(2026-11-29 밤 사용자 '탭 제대로' · '박스 강조'):
+   가격표 화면용 밑줄 규칙(.price-program … border-bottom-color)이 알약 탭에 남아 고른 탭 아래 휜 선이 보이던 것 정리,
+   고른 탭은 다른 화면과 같은 알약 모양에 테두리만 또렷하게. 단가표 결과 카드는 흰 바탕 + 진한 테두리. */
+.app-finder .price-program .pc-mode-tabs button,
+.app-finder .price-program .pc-mode-tabs button.active { border-bottom-width: 1px; }
+.app-finder .price-program .pc-mode-tabs button.active { background: #eef0f4; border-color: #b9bfc9; color: #1b1f27; font-weight: 600; }
+.price-program .uc-card { background: #fff; border: 1.5px solid #1b1f27; }
+.price-program .uc-ln { border-bottom-color: #e3e6eb; }
