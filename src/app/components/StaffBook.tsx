@@ -141,7 +141,7 @@ export function BookTable({ title, rows, people, staff, onUpdate, onRemove, onAd
 // 월말·연말 보고의 '예약표 집계'(2026-11-13 사용자: 직원 성과는 직접 계산 → 직원별로 나누지 않음):
 // 예약 / 당일예약 / 신환을 한 줄씩 따로 — 고객 수(취소 뺀 줄 수)·관리 종류별 건수·취소 수.
 export type BookSum = Record<BookKind, { staff_id: number | null; name: string; count: number; cancelled: number; care: Record<string, number> }[]>;
-export function BookSummary({ sum }: { sum: BookSum }) {
+export function BookSummary({ sum, patients }: { sum: BookSum; patients?: number }) {
   const dash = (v: number) => (v ? `${v}명` : '—');
   // 월말·연말 예약표 집계는 고객 수만(2026-11-20 사용자 '팩까지 안 보여줘도 돼' — 관리 S·M·더마·히알·X 칸 없음, 예약·당일예약·신환·예약취소 줄은 그대로)
   const kinds = Object.keys(BOOK_KIND_LABEL) as BookKind[];
@@ -149,6 +149,7 @@ export function BookSummary({ sum }: { sum: BookSum }) {
   const cancelled = kinds.reduce((a, k) => a + (sum[k] || []).reduce((t, x) => t + x.cancelled, 0), 0);
   return <div className="iv-scroll"><table className="sf-table iv-year"><thead><tr><th>구분</th><th className="num">고객 수</th></tr></thead>
     <tbody>{kinds.map(k => <tr key={k}><td><b>{BOOK_KIND_LABEL[k]}</b></td><td className="num">{dash(count(k))}</td></tr>)}
-      <tr><td><b>예약취소</b></td><td className="num">{dash(cancelled)}</td></tr></tbody></table></div>;
+      <tr><td><b>예약취소</b></td><td className="num">{dash(cancelled)}</td></tr>
+      {patients != null && <tr className="iv-total-row"><td>총 피부관리 인원</td><td className="num">{dash(patients)}</td></tr>}</tbody></table></div>;
 }
 export const bookHasAny = (sum?: BookSum | null) => !!sum && (Object.keys(BOOK_KIND_LABEL) as BookKind[]).some(k => (sum[k] || []).length > 0);

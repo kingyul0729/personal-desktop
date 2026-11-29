@@ -198,7 +198,8 @@ export function YearReport({ year, months, team = [], book }: { year: string; mo
   const dash = (v: number, f: (v: number) => string = String) => (v ? f(v) : '—');
   const tiles: [string, string, boolean][] = [
     ['연간 지출 합계', won(net), true], ['일반 구매', won(sum('spend_general')), false], ['선결제 신규 구매', won(sum('spend_prepaid')), false],
-    ['총 피부관리 인원', `${sum('patients')}명`, false], ['입고 건수', `${sum('in_count')}건`, false],
+    // 2026-11-29 사용자 그림: 예약표 집계가 있으면 총 피부관리 인원은 예약표 집계 맨 아래 줄로 옮김
+    ...(bookHasAny(book) ? [] : [['총 피부관리 인원', `${sum('patients')}명`, false] as [string, string, boolean]]), ['입고 건수', `${sum('in_count')}건`, false],
     ...(refund ? [['환급 입금', won(refund), false] as [string, string, boolean]] : []),
   ];
   // 업체별 결제: 달마다의 입고·결제 내역을 업체로 모은다
@@ -219,7 +220,7 @@ export function YearReport({ year, months, team = [], book }: { year: string; mo
       <dl className="iv-tiles">{tiles.map(([label, value, main]) => <div key={label} className={main ? 'is-main' : ''}>
         <dt>{label}</dt><dd><b>{value}</b>{main && net >= 10000 && <small className="iv-read">{readWon(net)}</small>}</dd></div>)}</dl>
     </Block>
-    {bookHasAny(book) && <Block n={++n} title="예약표 집계"><BookSummary sum={book!} /></Block>}
+    {bookHasAny(book) && <Block n={++n} title="예약표 집계"><BookSummary sum={book!} patients={sum('patients')} /></Block>}
     </div>
     <Block n={++n} title="월별 합계"><div className="iv-scroll"><table className="sf-table iv-year"><thead><tr><th>월</th><th className="num">지출 합계</th>{refund ? <th className="num">환급 입금</th> : null}<th className="num">일반 구매</th><th className="num">선결제 신규 구매</th><th className="num">총 피부관리 인원</th><th className="num">입고 건수</th></tr></thead>
       <tbody>{months.map(m => <tr key={m.month}><td>{Number(m.month.slice(5))}월</td><td className="num">{dash(netSpend(m), won)}</td>{refund ? <td className="num">{m.bal_refund ? `−${won(m.bal_refund)}` : '—'}</td> : null}<td className="num">{dash(m.spend_general, won)}</td><td className="num">{dash(m.spend_prepaid, won)}</td>

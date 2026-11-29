@@ -9,7 +9,7 @@ const bundled = await build({
       import { renderToStaticMarkup } from 'react-dom/server.browser';
       import { MonthReport, YearReport } from './src/app/components/inventory/StockReport';
       export const month = (a, b) => renderToStaticMarkup(React.createElement(MonthReport, { a, b }));
-      export const year = (months) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months }));
+      export const year = (months, book) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months, book }));
     `,
     resolveDir: process.cwd(), loader: 'tsx', sourcefile: 'report-entry.tsx',
   },
@@ -30,4 +30,12 @@ test('user 11-29: 지출 합계 = 결제 − 그 달 환급 입금, 환급 입�
   assert.match(y, /환급 입금 144,001원/);
   assert.match(y, /11월 1,705,999원 −144,001원/);
   assert.doesNotMatch(text(ui.year([rep('2026-10', 1620000)])), /환급/);
+});
+
+test('user 11-29: 연말 총 피부관리 인원은 예약표 집계 맨 아래 줄로 (예약표 없으면 확인 내용 칸 그대로)', () => {
+  const m = [{ ...rep('2026-10', 1000), patients: 400 }, { ...rep('2026-11', 1000), patients: 553 }];
+  const withBook = text(ui.year(m, { book: [{ count: 163, cancelled: 17 }], day_book: [{ count: 2, cancelled: 0 }], day_care: [{ count: 9, cancelled: 0 }] }));
+  assert.match(withBook, /예약취소 17명 총 피부관리 인원 953명/);
+  assert.equal(withBook.match(/총 피부관리 인원 953명/g).length, 1);
+  assert.match(text(ui.year(m)), /확인 내용.*총 피부관리 인원 953명/);
 });
