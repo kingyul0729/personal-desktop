@@ -43,11 +43,12 @@ test('user 11-29: 연말 총 피부관리 인원은 예약표 집계 맨 아래 
 test('user 11-29: 연간 지출 합계 작년 비교 (2025 5~12월은 금액만), 월말은 작년 같은 달 기록이 있을 때만', () => {
   const m = [rep('2026-10', 1000000), rep('2026-11', 2000000)];
   const part = text(ui.year(m, null, { year: '2025', amount: 6873694, range: '5~12월' }));
-  assert.match(part, /연간 지출 합계 3,000,000원 300만원 2025년 5~12월 6,873,694원/);
+  assert.match(part, /연간 지출 합계 3,000,000원 2025년 5~12월 6,873,694원/);
   assert.doesNotMatch(part, /−3,873,694원/);
   assert.match(text(ui.year(m, null, { year: '2025', amount: 2500000, range: null })), /2025년 2,500,000원 \+500,000원/);
   assert.doesNotMatch(text(ui.year(m)), /2025년/);
   const a = rep('2027-11', 1800000), b = rep('2027-10', 1500000);
-  assert.match(text(ui.month(a, b, rep('2026-11', 2000000))), /작년 11월 2,000,000원 −200,000원/);
+  assert.match(text(ui.month(a, b, rep('2026-11', 2000000))), /지출 합계 1,800,000원 작년 11월 2,000,000원 −200,000원/);
+  assert.match(text(ui.month(a, b)), /지출 합계 1,800,000원 일반 구매/); // 만 읽기·지난달 비교 없음
   assert.doesNotMatch(text(ui.month(a, b, rep('2026-11', 0))), /작년/);
 });

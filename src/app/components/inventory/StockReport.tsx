@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { LoadingBox } from '../Feedback';
-import { readWon } from '../../koreanAmount';
 import { announceInventory, fmtQty, invGet, invSend, shiftMonth, subscribeInventory, todayLocal } from '../../inventoryApi';
 import { askConfirm } from '../AlertDialog';
 import { InvThumb, Seg, errText } from './shared';
@@ -160,8 +159,9 @@ export function MonthReport({ a, b, ly, book, team = [] }: { a: MonthRep; b: Mon
     <h2>{ml(a.month)} 피부팀 월말 보고 <small>비교: {ml(b.month)}</small></h2>
     <Block n={++n} title={`${mm(a.month)} 확인 내용`}>
       <dl className="iv-tiles">{tiles.map(([label, now, prev, d, main]) => <div key={label} className={main ? 'is-main' : ''}>
-        <dt>{label}</dt><dd><b>{now}</b>{main && netSpend(a) >= 10000 && <small className="iv-read">{readWon(netSpend(a))}</small>}</dd>
-        <dd className="iv-tile-cmp"><i>{mm(b.month)} {prev}</i> <span>{d}</span></dd>
+        <dt>{label}</dt><dd><b>{now}</b></dd>
+        {/* 2026-11-29 사용자 '회색 글씨가 너무 많아' → 지출 합계는 '만' 읽기·지난달 비교 없이 작년 같은 달 비교만 */}
+        {!main && <dd className="iv-tile-cmp"><i>{mm(b.month)} {prev}</i> <span>{d}</span></dd>}
         {main && lyOn && <dd className="iv-tile-cmp"><i>작년 {mm(ly!.month)} {won(netSpend(ly!))}</i> <span>{diff(netSpend(a), netSpend(ly!), won)}</span></dd>}</div>)}</dl>
       {a.no_amount ? <p className="sf-hint">금액 미입력 입고 {a.no_amount}건</p> : null}
     </Block>
@@ -232,7 +232,7 @@ export function YearReport({ year, months, team = [], book, prev }: { year: stri
     <div className={bookHasAny(book) ? 'iv-duo' : 'iv-solo'}>
     <Block n={++n} title={`${year}년 확인 내용`}>
       <dl className="iv-tiles">{tiles.map(([label, value, main]) => <div key={label} className={main ? 'is-main' : ''}>
-        <dt>{label}</dt><dd><b>{value}</b>{main && net >= 10000 && <small className="iv-read">{readWon(net)}</small>}</dd>
+        <dt>{label}</dt><dd><b>{value}</b></dd>
         {main && prev && <dd className="iv-tile-cmp"><i>{prev.year}년{prev.range ? ` ${prev.range}` : ''} {won(prev.amount)}</i>{prev.range ? null : <> <span>{diff(net, prev.amount, won)}</span></>}</dd>}</div>)}</dl>
     </Block>
     {bookHasAny(book) && <Block n={++n} title="예약표 집계"><BookSummary sum={book!} patients={sum('patients')} /></Block>}
