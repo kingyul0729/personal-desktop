@@ -20,10 +20,30 @@ export function cleanUnitRows(raw) {
   }
   return rows.sort((a, b) => a.unit - b.unit);
 }
+export function cleanDiscAmounts(raw) {
+  if (!Array.isArray(raw) || raw.length > 40) return null;
+  const out = [];
+  for (const v of raw) { const n = num(v); if (n === null) return null; if (!out.includes(n)) out.push(n); }
+  return out;
+}
 export async function handleUnitPrices(request, env, owner) {
   const db = env.INV_DB;
   if (!db) return json({ error: '저장소가 연결되지 않았습니다.' }, 503);
   await ensure(db);
+  // 할인 적용가 탭의 자주 쓰는 금액(2026-11-29 사용자): 같은 표 id 2에 만원 목록 한 줄.
+  if (new URL(request.url).searchParams.get('kind') === 'disc') {
+    if (request.method === 'GET') {
+      const row = await db.prepare('SELECT data FROM calc_unit_prices WHERE id = 2').first();
+      return json({ amounts: row ? JSON.parse(row.data) : [] });
+    }
+    if (request.method !== 'POST') return json({ error: '요청한 기능을 찾을 수 없습니다.' }, 404);
+    const body = await request.json().catch(() => null);
+    const amounts = cleanDiscAmounts(body?.amounts);
+    if (!amounts) return json({ error: '금액을 확인할 수 없습니다.' }, 400);
+    await db.prepare('INSERT INTO calc_unit_prices (id, data, updated_by, updated_at) VALUES (2, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_by = excluded.updated_by, updated_at = excluded.updated_at')
+      .bind(JSON.stringify(amounts), owner || null, Date.now()).run();
+    return json({ amounts });
+  }
   if (request.method === 'GET') {
     const row = await db.prepare('SELECT data FROM calc_unit_prices WHERE id = 1').first();
     return json({ rows: row ? JSON.parse(row.data) : [] });

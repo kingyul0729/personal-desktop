@@ -3819,3 +3819,16 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .app-finder .price-program .pc-mode-tabs button.active { background: #eef0f4; border-color: #b9bfc9; color: #1b1f27; font-weight: 600; }
 .price-program .uc-card { background: #fff; border: 1.5px solid #1b1f27; }
 .price-program .uc-ln { border-bottom-color: #e3e6eb; }
+
+/* 할인 적용가 탭(2026-11-29 사용자 시안 — 금액 입력 칸 없음, 칩 + 오른쪽 카드는 단가표와 같은 모양). */
+.price-program .dc-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.price-program .dc-chip { position: relative; display: block; }
+.price-program .dc-chip > button:first-child { width: 100%; }
+.price-program .uc-chips .dc-x { min-height: 0; position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid #d0d5dd; background: #fff; color: #5d6470; font-size: 14px; line-height: 1; padding: 0; }
+.price-program .dc-more { height: 48px; border-radius: 10px; border: 1px dashed #c9ced6 !important; background: transparent !important; color: #8a909b !important; font-size: 14px !important; font-weight: 500 !important; }
+.price-program .dc-add { display: flex; align-items: center; gap: 4px; grid-column: span 2; height: 48px; border: 1px solid #1b1f27; border-radius: 10px; padding: 0 6px 0 12px; background: #fff; }
+.price-program .dc-add input { flex: 1; min-width: 0; border: 0; outline: 0; font-size: 17px; font-weight: 600; background: transparent; }
+.price-program .dc-add small { color: #9ea3ad; font-size: 13px; }
+.price-program .uc-chips .dc-add button { height: 34px; padding: 0 12px; border-radius: 8px; border: 0; background: #1b1f27; color: #fff; font-size: 14px; font-weight: 600; }
+.price-program .dc .uc-ln b { font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) { .pc-mode-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
