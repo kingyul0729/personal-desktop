@@ -141,7 +141,8 @@ export function Block({ n, title, sub, children }: { n: number; title: string; s
 export type MonthStaff = { id: number; name: string; status?: string; work_days?: number | null; total_hours?: number | null; total_managed?: number | null; avg_managed?: number | null; total_designated?: number | null; leave_used?: number | null; remain_leave?: number | null };
 // 월말·연말 2026-11-20 사용자 '가로로 길게 말고 네모칸을 좌우 두 개로': 작은 표 둘은 좌우 두 칸(`iv-duo`), 칸 많은 표만 가로 전체.
 export function MonthReport({ a, b, ly, book, team = [] }: { a: MonthRep; b: MonthRep; ly?: MonthRep | null; book?: BookSum | null; team?: MonthStaff[] }) {
-  const lyOn = !!ly && (netSpend(ly) > 0 || (ly.payments?.length ?? 0) > 0); // 작년 같은 달 기록이 있을 때만
+  const lyOn = !!ly && netSpend(ly) > 0; // 작년 같은 달 지출이 있을 때만 (0원이면 안 보임)
+  const noCmp = new Set(['입고 건수', '거래명세서 미등록', '환급 입금']); // 2026-11-29 사용자 그림 '삭제': 이 칸들은 지난달 비교 줄 없음
   const ml = (m: string) => `${m.slice(0, 4)}년 ${Number(m.slice(5))}월`;
   const mm = (m: string) => `${Number(m.slice(5))}월`;
   const names = Array.from(new Set([...a.usage, ...b.usage].map(u => u.name)));
@@ -161,7 +162,7 @@ export function MonthReport({ a, b, ly, book, team = [] }: { a: MonthRep; b: Mon
       <dl className="iv-tiles">{tiles.map(([label, now, prev, d, main]) => <div key={label} className={main ? 'is-main' : ''}>
         <dt>{label}</dt><dd><b>{now}</b></dd>
         {/* 2026-11-29 사용자 '회색 글씨가 너무 많아' → 지출 합계는 '만' 읽기·지난달 비교 없이 작년 같은 달 비교만 */}
-        {!main && <dd className="iv-tile-cmp"><i>{mm(b.month)} {prev}</i> <span>{d}</span></dd>}
+        {!main && !noCmp.has(label) && <dd className="iv-tile-cmp"><i>{mm(b.month)} {prev}</i> <span>{d}</span></dd>}
         {main && lyOn && <dd className="iv-tile-cmp"><i>작년 {mm(ly!.month)} {won(netSpend(ly!))}</i> <span>{diff(netSpend(a), netSpend(ly!), won)}</span></dd>}</div>)}</dl>
       {a.no_amount ? <p className="sf-hint">금액 미입력 입고 {a.no_amount}건</p> : null}
     </Block>

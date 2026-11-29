@@ -50,5 +50,9 @@ test('user 11-29: 연간 지출 합계 작년 비교 (2025 5~12월은 금액만)
   const a = rep('2027-11', 1800000), b = rep('2027-10', 1500000);
   assert.match(text(ui.month(a, b, rep('2026-11', 2000000))), /지출 합계 1,800,000원 작년 11월 2,000,000원 −200,000원/);
   assert.match(text(ui.month(a, b)), /지출 합계 1,800,000원 일반 구매/); // 만 읽기·지난달 비교 없음
+  const t = text(ui.month({ ...a, bal_refund: 144001 }, b, { ...rep('2026-11', 0), payments: [{}] }));
+  assert.doesNotMatch(t, /작년/); // 작년 같은 달 지출 0원이면 안 보임
+  assert.match(t, /입고 건수 1건 거래명세서 미등록 0건 환급 입금 144,001원 2 재고/); // 세 칸은 지난달 비교 없음
+  assert.match(t, /일반 구매 1,800,000원 10월 1,500,000원/); // 다른 칸은 그대로
   assert.doesNotMatch(text(ui.month(a, b, rep('2026-11', 0))), /작년/);
 });
