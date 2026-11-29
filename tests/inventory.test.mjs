@@ -1165,3 +1165,30 @@ test('user 11-29: 지난 기록 넣기 — 1~5월 입고는 지출(월말·연�
   // 미래 날짜는 안 됨
   assert.equal((await call(e, '/past-records', 'POST', { format: 'dachaeum-past-receipts', rows: [{ date: '2099-01-01', vendor: '지난업체', item: '지난품목', qty: 1, amount: 1 }] })).status, 400);
 });
+
+test('user 11-29: 지난 기록 — 선결제 품목의 돈 나간 줄은 선결제 신규 구매로, 업체 보관 잔량은 그대로', async () => {
+  const e = env(); await call(e, '/state');
+  const it = e.inv.prepare(`SELECT * FROM inv_items WHERE prepaid = 1 LIMIT 1`).get();
+  const v = e.inv.prepare('SELECT name FROM inv_vendors WHERE id = ?').get(it.vendor_id);
+  const r = await call(e, '/past-records', 'POST', { format: 'dachaeum-past-receipts', rows: [{ date: '2026-03-10', vendor: v.name, item: it.name, qty: 500, amount: 500000 }, { date: '2026-03-10', vendor: v.name, item: it.name, qty: 10, amount: 0 }] });
+  assert.equal(r.status, 200); assert.equal(r.data.added, 2);
+  const after = e.inv.prepare('SELECT hospital_stock, vendor_stock FROM inv_items WHERE id = ?').get(it.id);
+  assert.deepEqual([after.hospital_stock, after.vendor_stock], [it.hospital_stock, it.vendor_stock]);
+  const rep = (await call(e, '/report?month=2026-03')).data;
+  assert.equal(rep.spend_prepaid, 500000); assert.equal(rep.spend_total, 500000);
+  const row = rep.payments.find(p => p.name === v.name);
+  assert.equal(row.lines.length, 2); assert.equal(row.lines.find(l => l.note === '선결제').qty, 500);
+  assert.equal((await call(e, '/past-records', 'POST', { format: 'dachaeum-past-receipts', rows: [{ date: '2026-03-10', vendor: v.name, item: it.name, qty: 500, amount: 500000 }] })).data.skipped, 1);
+});
+
+test('check: 결제 시점 미정·방문결제 업체의 주문 입고 금액도 월말 지출에 잡힘 (NULL 비교로 빠지던 것)', async () => {
+  const e = env(); await call(e, '/state');
+  const it = item(e, '알로에 베라 젤 1200ml'); // 히스토랩 = 방문결제 · 결제 시점 미정
+  assert.equal(e.inv.prepare('SELECT pay_timing FROM inv_vendors WHERE id = ?').get(it.vendor_id).pay_timing, null);
+  const opt = e.inv.prepare('SELECT id, amount FROM inv_options WHERE item_id = ? AND active = 1').get(it.id);
+  const before = (await call(e, '/report?month=2026-11')).data.spend_total;
+  assert.equal((await call(e, '/orders', 'POST', { item_id: it.id, option_id: opt.id, count: 2, date: '2026-11-03' })).status, 200);
+  const ord = (await call(e, '/state')).data.orders.find(o => o.item_id === it.id);
+  assert.equal((await call(e, '/receive', 'POST', { order_id: ord.id, actual_qty: 2, date: '2026-11-04' })).status, 200);
+  assert.equal((await call(e, '/report?month=2026-11')).data.spend_total - before, opt.amount * 2);
+});

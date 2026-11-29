@@ -653,7 +653,7 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
       if (rows.length > 200) return bad('한 번에 200줄까지 넣을 수 있어요.');
       const today = kstToday();
       const vendors = await all(db, 'SELECT id, name, pay_timing, payment_method FROM inv_vendors');
-      const items = await all(db, 'SELECT id, name, vendor_id, stock_unit, hospital_stock, vendor_stock FROM inv_items');
+      const items = await all(db, 'SELECT id, name, vendor_id, stock_unit, hospital_stock, vendor_stock, prepaid FROM inv_items');
       const missing = [], plan = [];
       for (const [k, r] of rows.entries()) {
         const date = String(r?.date || ''), qty = num(r?.qty), bonus = num(r?.bonus_qty) || 0, amount = num(r?.amount);
@@ -669,9 +669,17 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
       const now = Date.now(), stmts = [], marks = new Set();
       let added = 0, skipped = 0;
       for (const p of plan) {
-        const dup = await one(db, `SELECT 1 FROM inv_tx WHERE deleted_at IS NULL AND kind = 'in' AND item_id = ? AND date = ? AND qty = ? AND coalesce(amount, 0) = ? AND hospital_delta = 0 AND memo LIKE '지난 기록%'`, p.item.id, p.date, round(p.qty), p.amount);
+        const dup = await one(db, `SELECT 1 FROM inv_tx WHERE deleted_at IS NULL AND kind IN ('in', 'prepaid_buy') AND item_id = ? AND date = ? AND qty = ? AND coalesce(amount, 0) = ? AND hospital_delta = 0 AND vendor_delta = 0 AND memo LIKE '지난 기록%'`, p.item.id, p.date, round(p.qty), p.amount);
         if (dup) { skipped++; continue; }
         const memo = ['지난 기록 · 병원재고 추가 안 함', p.memo].filter(Boolean).join(' · ');
+        // 선결제 품목의 돈 나간 줄 = 지난 선결제 결제(업체 보관 잔량도 안 바꿈) → 보고서의 선결제 신규 구매로 잡힘
+        if (p.item.prepaid && p.amount > 0) {
+          stmts.push(db.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, bonus_qty, amount, hospital_delta, vendor_delta, hospital_after, vendor_after, order_id, daily_date, invoice, memo, created_by, created_at)
+            VALUES (?, 'prepaid_buy', ?, ?, ?, ?, 0, 0, ?, ?, NULL, NULL, 0, ?, ?, ?)`).bind(p.date, p.item.id, round(p.qty), round(p.bonus), p.amount, p.item.hospital_stock || 0, p.item.vendor_stock || 0, memo, user, now));
+          const v = vendors.find(x => x.id === p.item.vendor_id);
+          if (v && v.pay_timing === 'month') marks.add(`paid:${v.id}:${p.date.slice(0, 7)}`);
+          added++; continue;
+        }
         stmts.push(
           db.prepare(`INSERT INTO inv_orders (item_id, option_id, option_label, ordered_at, qty, bonus_qty, amount, prepaid, status, received_at, memo, created_by, created_at) VALUES (?, NULL, ?, ?, ?, ?, ?, 0, 'received', ?, ?, ?, ?)`)
             .bind(p.item.id, `${fmtNum(p.qty + p.bonus)}${p.item.stock_unit || ''}`, p.date, round(p.qty), round(p.bonus), p.amount, p.date, memo, user, now),
@@ -948,7 +956,7 @@ async function keepTable(db, from, to) {
     WHERE i.active = 1 GROUP BY i.id ORDER BY i.prepaid DESC, i.sort, i.id`);
   return rows.map(r => ({ ...r, bought: round(r.bought), to_hospital: round(r.to_hospital), left_qty: round(r.left_qty) })).filter(r => r.bought || r.to_hospital || r.left_qty);
 }
-const PAID_AT_ORDER = `(v.pay_timing = 'order' OR (coalesce(v.pay_timing, '') NOT IN ('order', 'month') AND (v.payment_method LIKE '%카드%' OR v.payment_method LIKE '%온라인%' OR v.payment_method LIKE '%홈페이지%')))`;
+const PAID_AT_ORDER = `(coalesce(v.pay_timing, '') = 'order' OR (coalesce(v.pay_timing, '') NOT IN ('order', 'month') AND (coalesce(v.payment_method, '') LIKE '%카드%' OR coalesce(v.payment_method, '') LIKE '%온라인%' OR coalesce(v.payment_method, '') LIKE '%홈페이지%')))`;
 async function monthReport(db, month, brief = false) {
   const from = `${month}-01`, to = `${month}-31`;
   // 결제 시점 기준(2026-11-11 사용자): 카드·온라인결제 업체는 주문할 때 결제 → 주문일 달에, 계좌이체·방문결제(그 밖)는 월말 결제 → 입고일 달에.
@@ -992,7 +1000,7 @@ async function monthReport(db, month, brief = false) {
   // 병원으로 들어온 물건(0원·업체 보관에서 입고 포함) + 선결제 결제 — 업체별 표의 품목 줄(2026-11-12 사용자 '그 달에 거래한 업체는 무조건, 0원도 표시')
   const ins = await all(db, `SELECT i.vendor_id, t.id, t.date, t.item_id, t.kind, t.qty, t.bonus_qty, t.vendor_delta, t.amount, t.invoice, i.name AS item_name, i.stock_unit,
       (SELECT group_concat(l.invoice_id) FROM inv_invoice_links l WHERE l.tx_id = t.id) AS invoice_ids FROM inv_tx t JOIN inv_items i ON i.id = t.item_id
-    WHERE t.deleted_at IS NULL AND t.cancelled_at IS NULL AND t.daily_date IS NULL AND (t.kind IN ('in','prepaid_in') OR (t.kind = 'prepaid_buy' AND t.vendor_delta > 0)) AND t.date BETWEEN ? AND ? ORDER BY t.date, t.id`, from, to);
+    WHERE t.deleted_at IS NULL AND t.cancelled_at IS NULL AND t.daily_date IS NULL AND (t.kind IN ('in','prepaid_in') OR (t.kind = 'prepaid_buy' AND (t.vendor_delta > 0 OR t.memo LIKE '지난 기록%'))) AND t.date BETWEEN ? AND ? ORDER BY t.date, t.id`, from, to);
   const byVendor = new Map();
   for (const r of [...pays, ...prepaidPays]) { const k = r.vendor_id ?? 0; const b = byVendor.get(k) || { amount: 0, dates: new Set() }; b.amount += r.amount || 0; b.dates.add(r.pay_date); byVendor.set(k, b); }
   // 결제 방법이 바뀐 업체(method_from = 새 방법이 시작되는 달)는 그 전 달 보고서에 예전 방법으로(2026-11-20 사용자: 중외 11월까지 계좌입금, 12월부터 온라인)
@@ -1017,7 +1025,7 @@ async function monthReport(db, month, brief = false) {
       // 월말 결제는 입금 확인을 누르면 결제 완료(paid_mark), 팀장 결제는 '팀장 결제'(합계에서 뺌)
       status: !amount ? (used ? '잔액 차감' : '결제 없음') : leader ? '팀장 결제' : timing === 'order' ? '결제 완료' : timing === 'month' ? (paidMarks.has(v.id) ? '결제 완료' : '결제 예정') : '—', bal_used: used,
       can_mark: !leader && timing === 'month' && amount > 0, paid_mark: paidMarks.has(v.id),
-      lines: mine.map(r => ({ date: r.date, item: r.item_name, qty: r.kind === 'prepaid_buy' ? r.vendor_delta : round(r.qty + (r.kind === 'in' ? r.bonus_qty || 0 : 0)), unit: r.stock_unit,
+      lines: mine.map(r => ({ date: r.date, item: r.item_name, qty: r.kind === 'prepaid_buy' ? (r.vendor_delta || round(r.qty + (r.bonus_qty || 0))) : round(r.qty + (r.kind === 'in' ? r.bonus_qty || 0 : 0)), unit: r.stock_unit,
         // 명세서(2026-11-12 사용자 '5번에 명세서 이미지 표기'): 사진이 있으면 등록(눌러서 봄), 예전 앱 받음도 등록, 돈이 나간 줄인데 없으면 미등록, 0원 줄은 —
         invoice_ids: r.invoice_ids || null, invoice: r.invoice_ids || r.invoice ? 'done' : r.amount > 0 ? 'missing' : 'none',
         note: r.kind === 'prepaid_buy' ? '선결제' : r.kind === 'prepaid_in' ? '업체 보관에서 입고' : r.kind === 'in' && r.vendor_delta > 0 ? `업체 보관 ${fmtNum(r.vendor_delta)}` : null })),
