@@ -3760,3 +3760,6 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .pcz-ab { align-self: flex-start; display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 6px; background: #f1f3f5; color: #6b7280; font-size: 13px; font-weight: 700; letter-spacing: .02em; margin-bottom: -6px; }
 .pcz-abl { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 700; letter-spacing: .12em; color: #9aa0a8; }
 .pct thead th .pct-side { letter-spacing: .06em; }
+/* 2026-11-29 사용자 '딱 두 군데만': 표 머리 PROGRAM A/B 배지 높이·바탕 면적 줄임, 아래 설명 PROGRAM A/B 16px SemiBold */
+.pct thead th .pct-side { display: inline-block; padding: 6px 14px; border-radius: 8px; font-size: 15px; font-weight: 700; }
+.pcz-evx .pcz-desc.pcz-desc2 > div > h5, .pcz-desc.pcz-desc2 > div > h5 { font-size: 16px; font-weight: 600; }
