@@ -26,3 +26,17 @@ test('user 11-29: 프로그램 고르기 팝업 — 시술 종류 · 일반/리�
   const flat = pickItems([{ id: 'a', name: '피코프락셀' }, { id: 'b', name: '피코프락셀 + CROSS' }]);
   assert.deepEqual(flat.map(x => [x.kind, x.label]), [['', '피코프락셀'], ['', '피코프락셀 + CROSS']]); // 묶을 게 없으면 그냥 목록
 });
+
+test('user 11-29: 여드름 — 여드름 프로그램 / 추가 프로그램 두 묶음, 안은 전체 이름(flat)', async () => {
+  const { pickItems } = await mod();
+  const it = pickItems([
+    { id: '1', name: '여드름 프로그램 4회', cat: '여드름 프로그램', flat: true },
+    { id: '2', name: '자국 지우기 8회', cat: '여드름 프로그램', flat: true },
+    { id: '3', name: '여드름 4회 + 카프리 레이저 2회 (부분)', cat: '추가 프로그램', flat: true },
+    { id: '4', name: '자국 지우기 8회 + 카프리 레이저 4회 (부분)', cat: '추가 프로그램', flat: true },
+  ]);
+  assert.deepEqual(it.map(x => [x.cat, x.kind, x.label]), [
+    ['여드름 프로그램', '', '여드름 프로그램 4회'], ['여드름 프로그램', '', '자국 지우기 8회'],
+    ['추가 프로그램', '', '여드름 4회 + 카프리 레이저 2회 (부분)'], ['추가 프로그램', '', '자국 지우기 8회 + 카프리 레이저 4회 (부분)'],
+  ]);
+});

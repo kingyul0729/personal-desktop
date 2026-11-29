@@ -315,6 +315,8 @@ const LINE_GROUP = new Set(['제모']);
 const SEX_GROUPS = ['남성', '여성', '신체'];
 const sexGroup = (line: string) => line.includes('남성') ? '남성' : line.includes('여성') ? '여성' : '신체';
 function pickOpts(category: string, list: { id: string; name: string; line?: string | null }[]) {
+  // 여드름은 여드름 프로그램 / 추가 프로그램 두 묶음만(2026-11-29 사용자 — 이름에 ' + '(카프리 레이저 등 더한 것)가 들면 추가, 자국 지우기 8회처럼 없는 것은 여드름 프로그램), 그 안은 전체 이름 목록
+  if (category === '여드름') { const g = (n: string) => n.includes(' + ') ? '추가 프로그램' : '여드름 프로그램'; return list.map((x, k) => ({ k, o: { id: x.id, name: x.name, cat: g(x.name), flat: true } })).sort((a, b) => (a.o.cat === b.o.cat ? 0 : a.o.cat === '여드름 프로그램' ? -1 : 1) || a.k - b.k).map(x => x.o); }
   if (!LINE_GROUP.has(category)) return list.map(x => ({ id: x.id, name: x.name }));
   const opts = list.map(x => ({ id: x.id, name: x.name, cat: sexGroup(x.line ?? '') }));
   return opts.map((o, k) => ({ o, k })).sort((a, b) => SEX_GROUPS.indexOf(a.o.cat) - SEX_GROUPS.indexOf(b.o.cat) || a.k - b.k).map(x => x.o);
