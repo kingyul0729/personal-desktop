@@ -312,6 +312,8 @@ const sexGroup = (line: string) => line.includes('남성') ? '남성' : line.inc
 function pickOpts(category: string, list: { id: string; name: string; line?: string | null }[]) {
   // 여드름은 여드름 프로그램 / 추가 프로그램 두 묶음만(2026-11-29 사용자 — 이름에 ' + '(카프리 레이저 등 더한 것)가 들면 추가, 자국 지우기 8회처럼 없는 것은 여드름 프로그램), 그 안은 전체 이름 목록
   if (category === '여드름') { const g = (n: string) => n.includes(' + ') ? '추가 프로그램' : '여드름 프로그램'; return list.map((x, k) => ({ k, o: { id: x.id, name: x.name, cat: g(x.name), flat: true } })).sort((a, b) => (a.o.cat === b.o.cat ? 0 : a.o.cat === '여드름 프로그램' ? -1 : 1) || a.k - b.k).map(x => x.o); }
+  // 색소는 스페셜 토닝 / 토닝 + LDM 트리플 / 흑자 제거 세 묶음(2026-11-29 사용자 그림 — 토닝 + 비타민 관리는 스페셜 토닝, 듀얼·트리플 토닝은 토닝 + LDM 트리플), 그 안은 전체 이름 목록
+  if (category === '색소') { const G = ['스페셜 토닝', '토닝 + LDM 트리플', '흑자 제거', '그 외']; const g = (n: string) => /흑자/.test(n) ? '흑자 제거' : /스페셜 토닝|비타민/.test(n) ? '스페셜 토닝' : /LDM 트리플|듀얼 토닝|트리플 토닝/.test(n) ? '토닝 + LDM 트리플' : '그 외'; return list.map((x, k) => ({ k, o: { id: x.id, name: x.name, cat: g(x.name), flat: true } })).sort((a, b) => G.indexOf(a.o.cat) - G.indexOf(b.o.cat) || a.k - b.k).map(x => x.o); }
   if (!LINE_GROUP.has(category)) return list.map(x => ({ id: x.id, name: x.name }));
   const opts = list.map(x => ({ id: x.id, name: x.name, cat: sexGroup(x.line ?? '') }));
   return opts.map((o, k) => ({ o, k })).sort((a, b) => SEX_GROUPS.indexOf(a.o.cat) - SEX_GROUPS.indexOf(b.o.cat) || a.k - b.k).map(x => x.o);
