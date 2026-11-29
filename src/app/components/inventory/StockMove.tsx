@@ -142,6 +142,19 @@ export function TxLog({ notify, item }: { notify: (m: string) => void; item?: In
   const [src, setSrc] = useState<InvTx | null>(null);
   const [edit, setEdit] = useState<{ tx: InvTx; v: string; d: string; why?: string } | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set()); // 펼친 입고 묶음(같은 날·같은 업체) — 화면 표시만, 재고와 상관없음
+  // 지난 기록(2026-11-29 사용자): 병원재고를 안 늘린 입고 — 수량 고치기·입고 취소 없음(지출만 셈, 지우고 다시 넣기)
+  const past = (t: InvTx) => t.kind === 'in' && !t.hospital_delta && !t.vendor_delta && t.qty > 0 && !t.cancelled_at;
+  const pastFile = async (f?: File) => {
+    if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (d?.format !== 'dachaeum-past-receipts' || !Array.isArray(d.rows)) { notify('지난 기록 파일이 아니에요.'); return; }
+      const sum = d.rows.reduce((a: number, r: { amount?: number }) => a + (Number(r.amount) || 0), 0);
+      if (!await askConfirm({ title: '지난 기록을 넣을까요?', message: `${d.rows.length}건 · ${fmtWon(sum)} · 병원재고 변화 없음` })) return;
+      const r = await invSend('POST', '/past-records', d) as { added: number; skipped: number };
+      notify(`${r.added}건 넣었어요.${r.skipped ? ` 이미 있는 ${r.skipped}건은 건너뛰었어요.` : ''}`); announceInventory(); void load();
+    } catch (e) { notify(errText(e)); }
+  };
   const editable = (t: InvTx) => (t.kind === 'in' || t.kind === 'out' || t.kind === 'prepaid_in') && !t.daily_date && !t.cancelled_at;
   const stamp = (at: number, by?: string | null) => { const d = new Date(at); return `${d.getMonth() + 1}/${d.getDate()}${by ? ` ${String(by).split('@')[0]}` : ''}`; };
   const load = useCallback(async () => {
@@ -168,7 +181,7 @@ export function TxLog({ notify, item }: { notify: (m: string) => void; item?: In
           : INVOICE_KINDS.includes(t.kind) ? <button type="button" className={`iv-inv-mini is-${invoiceState(t)}`} onClick={() => setInv(t.id)} aria-label={`명세서 ${INVOICE_LABEL[invoiceState(t)](t)}`}>{INVOICE_LABEL[invoiceState(t)](t)}</button>
           : <span className="iv-inv-mini is-none" aria-hidden="true">—</span>}</span>
         <span role="cell" className="iv-row-btns">
-          {editable(t) ? <button type="button" className="iv-icon-btn" aria-label="수정" title="수정" onClick={() => setEdit({ tx: t, v: String(Math.abs(t.hospital_delta)), d: t.date })}><Pencil size={16} strokeWidth={1.8} /></button> : <span className="iv-icon-btn is-empty" aria-hidden="true" />}
+          {editable(t) ? <button type="button" className="iv-icon-btn" aria-label="수정" title="수정" onClick={() => setEdit({ tx: t, v: String(past(t) ? t.qty + (t.bonus_qty || 0) : Math.abs(t.hospital_delta)), d: t.date })}><Pencil size={16} strokeWidth={1.8} /></button> : <span className="iv-icon-btn is-empty" aria-hidden="true" />}
           <button type="button" className="iv-icon-btn is-danger" aria-label="삭제" title="삭제" onClick={() => void del(t)}><Trash2 size={16} strokeWidth={1.8} /></button></span>
       </div>; };
   // 입고 묶음(2026-11-11 사용자): 같은 날·같은 업체의 입고만 한 줄로 묶고(2건 이상), 누르면 실제 입고 건마다 펼침. 다른 업체는 같은 날이어도 따로.
@@ -192,7 +205,8 @@ export function TxLog({ notify, item }: { notify: (m: string) => void; item?: In
     <div className="sf-bar"><div className="sf-month"><button type="button" aria-label="이전 달" onClick={() => setMonth(m => shiftMonth(m, -1))}><ChevronLeft size={18} strokeWidth={2} /></button><strong>{month.slice(0, 4)}년 {Number(month.slice(5))}월</strong><button type="button" aria-label="다음 달" onClick={() => setMonth(m => shiftMonth(m, 1))}><ChevronRight size={18} strokeWidth={2} /></button></div>
       {item ? <div className="sf-pills iv-ifilter" role="group" aria-label="걸러 보기">{ITEM_FILTERS.map(([k, label]) => { const n = k === 'diff' ? diffDays(rows || []).length : (rows || []).filter(t => txIs(t, k)).length;
           return <button key={k} type="button" aria-pressed={filt === k} onClick={() => setFilt(k)}>{label}<small>{rows ? n : ''}</small></button>; })}</div>
-        : <Seg label="종류" value={kind} onChange={setKind} options={[['all', '전체'], ['in', <><i className="iv-dot is-in" aria-hidden="true" />입고</>], ['out', <><i className="iv-dot is-out" aria-hidden="true" />출고</>]]} />}</div>
+        : <><Seg label="종류" value={kind} onChange={setKind} options={[['all', '전체'], ['in', <><i className="iv-dot is-in" aria-hidden="true" />입고</>], ['out', <><i className="iv-dot is-out" aria-hidden="true" />출고</>]]} />
+          <label className="sf-btn iv-past-btn">지난 기록 넣기<input type="file" accept=".json,application/json" hidden onChange={e => { void pastFile(e.target.files?.[0]); e.target.value = ''; }} /></label></>}</div>
     {rows == null ? <LoadingBox /> : item && filt === 'diff' ? (() => { const ds = diffDays(rows); return !ds.length ? <p className="sf-hint">기록 없음</p> : <table className="sf-table iv-difftbl">
       <thead><tr><th>날짜</th><th className="num">사용 수량</th><th className="num">장부 재고</th><th className="num">실제 마감재고</th><th className="num">재고 차이</th></tr></thead>
       <tbody>{ds.map(d => <tr key={d.date}><td>{Number(d.date.slice(5, 7))}/{Number(d.date.slice(8))}{!d.daily && <small> · 재고 맞추기</small>}</td><td className="num">{d.daily ? withUnit(d.used, item.stock_unit) : '—'}</td><td className="num">{withUnit(d.book, item.stock_unit)}</td><td className="num"><b>{withUnit(d.closing, item.stock_unit)}</b></td><td className={`num iv-diffv${d.diff < 0 ? ' is-minus' : ''}`}><b>{d.diff > 0 ? '+' : d.diff < 0 ? '−' : ''}{withUnit(Math.abs(d.diff), item.stock_unit)}</b></td></tr>)}</tbody></table>; })()
@@ -219,10 +233,10 @@ export function TxLog({ notify, item }: { notify: (m: string) => void; item?: In
     {edit && <Modal title="기록 수정" onClose={() => setEdit(null)}>
       <p>{Number(edit.tx.date.slice(5, 7))}월 {Number(edit.tx.date.slice(8))}일 {edit.tx.item_name} {KIND_LABEL[edit.tx.kind]}</p>
       <label className="sf-input"><span>{edit.tx.kind === 'out' ? '출고일' : '입고일'}</span><input type="date" max={todayLocal()} value={edit.d} onChange={e => setEdit({ ...edit, d: e.target.value })} /></label>
-      <label className="sf-input"><span>{edit.tx.kind === 'out' ? '출고 수량' : '받은 수량'}{edit.tx.bonus_qty ? ' (증정 포함)' : ''} ({edit.tx.stock_unit})</span><input type="number" min={0} inputMode="decimal" value={edit.v} disabled={edit.tx.kind === 'in' && edit.tx.vendor_delta > 0} onChange={e => setEdit({ ...edit, v: e.target.value })} /></label>
+      <label className="sf-input"><span>{edit.tx.kind === 'out' ? '출고 수량' : '받은 수량'}{edit.tx.bonus_qty ? ' (증정 포함)' : ''} ({edit.tx.stock_unit})</span><input type="number" min={0} inputMode="decimal" value={edit.v} disabled={(edit.tx.kind === 'in' && edit.tx.vendor_delta > 0) || past(edit.tx)} onChange={e => setEdit({ ...edit, v: e.target.value })} /></label>
       {(() => { const d = Math.round(((Number(edit.v) || 0) - Math.abs(edit.tx.hospital_delta)) * 1000) / 1000; const h = edit.tx.kind === 'out' ? -d : d;
-        return d ? <div className="iv-calc"><span>병원재고 <b>{h > 0 ? '+' : '−'}{fmtQty(Math.abs(h))}</b></span>{edit.tx.kind === 'prepaid_in' && <span>업체 보관 잔량 <b>{d > 0 ? '−' : '+'}{fmtQty(Math.abs(d))}</b></span>}</div> : null; })()}
-      {edit.tx.kind !== 'out' && (edit.why == null
+        return d && !past(edit.tx) ? <div className="iv-calc"><span>병원재고 <b>{h > 0 ? '+' : '−'}{fmtQty(Math.abs(h))}</b></span>{edit.tx.kind === 'prepaid_in' && <span>업체 보관 잔량 <b>{d > 0 ? '−' : '+'}{fmtQty(Math.abs(d))}</b></span>}</div> : null; })()}
+      {edit.tx.kind !== 'out' && !past(edit.tx) && (edit.why == null
         ? <button type="button" className="sf-btn is-danger iv-cancel-open" onClick={() => setEdit({ ...edit, why: '' })}>입고 취소</button>
         : <div className="iv-cancel-box">
           <label className="sf-input"><span>취소 사유</span><input value={edit.why} onChange={e => setEdit({ ...edit, why: e.target.value })} placeholder="예: 반품, 잘못 받음" /></label>
@@ -231,7 +245,7 @@ export function TxLog({ notify, item }: { notify: (m: string) => void; item?: In
             <button type="button" className="sf-btn is-danger" disabled={!edit.why.trim()} onClick={async () => { try { const r = await invSend('POST', `/tx/${edit.tx.id}/cancel`, { reason: edit.why }) as { kept?: string | null; diff?: number }; notify(r?.kept ? `입고를 취소했어요. ${Number(r.kept.slice(5, 7))}/${Number(r.kept.slice(8))}에 센 마감재고는 그대로, 차이 ${fmtQty(r.diff || 0)} ${edit.tx.stock_unit}은 재고 차이로 남겼어요.` : '입고를 취소했어요.'); setEdit(null); announceInventory(); void load(); } catch (e) { notify(errText(e)); } }}>입고 취소</button></div>
         </div>)}
       {edit.why == null && <div className="sf-modal-foot"><button type="button" className="sf-btn" onClick={() => setEdit(null)}>닫기</button>
-        <button type="button" className="sf-btn is-primary" disabled={!(Number(edit.v) > 0) || !edit.d} onClick={async () => { try { await invSend('PATCH', `/tx/${edit.tx.id}`, { actual_qty: Number(edit.v), ...(edit.d !== edit.tx.date ? { date: edit.d } : {}) }); notify('고쳤어요.'); setEdit(null); announceInventory(); void load(); } catch (e) { notify(errText(e)); } }}>저장</button></div>}
+        <button type="button" className="sf-btn is-primary" disabled={!(Number(edit.v) > 0) || !edit.d} onClick={async () => { try { await invSend('PATCH', `/tx/${edit.tx.id}`, { ...(past(edit.tx) ? {} : { actual_qty: Number(edit.v) }), ...(edit.d !== edit.tx.date ? { date: edit.d } : {}) }); notify('고쳤어요.'); setEdit(null); announceInventory(); void load(); } catch (e) { notify(errText(e)); } }}>저장</button></div>}
     </Modal>}
     {src && <SourceDialog tx={src} onClose={() => setSrc(null)} />}
     {inv != null && rows && rows.find(r => r.id === inv) && <InvoiceDialog tx={rows.find(r => r.id === inv)!} rows={rows} notify={notify} onClose={() => setInv(null)} onChange={() => void load()} />}

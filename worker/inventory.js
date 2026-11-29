@@ -643,6 +643,48 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
         ...ids.map(t => db.prepare('UPDATE inv_tx SET invoice = 1 WHERE id = ? AND EXISTS (SELECT 1 FROM inv_invoice_links WHERE tx_id = ?)').bind(t, t))]);
       return json({ ok: true });
     }
+    // 지난 기록 넣기(2026-11-29 사용자 '1~5월 거래명세서 지난 기록용으로, 연말 계산은 되고 수량은 증가하면 안 돼'):
+    // 명세서를 옮겨 적은 파일 {format:'dachaeum-past-receipts', rows:[{date, vendor, item, qty, bonus_qty?, amount, memo?}]} — 받은 주문 + 입고 기록(병원재고·업체 보관 증감 0)
+    // 지출은 다른 입고와 같은 길로 월말·연말에 잡히고, 재고 숫자는 그대로. 업체·품목 이름이 하나라도 없으면 아무것도 안 넣음. 같은 날·품목·수량·금액 지난 기록은 건너뜀.
+    // 월말 결제 업체는 지난 달이라 그 달을 결제 완료로 표시(이미 표시가 있으면 그대로).
+    if (m === 'POST' && path === '/past-records') {
+      const rows = Array.isArray(body.rows) ? body.rows : [];
+      if (body.format !== 'dachaeum-past-receipts' || !rows.length) return bad('지난 기록 파일이 아니에요.');
+      if (rows.length > 200) return bad('한 번에 200줄까지 넣을 수 있어요.');
+      const today = kstToday();
+      const vendors = await all(db, 'SELECT id, name, pay_timing, payment_method FROM inv_vendors');
+      const items = await all(db, 'SELECT id, name, vendor_id, stock_unit, hospital_stock, vendor_stock FROM inv_items');
+      const missing = [], plan = [];
+      for (const [k, r] of rows.entries()) {
+        const date = String(r?.date || ''), qty = num(r?.qty), bonus = num(r?.bonus_qty) || 0, amount = num(r?.amount);
+        if (!okDate(date) || date >= today) { missing.push(`${k + 1}번째 줄 날짜`); continue; }
+        if (!(qty > 0) || !(amount >= 0)) { missing.push(`${k + 1}번째 줄 수량·금액`); continue; }
+        const v = r.vendor ? vendors.find(x => x.name === String(r.vendor).trim()) : null;
+        if (r.vendor && !v) { missing.push(`업체 '${r.vendor}'`); continue; }
+        const cands = items.filter(x => x.name === String(r.item || '').trim() && (!v || x.vendor_id === v.id));
+        if (cands.length !== 1) { missing.push(`품목 '${r.item}'${v ? ` (${v.name})` : ''}`); continue; }
+        plan.push({ date, qty, bonus, amount, item: cands[0], memo: r.memo ? String(r.memo).slice(0, 200) : '' });
+      }
+      if (missing.length) return bad(`앱에 없는 이름이 있어 넣지 않았어요: ${[...new Set(missing)].join(', ')}`);
+      const now = Date.now(), stmts = [], marks = new Set();
+      let added = 0, skipped = 0;
+      for (const p of plan) {
+        const dup = await one(db, `SELECT 1 FROM inv_tx WHERE deleted_at IS NULL AND kind = 'in' AND item_id = ? AND date = ? AND qty = ? AND coalesce(amount, 0) = ? AND hospital_delta = 0 AND memo LIKE '지난 기록%'`, p.item.id, p.date, round(p.qty), p.amount);
+        if (dup) { skipped++; continue; }
+        const memo = ['지난 기록 · 병원재고 추가 안 함', p.memo].filter(Boolean).join(' · ');
+        stmts.push(
+          db.prepare(`INSERT INTO inv_orders (item_id, option_id, option_label, ordered_at, qty, bonus_qty, amount, prepaid, status, received_at, memo, created_by, created_at) VALUES (?, NULL, ?, ?, ?, ?, ?, 0, 'received', ?, ?, ?, ?)`)
+            .bind(p.item.id, `${fmtNum(p.qty + p.bonus)}${p.item.stock_unit || ''}`, p.date, round(p.qty), round(p.bonus), p.amount, p.date, memo, user, now),
+          db.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, bonus_qty, amount, hospital_delta, vendor_delta, hospital_after, vendor_after, order_id, daily_date, invoice, memo, created_by, created_at)
+            VALUES (?, 'in', ?, ?, ?, ?, 0, 0, ?, ?, (SELECT max(id) FROM inv_orders), NULL, 0, ?, ?, ?)`).bind(p.date, p.item.id, round(p.qty), round(p.bonus), p.amount, p.item.hospital_stock || 0, p.item.vendor_stock || 0, memo, user, now));
+        const v = vendors.find(x => x.id === p.item.vendor_id);
+        if (v && v.pay_timing === 'month' && p.amount > 0) marks.add(`paid:${v.id}:${p.date.slice(0, 7)}`);
+        added++;
+      }
+      for (const key of marks) stmts.push(db.prepare(`INSERT OR IGNORE INTO inv_meta (key, value) VALUES (?, ?)`).bind(key, JSON.stringify({ date: today, by: user, past: true })));
+      for (let i = 0; i < stmts.length; i += 50) await db.batch(stmts.slice(i, i + 50));
+      return json({ ok: true, added, skipped, total: plan.reduce((a, p) => a + p.amount, 0) });
+    }
     if (m === 'PATCH' && path.startsWith('/tx/')) {
       // 메모, 그리고 입고·출고·선결제 반입의 수량(2026-11-09 사용자 문서 7·8번): 고친 전후 차이만 재고에 반영, 결제금액은 그대로.
       const id = Number(path.split('/')[2]);
@@ -667,6 +709,7 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
         const tx = await one(db, 'SELECT * FROM inv_tx WHERE id = ? AND deleted_at IS NULL', id);
         if (!tx) return bad('기록을 찾을 수 없어요.', 404);
         if (tx.cancelled_at) return bad('취소한 입고는 수량을 고칠 수 없어요.');
+        if (tx.kind === 'in' && !tx.hospital_delta && !tx.vendor_delta && tx.qty > 0) return bad('지난 기록은 수량을 고칠 수 없어요. 지우고 다시 넣어 주세요.'); // 병원재고를 안 늘린 기록(2026-11-29)
         if (!['in', 'out', 'prepaid_in'].includes(tx.kind) || tx.daily_date) return bad(tx.daily_date ? '일일 마감 소모는 일일재고에서 고쳐 주세요.' : '이 기록은 수량을 고칠 수 없어요.');
         const actual = num(body.actual_qty);
         if (!(actual > 0)) return bad('수량은 0보다 커야 해요.');

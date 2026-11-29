@@ -1133,3 +1133,35 @@ test('user 11-25: 일일 마감 체크 두 개(usage_only) · 샘플(0원) 일�
   assert.ok(!stock.includes('샘플마스크')); assert.ok(stock.includes('유료마스크'));
   assert.ok(p);
 });
+
+test('user 11-29: 지난 기록 넣기 — 1~5월 입고는 지출(월말·연말)에 잡히고 병원재고·업체 보관 잔량은 그대로', async () => {
+  const e = env(); await call(e, '/state');
+  const b = await call(e, '/items', 'POST', { name: '지난품목', stock_unit: 'ea', price: 10000, new_vendor: { name: '지난업체', payment_method: '계좌입금', pay_timing: 'month' } });
+  const it = b.data.items.find(i => i.name === '지난품목');
+  const stock0 = item(e, '지난품목').hospital_stock, vend0 = item(e, '지난품목').vendor_stock;
+  const file = { format: 'dachaeum-past-receipts', rows: [{ date: '2026-03-05', vendor: '지난업체', item: '지난품목', qty: 3, amount: 30000 }, { date: '2026-05-20', vendor: '지난업체', item: '지난품목', qty: 2, bonus_qty: 1, amount: 20000, memo: '명세서 5/20' }] };
+  const r = await call(e, '/past-records', 'POST', file);
+  assert.equal(r.status, 200); assert.deepEqual([r.data.added, r.data.skipped], [2, 0]);
+  assert.equal(item(e, '지난품목').hospital_stock, stock0); assert.equal(item(e, '지난품목').vendor_stock, vend0);
+  const mar = (await call(e, '/report?month=2026-03')).data;
+  assert.equal(mar.spend_total, 30000);
+  const row = mar.payments.find(p => p.name === '지난업체');
+  assert.equal(row.status, '결제 완료'); // 지난 달 월말 결제는 결제 완료로
+  assert.equal(row.lines[0].invoice, 'missing'); // 명세서는 사진을 올려야 등록
+  assert.equal((await call(e, '/report?month=2026-05')).data.spend_total, 20000);
+  // 다시 넣어도 두 번 안 들어감
+  const again = await call(e, '/past-records', 'POST', file);
+  assert.deepEqual([again.data.added, again.data.skipped], [0, 2]);
+  // 이름이 없으면 하나도 안 넣음
+  const bad = await call(e, '/past-records', 'POST', { format: 'dachaeum-past-receipts', rows: [{ date: '2026-04-01', vendor: '지난업체', item: '지난품목', qty: 1, amount: 1 }, { date: '2026-04-01', item: '없는품목', qty: 1, amount: 1 }] });
+  assert.equal(bad.status, 400); assert.match(bad.data.error, /없는품목/);
+  assert.equal((await call(e, '/report?month=2026-04')).data.spend_total, 0);
+  // 수량은 못 고침, 지우면 지출에서 빠지고 재고는 그대로
+  const tx = e.inv.prepare(`SELECT id FROM inv_tx WHERE item_id = ? AND date = '2026-03-05'`).get(it.id);
+  assert.equal((await call(e, `/tx/${tx.id}`, 'PATCH', { actual_qty: 5 })).status, 400);
+  assert.equal((await call(e, `/tx/${tx.id}`, 'DELETE')).status, 200);
+  assert.equal((await call(e, '/report?month=2026-03')).data.spend_total, 0);
+  assert.equal(item(e, '지난품목').hospital_stock, stock0);
+  // 미래 날짜는 안 됨
+  assert.equal((await call(e, '/past-records', 'POST', { format: 'dachaeum-past-receipts', rows: [{ date: '2099-01-01', vendor: '지난업체', item: '지난품목', qty: 1, amount: 1 }] })).status, 400);
+});

@@ -3763,3 +3763,6 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 /* 2026-11-29 사용자 '딱 두 군데만': 표 머리 PROGRAM A/B 배지 높이·바탕 면적 줄임, 아래 설명 PROGRAM A/B 16px SemiBold */
 .pct thead th .pct-side { display: inline-block; padding: 6px 14px; border-radius: 8px; font-size: 15px; font-weight: 700; }
 .pcz-evx .pcz-desc.pcz-desc2 > div > h5, .pcz-desc.pcz-desc2 > div > h5 { font-size: 16px; font-weight: 600; }
+
+/* 지난 기록 넣기(2026-11-29 사용자 '1~5월 거래명세서 지난 기록용') — 전체 입출고 위 작은 버튼, 글자 길이만큼 */
+.iv-past-btn { margin-left: auto; cursor: pointer; font-size: 13px; padding: 0 12px; min-height: 32px; display: inline-flex; align-items: center; }
