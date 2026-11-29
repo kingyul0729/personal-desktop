@@ -106,3 +106,11 @@ test('user 11-29: 리프팅 병행 설명은 고른 장비 줄만', () => {
   assert.equal(boostDesc(d, ['울쎄라', '올리지오']), '가.\n\n나.');
   assert.equal(boostDesc(d, ['세르프']), '기본.');
 });
+
+test('user 11-29: 진정관리 같은 관리 줄은 늘 맨 아래', () => {
+  const rows = compareRows(
+    [{ name: '압출 + 카프리 레이저 + 스케일링', qty: 3 }, { name: '진정관리', qty: 3 }],
+    [{ name: '압출 + 스케일링', qty: 2 }, { name: '진정관리', qty: 2 }, { name: '카프리 레이저 (부분)', qty: 2 }],
+  );
+  assert.equal(rows[rows.length - 1].name, '진정관리');
+});

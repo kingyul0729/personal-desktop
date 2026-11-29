@@ -116,8 +116,8 @@ export function compareRows(aItems?: CompareItem[], bItems?: CompareItem[], opts
     if (at === 0) { const n = rows.findIndex(row => row.bi != null && row.bi > j); at = n < 0 ? rows.length : n; } // 앞에 B 줄이 없으면 다음 B 줄 바로 앞(A에만 있는 윗줄 아래)
     rows.splice(at, 0, { name: x.tokens.join(' + '), a: null, b: { count: countOf(x), subs: subsOf(x, []) }, bi: j });
   });
-  // 관리 줄은 늘 맨 아래(사용자 그림)
-  const isCare = (r: R) => CARE.has(r.name);
+  // 관리 줄은 늘 맨 아래(사용자 그림) — 2026-11-29 사용자 그림 '모든 페이지 관리를 맨 마지막 줄에': 진정관리처럼 이름이 '관리'로 끝나는 한 가지 관리 줄도 같이
+  const isCare = (r: R) => CARE.has(r.name) || (!r.name.includes(' + ') && /관리$/.test(r.name));
   const ordered = [...rows.filter(r => !isCare(r)), ...rows.filter(isCare)];
   return ordered.map(({ name, a, b }) => ({ name, a, b, same: cellText(a) === cellText(b) }));
 }
