@@ -140,7 +140,7 @@ export function MonthReport({ a, b, book, team = [] }: { a: MonthRep; b: MonthRe
     ['총 피부관리 인원', `${a.patients}명`, `${b.patients}명`, diff(a.patients, b.patients, v => `${v}명`), false],
     ['입고 건수', `${a.in_count}건`, `${b.in_count}건`, diff(a.in_count, b.in_count, v => `${v}건`), false],
     ['거래명세서 미등록', `${a.no_invoice}건`, `${b.no_invoice}건`, diff(a.no_invoice, b.no_invoice, v => `${v}건`), false],
-    ...(a.bal_refund || b.bal_refund ? [['환급 금액', won(a.bal_refund || 0), won(b.bal_refund || 0), diff(a.bal_refund || 0, b.bal_refund || 0, won), false] as [string, string, string, string, boolean]] : []),
+    ...(a.bal_refund || b.bal_refund ? [['환급 입금', won(a.bal_refund || 0), won(b.bal_refund || 0), diff(a.bal_refund || 0, b.bal_refund || 0, won), false] as [string, string, string, string, boolean]] : []),
   ];
   let n = 0;
   return <article className="iv-paper">
@@ -199,7 +199,7 @@ export function YearReport({ year, months, team = [], book }: { year: string; mo
   const tiles: [string, string, boolean][] = [
     ['연간 지출 합계', won(net), true], ['일반 구매', won(sum('spend_general')), false], ['선결제 신규 구매', won(sum('spend_prepaid')), false],
     ['총 피부관리 인원', `${sum('patients')}명`, false], ['입고 건수', `${sum('in_count')}건`, false],
-    ...(refund ? [['환급 금액', won(refund), false] as [string, string, boolean]] : []),
+    ...(refund ? [['환급 입금', won(refund), false] as [string, string, boolean]] : []),
   ];
   // 업체별 결제: 달마다의 입고·결제 내역을 업체로 모은다
   const vendors = new Map<string, { name: string; method: string | null; months: Set<string>; amount: number; done: number; due: number; refund: number; bal: number; why: string; leader: boolean }>();

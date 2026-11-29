@@ -19,15 +19,15 @@ const ui = await import(`data:text/javascript;base64,${Buffer.from(bundled.outpu
 const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const rep = (month, spend, refund = 0) => ({ month, spend_total: spend, spend_general: spend, spend_prepaid: 0, in_count: 1, no_invoice: 0, no_amount: 0, patients: 0, open_days: 0, usage: [], bal_refund: refund });
 
-test('user 11-29: 지출 합계 = 결제 − 그 달 환급 입금, 환급 금액은 따로 칸 (월말·연말)', () => {
+test('user 11-29: 지출 합계 = 결제 − 그 달 환급 입금, 환급 입금은 따로 칸 (월말·연말)', () => {
   const m = text(ui.month(rep('2026-11', 1850000, 144001), rep('2026-10', 1620000)));
   assert.match(m, /지출 합계 1,705,999원/);
-  assert.match(m, /환급 금액 144,001원/);
+  assert.match(m, /환급 입금 144,001원/);
   assert.doesNotMatch(m, /결제 1,850,000원/);
-  assert.doesNotMatch(text(ui.month(rep('2026-10', 1620000), rep('2026-09', 1000000))), /환급 금액/);
+  assert.doesNotMatch(text(ui.month(rep('2026-10', 1620000), rep('2026-09', 1000000))), /환급 입금/);
   const y = text(ui.year([rep('2026-10', 1620000), rep('2026-11', 1850000, 144001)]));
   assert.match(y, /연간 지출 합계 3,325,999원/);
-  assert.match(y, /환급 금액 144,001원/);
+  assert.match(y, /환급 입금 144,001원/);
   assert.match(y, /11월 1,705,999원 −144,001원/);
   assert.doesNotMatch(text(ui.year([rep('2026-10', 1620000)])), /환급/);
 });
