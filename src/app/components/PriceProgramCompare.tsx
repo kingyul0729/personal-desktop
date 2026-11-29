@@ -153,7 +153,7 @@ export function ProgramCompare() {
           <label className="pc-only"><input type="checkbox" checked={onlyDiff} onChange={e => setOnlyDiff(e.target.checked)} /> 차이만 보기</label></div>
         <table className="pct">
           <colgroup><col className="pct-n" /><col /><col className="pct-n" /></colgroup>
-          <thead><tr><th className="is-a">{title(pair[0])}</th><th>시술 항목</th><th className="is-b">{title(pair[1])}</th></tr></thead>
+          <thead><tr><th className="is-a"><span className="pct-side">왼쪽 카드</span></th><th>시술 항목</th><th className="is-b"><span className="pct-side">오른쪽 카드</span></th></tr></thead>
           <tbody>
             {rows.map((r, k) => <tr key={k} className={rowDiff(r) ? "is-d" : undefined}>{tcell(r.a, r.b)}<th scope="row">{lmode && r.name === PICO_ROW ? `${r.name} (흑자 제거)` : r.name}</th>{tcell(r.b, r.a)}</tr>)}
             {!rows.length && <tr><td colSpan={3} className="is-empty">구성 같음</td></tr>}
