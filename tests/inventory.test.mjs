@@ -1213,3 +1213,10 @@ test('user 11-29: milkfix1 — 쎄라덤 8/11 입고를 쿠컴버 클렌징 밀�
   assert.equal((await call(e, '/report?month=2026-08')).data.spend_total, spend0);
   await call({ ...e, INV_DB: d1(e.inv) }, '/state'); assert.equal(e.inv.prepare(`SELECT count(*) n FROM inv_items WHERE name = '쿠컴버 클렌징 밀크 1000ml'`).get().n, 1);
 });
+
+test('user 11-29: 2025년 지출 합계(거래명세표, 5~12월)는 /year-total로, 없는 해는 amount null', async () => {
+  const e = env(); await call(e, '/state');
+  const r = (await call(e, '/year-total?year=2025')).data;
+  assert.equal(r.amount, 6873694); assert.equal(r.range, '5~12월');
+  assert.equal((await call(e, '/year-total?year=2026')).data.amount, null);
+});

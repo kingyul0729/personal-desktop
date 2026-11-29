@@ -511,6 +511,16 @@ export async function ensureInvSchema(db) {
         fixes = `${fixes} estra1`.trim();
       } catch (e) { console.error('estra1', e); }
     }
+    if (!fixes.includes('prevyear1')) {
+      // 2026-11-29 사용자: 2025년 거래명세표 총 지출금액(부가세 포함) 6,873,694원(5~12월) — 앱에 2025년 기록이 없어 연말 보고 '작년' 비교용 숫자만 둠(GET /year-total)
+      try {
+        await db.batch([
+          db.prepare(`INSERT OR IGNORE INTO inv_meta (key, value) VALUES ('year_total:2025', ?)`).bind(JSON.stringify({ amount: 6873694, range: '5~12월' })),
+          db.prepare(`INSERT OR REPLACE INTO inv_meta (key, value) VALUES ('fixes', ?)`).bind(`${fixes} prevyear1`.trim()),
+        ]);
+        fixes = `${fixes} prevyear1`.trim();
+      } catch (e) { console.error('prevyear1', e); }
+    }
     if (!fixes.includes('leavelog1')) {
       // 2026-11-20 사용자: 연차 기록 수정·취소 — 기록은 지우지 않고 취소 표시(취소일·사유)와 정정 줄 연결(ref_id)만 더함. 있는 기록·숫자는 그대로.
       for (const col of ['cancelled_at TEXT', 'cancel_reason TEXT', 'ref_id INTEGER']) {

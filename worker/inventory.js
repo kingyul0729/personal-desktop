@@ -890,6 +890,13 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
       const month = /^\d{4}-\d{2}$/.test(url.searchParams.get('month') || '') ? url.searchParams.get('month') : kstToday().slice(0, 7);
       return json(await monthReport(db, month));
     }
+    if (m === 'GET' && path === '/year-total') {
+      // 앱 기록이 없는 해의 지출 합계(거래명세표 합계, inv_meta 'year_total:YYYY') — 연말 보고 '작년' 비교
+      const year = /^\d{4}$/.test(url.searchParams.get('year') || '') ? url.searchParams.get('year') : '';
+      const row = year ? await db.prepare(`SELECT value FROM inv_meta WHERE key = ?`).bind(`year_total:${year}`).first() : null;
+      let v = null; try { v = row ? JSON.parse(row.value) : null; } catch { v = null; }
+      return json(v && Number.isFinite(Number(v.amount)) ? { year, amount: Math.round(Number(v.amount)), range: v.range || null } : { year, amount: null });
+    }
     if (m === 'GET' && path === '/report-year') {
       const year = /^\d{4}$/.test(url.searchParams.get('year') || '') ? url.searchParams.get('year') : kstToday().slice(0, 4);
       if (url.searchParams.get('tables')) return json({ year, vendor_bal: await balTable(db, `${year}-01-01`, `${year}-12-31`), keep: await keepTable(db, `${year}-01-01`, `${year}-12-31`) }); // 연말 보고 화면은 표 두 개만

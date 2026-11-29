@@ -8,8 +8,8 @@ const bundled = await build({
       import React from 'react';
       import { renderToStaticMarkup } from 'react-dom/server.browser';
       import { MonthReport, YearReport } from './src/app/components/inventory/StockReport';
-      export const month = (a, b) => renderToStaticMarkup(React.createElement(MonthReport, { a, b }));
-      export const year = (months, book) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months, book }));
+      export const month = (a, b, ly) => renderToStaticMarkup(React.createElement(MonthReport, { a, b, ly }));
+      export const year = (months, book, prev) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months, book, prev }));
     `,
     resolveDir: process.cwd(), loader: 'tsx', sourcefile: 'report-entry.tsx',
   },
@@ -38,4 +38,16 @@ test('user 11-29: 연말 총 피부관리 인원은 예약표 집계 맨 아래 
   assert.match(withBook, /예약취소 17명 총 피부관리 인원 953명/);
   assert.equal(withBook.match(/총 피부관리 인원 953명/g).length, 1);
   assert.match(text(ui.year(m)), /확인 내용.*총 피부관리 인원 953명/);
+});
+
+test('user 11-29: 연간 지출 합계 작년 비교 (2025 5~12월은 금액만), 월말은 작년 같은 달 기록이 있을 때만', () => {
+  const m = [rep('2026-10', 1000000), rep('2026-11', 2000000)];
+  const part = text(ui.year(m, null, { year: '2025', amount: 6873694, range: '5~12월' }));
+  assert.match(part, /연간 지출 합계 3,000,000원 300만원 2025년 5~12월 6,873,694원/);
+  assert.doesNotMatch(part, /−3,873,694원/);
+  assert.match(text(ui.year(m, null, { year: '2025', amount: 2500000, range: null })), /2025년 2,500,000원 \+500,000원/);
+  assert.doesNotMatch(text(ui.year(m)), /2025년/);
+  const a = rep('2027-11', 1800000), b = rep('2027-10', 1500000);
+  assert.match(text(ui.month(a, b, rep('2026-11', 2000000))), /작년 11월 2,000,000원 −200,000원/);
+  assert.doesNotMatch(text(ui.month(a, b, rep('2026-11', 0))), /작년/);
 });

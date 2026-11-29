@@ -16,6 +16,7 @@ export type MonthRep = { month: string; spend_total: number; spend_general: numb
   payments?: Pay[]; pay_done?: number; pay_due?: number; pay_leader?: number;
   spend_buy?: number; bal_used?: number; bal_refund?: number };
 // 2026-11-29 사용자: 지출 합계 = 실제로 나간 돈 — 그 달 업체 잔액 환급 입금(환급일 달)을 뺀다
+export type PrevYear = { year: string; amount: number; range: string | null };
 export const netSpend = (m: MonthRep) => (m.spend_total || 0) - (m.bal_refund || 0);
 // 5번 결제 내역에서 업체 잔액으로 낸 금액만 표기(2026-11-19 사용자 '따로 블록 없이 결제됐다는 것만')
 export type Pay = { bal_used?: number; bal_reason?: string | null; refunds?: { date: string; amount: number }[]; vendor_id: number; name: string; company: string | null; payment_method: string | null; timing?: 'order' | 'month' | 'leader' | null; when: string; can_mark?: boolean; paid_mark?: boolean; amount: number; pay_dates?: string[]; in_dates?: string[]; in_items?: number; status?: string; lines?: { date: string; item: string; qty: number; unit: string; note: string | null; invoice?: 'done' | 'missing' | 'none'; invoice_ids?: string | null }[]; holder?: string | null; bank?: string | null; account?: string | null };
@@ -84,7 +85,8 @@ export function StockReport() {
   const [month, setMonth] = useState(() => shiftMonth(todayLocal().slice(0, 7), -1));
   const [cmp, setCmp] = useState(() => shiftMonth(todayLocal().slice(0, 7), -2));
   const [year, setYear] = useState(() => todayLocal().slice(0, 4));
-  const [rep, setRep] = useState<{ a: MonthRep; b: MonthRep } | null>(null);
+  const [rep, setRep] = useState<{ a: MonthRep; b: MonthRep; ly?: MonthRep | null } | null>(null);
+  const [prev, setPrev] = useState<PrevYear | null>(null); // 연말 '작년' 지출 합계
   const [yr, setYr] = useState<MonthRep[] | null>(null);
   const [team, setTeam] = useState<YearStaff[] | null>(null);
   const [monthTeam, setMonthTeam] = useState<MonthStaff[]>([]); // 월말 직원 근무·연차(성과표와 같은 숫자)
@@ -95,7 +97,9 @@ export function StockReport() {
   useEffect(() => subscribeInventory(() => setTick(t => t + 1)), []);
   useEffect(() => {
     if (tab !== 'month') return; if (!tick) setRep(null);
-    Promise.all([invGet('/report', { month }), invGet('/report', { month: cmp })]).then(([a, b]) => setRep({ a, b }), e => setError(errText(e)));
+    // 2026-11-29 사용자 '내년부터 월말에도 작년과 비교': 작년 같은 달 보고도 받음(기록이 있을 때만 보임)
+    const lyMonth = `${Number(month.slice(0, 4)) - 1}${month.slice(4)}`;
+    Promise.all([invGet('/report', { month }), invGet('/report', { month: cmp }), invGet('/report', { month: lyMonth }).catch(() => null)]).then(([a, b, ly]) => setRep({ a, b, ly }), e => setError(errText(e)));
     setBook(null); staffGet('/book/summary', { period: month }).then(r => setBook(r.kinds), () => setBook(null));
     staffGet('/performance', { month, include_retired: 0 }).then(r => setMonthTeam(Array.isArray(r) ? r : []), () => setMonthTeam([]));
   }, [tab, month, cmp, tick]);
@@ -104,6 +108,14 @@ export function StockReport() {
     if (tab !== 'year' || !/^\d{4}$/.test(year)) return; if (!tick) { setYr(null); setTeam(null); }
     const ms = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
     Promise.all(ms.map(m => invGet('/report', { month: m }))).then(setYr, e => setError(errText(e)));
+    // 2026-11-29 사용자: 연간 지출 합계를 작년과 비교 — 앱 기록이 없는 해는 거래명세표 합계(/year-total), 있으면 작년 달마다 보고를 더함
+    setPrev(null); const py = String(Number(year) - 1);
+    invGet('/year-total', { year: py }).then(async (t: { amount: number | null; range?: string | null }) => {
+      if (t?.amount != null) return setPrev({ year: py, amount: t.amount, range: t.range || null });
+      const pm = await Promise.all(Array.from({ length: 12 }, (_, i) => invGet('/report', { month: `${py}-${String(i + 1).padStart(2, '0')}` })));
+      const amt = pm.reduce((x: number, r: MonthRep) => x + netSpend(r), 0);
+      setPrev(amt > 0 ? { year: py, amount: amt, range: null } : null);
+    }).catch(() => setPrev(null));
     setBook(null); staffGet('/book/summary', { period: year }).then(r => setBook(r.kinds), () => setBook(null));
     Promise.all([staffGet('/list'), ...ms.map(m => staffGet('/performance', { month: m, include_retired: 0 }))])
       .then(([list, ...perf]) => setTeam(yearStaff(list, perf)), () => setTeam([]));
@@ -116,7 +128,7 @@ export function StockReport() {
         : <label className="sf-input"><span>연도</span><input type="number" value={year} onChange={e => setYear(e.target.value)} /></label>}
         <button type="button" className="sf-btn is-primary" onClick={() => window.print()}>PDF로 저장·인쇄</button></div></div>
     {error && <p className="sf-hint is-warn">{error}</p>}
-    {tab === 'month' ? (rep ? <MonthReport a={rep.a} b={rep.b} book={book} team={monthTeam} /> : <LoadingBox />) : (yr ? <YearReport year={year} months={yr} team={team || []} book={book} /> : <LoadingBox />)}
+    {tab === 'month' ? (rep ? <MonthReport a={rep.a} b={rep.b} ly={rep.ly} book={book} team={monthTeam} /> : <LoadingBox />) : (yr ? <YearReport year={year} months={yr} team={team || []} book={book} prev={prev} /> : <LoadingBox />)}
   </div>;
 }
 
@@ -129,7 +141,8 @@ export function Block({ n, title, sub, children }: { n: number; title: string; s
 // 월말 직원 근무·연차(2026-11-20 사용자 '월말에 직원성과가 안 보임'): 직원 관리 › 성과 탭의 월 성과표 숫자 그대로, 합계 줄 없음.
 export type MonthStaff = { id: number; name: string; status?: string; work_days?: number | null; total_hours?: number | null; total_managed?: number | null; avg_managed?: number | null; total_designated?: number | null; leave_used?: number | null; remain_leave?: number | null };
 // 월말·연말 2026-11-20 사용자 '가로로 길게 말고 네모칸을 좌우 두 개로': 작은 표 둘은 좌우 두 칸(`iv-duo`), 칸 많은 표만 가로 전체.
-export function MonthReport({ a, b, book, team = [] }: { a: MonthRep; b: MonthRep; book?: BookSum | null; team?: MonthStaff[] }) {
+export function MonthReport({ a, b, ly, book, team = [] }: { a: MonthRep; b: MonthRep; ly?: MonthRep | null; book?: BookSum | null; team?: MonthStaff[] }) {
+  const lyOn = !!ly && (netSpend(ly) > 0 || (ly.payments?.length ?? 0) > 0); // 작년 같은 달 기록이 있을 때만
   const ml = (m: string) => `${m.slice(0, 4)}년 ${Number(m.slice(5))}월`;
   const mm = (m: string) => `${Number(m.slice(5))}월`;
   const names = Array.from(new Set([...a.usage, ...b.usage].map(u => u.name)));
@@ -148,7 +161,8 @@ export function MonthReport({ a, b, book, team = [] }: { a: MonthRep; b: MonthRe
     <Block n={++n} title={`${mm(a.month)} 확인 내용`}>
       <dl className="iv-tiles">{tiles.map(([label, now, prev, d, main]) => <div key={label} className={main ? 'is-main' : ''}>
         <dt>{label}</dt><dd><b>{now}</b>{main && netSpend(a) >= 10000 && <small className="iv-read">{readWon(netSpend(a))}</small>}</dd>
-        <dd className="iv-tile-cmp"><i>{mm(b.month)} {prev}</i> <span>{d}</span></dd></div>)}</dl>
+        <dd className="iv-tile-cmp"><i>{mm(b.month)} {prev}</i> <span>{d}</span></dd>
+        {main && lyOn && <dd className="iv-tile-cmp"><i>작년 {mm(ly!.month)} {won(netSpend(ly!))}</i> <span>{diff(netSpend(a), netSpend(ly!), won)}</span></dd>}</div>)}</dl>
       {a.no_amount ? <p className="sf-hint">금액 미입력 입고 {a.no_amount}건</p> : null}
     </Block>
     <div className={bookHasAny(book) ? 'iv-duo' : 'iv-solo'}>
@@ -192,7 +206,7 @@ export function yearStaff(list: StaffRow[], perf: PerfMonth[]): YearStaff[] {
 }
 
 // 연말 보고(2026-11-12 사용자): 물품별 개수 칸 없이 ① 연간 확인 내용 ② 월별 합계 ③ 업체별 결제 ④ 업체 보관 잔량 ⑤ 직원 근무·연차.
-export function YearReport({ year, months, team = [], book }: { year: string; months: MonthRep[]; team?: YearStaff[]; book?: BookSum | null }) {
+export function YearReport({ year, months, team = [], book, prev }: { year: string; months: MonthRep[]; team?: YearStaff[]; book?: BookSum | null; prev?: PrevYear | null }) {
   const sum = (k: 'spend_total' | 'spend_general' | 'spend_prepaid' | 'patients' | 'in_count' | 'bal_refund') => months.reduce((s, m) => s + (m[k] || 0), 0);
   const net = sum('spend_total') - sum('bal_refund'), refund = sum('bal_refund');
   const dash = (v: number, f: (v: number) => string = String) => (v ? f(v) : '—');
@@ -218,7 +232,8 @@ export function YearReport({ year, months, team = [], book }: { year: string; mo
     <div className={bookHasAny(book) ? 'iv-duo' : 'iv-solo'}>
     <Block n={++n} title={`${year}년 확인 내용`}>
       <dl className="iv-tiles">{tiles.map(([label, value, main]) => <div key={label} className={main ? 'is-main' : ''}>
-        <dt>{label}</dt><dd><b>{value}</b>{main && net >= 10000 && <small className="iv-read">{readWon(net)}</small>}</dd></div>)}</dl>
+        <dt>{label}</dt><dd><b>{value}</b>{main && net >= 10000 && <small className="iv-read">{readWon(net)}</small>}</dd>
+        {main && prev && <dd className="iv-tile-cmp"><i>{prev.year}년{prev.range ? ` ${prev.range}` : ''} {won(prev.amount)}</i>{prev.range ? null : <> <span>{diff(net, prev.amount, won)}</span></>}</dd>}</div>)}</dl>
     </Block>
     {bookHasAny(book) && <Block n={++n} title="예약표 집계"><BookSummary sum={book!} patients={sum('patients')} /></Block>}
     </div>
