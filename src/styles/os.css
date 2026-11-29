@@ -3770,3 +3770,18 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 
 /* 확인 내용 칸 이름 = 탭(2026-11-29 사용자 1안 '구분가게 탭으로') — 월말·연말 모두, 연한 청회색 알약 + 청회색 글자 */
 .sf-wrap .iv-tiles > div > dt { align-self: flex-start; display: inline-block; padding: 3px 10px; border-radius: 999px; background: #ecf1f6; color: #44617c; font-weight: 600; font-size: 12.5px; line-height: 18px; white-space: nowrap; }
+
+/* 시술 구성 좌우 두 칸(2026-11-29 사용자 그림 '구성 수정해줘' — 모든 비교, 세 칸 표 대체): PROGRAM A 칸 | PROGRAM B 칸, 줄 = 이름 … 횟수 */
+.pcs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-top: 4px; }
+.pcs-col { padding: 0 20px; min-width: 0; }
+.pcs-col:first-child { padding-left: 0; border-right: 1px solid #eef1f4; }
+.pcs-col:last-child { padding-right: 0; }
+.pcs-side { background: #f3f4f6; border-radius: 10px; text-align: center; font-size: 15px; font-weight: 700; letter-spacing: .08em; color: #3a3f45; padding: 9px 0; margin-bottom: 4px; }
+.pcs-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 15px 0; border-bottom: 1px solid #f1f3f5; font-size: 18px; color: #1f2328; word-break: keep-all; }
+.pcs-row:last-child { border-bottom: 0; }
+.pcs-row > span { min-width: 0; }
+.pcs-row small { display: block; margin-top: 4px; font-size: 13px; color: #9aa0a8; }
+.pcs-row > b { flex: none; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pcs-row.is-none > span { color: #b8bdc4; }
+.pcs-empty { margin: 12px 0 4px; text-align: center; color: #9aa0a8; font-size: 15px; }
+@container sfw (max-width: 520px) { .pcs-col { padding: 0 10px; } .pcs-row { font-size: 15px; } .pcs-row > b { font-size: 16px; } }

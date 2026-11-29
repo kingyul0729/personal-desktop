@@ -4,8 +4,8 @@ import { KittyDialog } from './KittyDialog';
 import { askConfirm } from './AlertDialog';
 import { SavingMark } from './Feedback';
 import { ListPicker, ProgramPicker } from './ProgramPicker';
-import { LIFT_DEV, boostDesc, compareRows, type Cell } from '../programCompare';
-import { EVENT_CAT, PREPAID_CAT, HIDDEN, TIERS, cellDiff, eventGroups, includeOnly, liveEvents, manwon, rowDiff, sameAll, tierPrice } from '../eventCompare';
+import { LIFT_DEV, boostDesc, compareRows, type Cell, type CompareRow } from '../programCompare';
+import { EVENT_CAT, PREPAID_CAT, HIDDEN, TIERS, eventGroups, includeOnly, liveEvents, manwon, rowDiff, sameAll, tierPrice } from '../eventCompare';
 import { prepaidDiscountRates, type PrepaidTier } from '../prepaid';
 import { LENTIGO_ID, PICO_ROW, addonPair, lentigoCount, lentigoProgram, lentigoSizes, lentigoTotal, picoQty, withLentigo, withPicoRow } from '../lentigoCompare';
 
@@ -115,9 +115,6 @@ export function ProgramCompare() {
   const allRows2 = lmode ? allRows.map(r => (r.name === PICO_ROW ? { ...r, a: fixPico(r.a, pair[0]), b: fixPico(r.b, pair[1]) } : r)) : allRows;
   const allRows3 = category === '리프팅' ? includeOnly(allRows2) : allRows2;
   const rows = onlyDiff ? allRows3.filter(rowDiff) : allRows3;
-  // 다른 것만 강조: 횟수는 상대 칸과 다를 때만, 작은 줄(+ 추가 시술 등)은 상대 칸에 없을 때만 — 좌우 같은 색
-  // 다른 것만 강조(2026-11-27 사용자 그림): 횟수가 다르면 양쪽 칸 모두('—' 포함) 같은 연한 바탕, 같은 횟수는 기본 — 한쪽에만 있는 작은 줄(+ 추가 시술 등)만 작은 연한 바탕
-  const tcell = (c: Cell | null, o: Cell | null) => { const diff = cellDiff(c, o); /* '포함'·'1회'처럼 상세 정도만 다른 칸은 차이 아님 */ return <td><div className={diff ? 'pct-v is-d' : 'pct-v'}>{c ? <><b>{c.count}</b>{c.subs.map((t, k) => <small key={k} className={o?.subs.includes(t) ? undefined : 'is-d'}>{t}</small>)}</> : <b className="is-none">—</b>}</div></td>; };
   const eng = CAT_EN[category];
   return <div className="pc-wrap">
     <div className="pcz pcz-evx">
@@ -153,20 +150,23 @@ export function ProgramCompare() {
       {category !== '제모' && (pair[0]?.items?.length || pair[1]?.items?.length) ? <section className="pcz-box">
         <div className="pcz-head"><h4>시술 구성</h4>
           <label className="pc-only"><input type="checkbox" checked={onlyDiff} onChange={e => setOnlyDiff(e.target.checked)} /> 차이만 보기</label></div>
-        <table className="pct">
-          <colgroup><col className="pct-n" /><col /><col className="pct-n" /></colgroup>
-          <thead><tr><th className="is-a"><span className="pct-side">PROGRAM A</span></th><th>시술 항목</th><th className="is-b"><span className="pct-side">PROGRAM B</span></th></tr></thead>
-          <tbody>
-            {rows.map((r, k) => <tr key={k} className={rowDiff(r) ? "is-d" : undefined}>{tcell(r.a, r.b)}<th scope="row">{lmode && r.name === PICO_ROW ? `${r.name} (흑자 제거)` : r.name}</th>{tcell(r.b, r.a)}</tr>)}
-            {!rows.length && <tr><td colSpan={3} className="is-empty">구성 같음</td></tr>}
-          </tbody>
-        </table>
+        <SideCols rows={rows} heads={['PROGRAM A', 'PROGRAM B']} nameOf={r => (lmode && r.name === PICO_ROW ? `${r.name} (흑자 제거)` : r.name)} />
       </section> : null}
       {pair.some(p => p?.desc) && <section className="pcz-box pcz-desc pcz-desc2">
         {pair.map((p, i) => <div key={i} className={i ? "is-b" : "is-a"}><h5>PROGRAM {i ? 'B' : 'A'}</h5>{p?.desc ? descView(p.desc, noItems) : <p className="is-empty">—</p>}</div>)}
       </section>}
     </div>
   </div>;
+}
+// 시술 구성 좌우 두 칸(2026-11-29 사용자 그림 '구성 수정해줘' — 모든 비교, 앞의 'A 횟수 | 시술 항목 | B 횟수' 세 칸 표 대체): 칸마다 그 프로그램에 있는 줄만 '이름 ……… 횟수', 작은 줄(+ 추가 시술·서비스·부분 등)은 이름 아래 회색.
+// 줄 순서·관리 맨 아래·차이만 보기(같은 줄 숨김)는 compareRows 결과 그대로
+function SideCols({ rows, heads, nameOf = r => r.name }: { rows: CompareRow[]; heads: [string, string]; nameOf?: (r: CompareRow) => string }) {
+  if (!rows.length) return <p className="pcs-empty">구성 같음</p>;
+  return <div className="pcs">{(['a', 'b'] as const).map((k, i) => <div key={k} className="pcs-col">
+    <div className="pcs-side">{heads[i]}</div>
+    {rows.filter(r => r[k]).map((r, j) => <div key={j} className="pcs-row"><span>{nameOf(r)}{r[k]!.subs.map((t, q) => <small key={q}>{t}</small>)}</span><b>{r[k]!.count}</b></div>)}
+    {!rows.some(r => r[k]) ? <div className="pcs-row is-none"><span>—</span></div> : null}
+  </div>)}</div>;
 }
 // 이벤트 비교(2026-11-28 사용자 문서 · 그림): '이벤트' 탭을 고르면 왼쪽 이벤트 상품(등록 가격·구성·옵션 그대로) | 오른쪽 전체 프로그램 + 300·400·500만원권 할인 가격
 // 두 쪽은 따로 — 권종만 바꾸면 가격만, 상품을 바꾸면 구성표도. 할인율·할인 금액·계산식은 화면에 안 보임. 계산은 eventCompare.ts
@@ -207,7 +207,6 @@ function EventCompare({ programs, lines, onData, cats, onCat }: { programs: Prog
   const allRows = b?.category === '리프팅' ? includeOnly(rows0) : rows0; // 리프팅과 비교할 때 LDM 트리플·스킨보톡스·스킨부스터는 '포함'
   const same = sameAll(allRows);
   const rows = onlyDiff ? allRows.filter(rowDiff) : allRows;
-  const cell = (c: Cell | null, x: Cell | null) => <td><div className={cellDiff(c, x) ? 'pct-v is-d' : 'pct-v'}>{c ? <><b>{c.count}</b>{c.subs.map((t, k) => <small key={k} className={x?.subs.includes(t) ? undefined : 'is-d'}>{t}</small>)}</> : <b className="is-none">—</b>}</div></td>;
   return <div className="pc-wrap">
     <div className="pcz pcz-ev pcz-evx">
       <div className="pcz-top">
@@ -241,11 +240,7 @@ function EventCompare({ programs, lines, onData, cats, onCat }: { programs: Prog
         </> : <>
           <div className="pcz-head"><h4>시술 구성</h4>
             <label className="pc-only"><input type="checkbox" checked={onlyDiff} onChange={e => setOnlyDiff(e.target.checked)} /> 차이만 보기</label></div>
-          <table className="pct">
-            <colgroup><col className="pct-n" /><col /><col className="pct-n" /></colgroup>
-            <thead><tr><th className="is-a">이벤트</th><th>시술 항목</th><th className="is-b">{tier ? `${tier}만원권` : '정가'}</th></tr></thead>
-            <tbody>{rows.map((r, k) => <tr key={k} className={rowDiff(r) ? 'is-d' : undefined}>{cell(r.a, r.b)}<th scope="row">{r.name}</th>{cell(r.b, r.a)}</tr>)}</tbody>
-          </table>
+          <SideCols rows={rows} heads={['이벤트', tier ? `${tier}만원권` : '정가']} />
         </>}
       </section> : null}
       </>}
