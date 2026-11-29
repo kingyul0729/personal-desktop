@@ -20,6 +20,7 @@ export function cleanUnitRows(raw) {
   }
   return rows.sort((a, b) => a.unit - b.unit);
 }
+export const DISC_DEFAULT = [154, 165, 176, 99];
 export function cleanDiscAmounts(raw) {
   if (!Array.isArray(raw) || raw.length > 40) return null;
   const out = [];
@@ -34,7 +35,12 @@ export async function handleUnitPrices(request, env, owner) {
   if (new URL(request.url).searchParams.get('kind') === 'disc') {
     if (request.method === 'GET') {
       const row = await db.prepare('SELECT data FROM calc_unit_prices WHERE id = 2').first();
-      return json({ amounts: row ? JSON.parse(row.data) : [] });
+      if (!row) {
+        // 처음 한 번만 기본 금액(2026-11-29 사용자 '일단 기본 넣어줘') — 지운 뒤에는 다시 넣지 않음(줄이 남아 있으니).
+        await db.prepare('INSERT OR IGNORE INTO calc_unit_prices (id, data, updated_by, updated_at) VALUES (2, ?, ?, ?)').bind(JSON.stringify(DISC_DEFAULT), 'system', Date.now()).run();
+        return json({ amounts: DISC_DEFAULT });
+      }
+      return json({ amounts: JSON.parse(row.data) });
     }
     if (request.method !== 'POST') return json({ error: '요청한 기능을 찾을 수 없습니다.' }, 404);
     const body = await request.json().catch(() => null);
