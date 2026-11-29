@@ -162,7 +162,7 @@ export function ProgramCompare() {
         </table>
       </section> : null}
       {pair.some(p => p?.desc) && <section className="pcz-box pcz-desc pcz-desc2">
-        {pair.map((p, i) => <div key={i} className={i ? "is-b" : "is-a"}><span className="pcz-abl">PROGRAM {i ? 'B' : 'A'}</span><h5>{noItems && p?.line ? <>{nameParts(p.name.replace(/\s*\([^()]*\)$/, ''))} <span className="pc-nw">{p.line}</span></> : title(p)}</h5>{p?.desc ? descView(p.desc, noItems) : <p className="is-empty">—</p>}</div>)}
+        {pair.map((p, i) => <div key={i} className={i ? "is-b" : "is-a"}><h5>PROGRAM {i ? 'B' : 'A'}</h5>{p?.desc ? descView(p.desc, noItems) : <p className="is-empty">—</p>}</div>)}
       </section>}
     </div>
   </div>;
