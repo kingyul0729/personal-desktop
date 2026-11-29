@@ -149,7 +149,8 @@ export function ProgramCompare() {
       </section>}
       {gap != null && <p className="pcz-gap">{gap ? <><b>{won(gap)}</b> 추가 수납</> : '추가 수납 없음'}</p>}
       {/* 구성이 없는 프로그램끼리(보톡스: 제품 차이 설명만, 2026-11-27 사용자)는 시술 구성 상자를 안 보임 */}
-      {(pair[0]?.items?.length || pair[1]?.items?.length) ? <section className="pcz-box">
+      {/* 제모 탭도 시술 구성 상자 없음(2026-11-29 사용자 '제모도 구성 안 보여줘도 될 듯' — 카드 이름·가격만) */}
+      {category !== '제모' && (pair[0]?.items?.length || pair[1]?.items?.length) ? <section className="pcz-box">
         <div className="pcz-head"><h4>시술 구성</h4>
           <label className="pc-only"><input type="checkbox" checked={onlyDiff} onChange={e => setOnlyDiff(e.target.checked)} /> 차이만 보기</label></div>
         <table className="pct">
