@@ -3786,3 +3786,27 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .pcs-empty { margin: 12px 0 4px; text-align: center; color: #9aa0a8; font-size: 15px; }
 @container sfw (max-width: 520px) { .pcs-col { padding: 0 10px; } .pcs-row { font-size: 15px; } .pcs-row > b { font-size: 16px; } }
 
+
+/* 금액 계산 '단가표' 탭(2026-11-29 사용자 시안 m2): 오프화이트 #F8F8F7 · 딥 차콜 #18181B, 920px 가운데 2단 */
+.price-program .uc { max-width: 920px; margin: 8px auto 0; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px; align-items: start; color: #18181B; }
+.price-program .uc-lab { font-size: 14px; color: #71717a; font-weight: 600; margin: 0 0 10px; }
+.price-program .uc-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 24px; }
+.price-program .uc-chips button { height: 48px; border-radius: 10px; border: 1px solid #e4e4e7; background: #fff; color: #18181B; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.price-program .uc-chips button small { font-size: 12px; color: #a1a1aa; margin-left: 1px; font-weight: 500; }
+.price-program .uc-chips button[aria-pressed="true"] { background: #18181B; border-color: #18181B; color: #fff; }
+.price-program .uc-chips button[aria-pressed="true"] small { color: #d4d4d8; }
+.price-program .uc-card { background: #F8F8F7; border: 1px solid #e7e5e4; border-radius: 14px; padding: 22px 24px; }
+.price-program .uc-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; gap: 8px; }
+.price-program .uc-head b { font-size: 17px; }
+.price-program .uc-head small { color: #a1a1aa; font-size: 13px; white-space: nowrap; }
+.price-program .uc-ln { display: flex; justify-content: space-between; padding: 11px 0; font-size: 16px; border-bottom: 1px solid #e7e5e4; }
+.price-program .uc-ln span:first-child { color: #52525b; }
+.price-program .uc-ln s { color: #a1a1aa; }
+.price-program .uc-tot { display: flex; justify-content: space-between; align-items: baseline; padding-top: 18px; }
+.price-program .uc-tot span { font-weight: 600; font-size: 16px; }
+.price-program .uc-tot b { font-size: 28px; }
+.price-program .uc-file { border: 0; background: none; color: #a1a1aa; font-size: 13px; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
+.price-program .uc-empty { color: #71717a; margin: 0 0 12px; }
+.price-program .uc-err { color: #c2504a; font-size: 13px; margin: 6px 0 0; }
+@container (max-width: 680px) { .price-program .uc { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
+@media (max-width: 720px) { .price-program .uc { grid-template-columns: minmax(0, 1fr); gap: 20px; } .pc-mode-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }

@@ -1,3 +1,4 @@
+import { askConfirm } from './AlertDialog';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { readWon } from '../koreanAmount';
 import { normalizeCalculatorInput } from '../calculatorInput';
@@ -6,8 +7,9 @@ import { calculatePrepaid, emptyPrepaidInput, enteredPrepaidAmount, formatWonAmo
 import { chartClipboardContent, chartColors, copyChartContent, createPrepaidChart, emptyChartContext, type ChartPaymentMethod } from '../prepaidChart';
 
 // 계산기 메뉴는 두 가지: 일반 금액 계산(정가·할인가, 횟수, 부가세, 할인율)과 선불권 P.
-type CalcMode = 'general' | 'prepaid';
-const modeLabels: Record<CalcMode, string> = { general: '일반 금액 계산', prepaid: '선불권 P' };
+// 2026-11-29 사용자 시안: 가운데 '단가표'(1회 정상가 + 3회·5회만 고르면 정상가 합계·회당 할인가·총 결제금액).
+type CalcMode = 'general' | 'unit' | 'prepaid';
+const modeLabels: Record<CalcMode, string> = { general: '일반 금액 계산', unit: '단가표', prepaid: '선불권 P' };
 
 const fmt = (value: number) => Number.isFinite(value) ? value.toLocaleString('ko-KR', { maximumFractionDigits: 2 }) : '0';
 
@@ -284,12 +286,60 @@ export function PrepaidPanel({ input, onChange, method, onMethod, pad }: { input
   </div>;
 }
 
+// 단가표 탭(2026-11-29 사용자 시안 m2): 오프화이트 #F8F8F7 · 딥 차콜 #18181B, 920px 가운데 2단, 멘트·복사·원 단위 줄 없음.
+// 숫자는 공개 저장소라 코드에 없음 — /api/unit-prices(단가표 파일로 넣기).
+type UnitRow = { unit: number; p3: number; p5: number };
+const man = (v: number) => `${(Math.round(v * 10000) / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 4 })}만`;
+export function UnitPanel({ rows, pick, onPick, onRows }: { rows: UnitRow[] | null; pick: { unit: number | null; n: 3 | 5 }; onPick: (p: { unit: number | null; n: 3 | 5 }) => void; onRows: (r: UnitRow[]) => void }) {
+  const file = useRef<HTMLInputElement>(null);
+  const [err, setErr] = useState('');
+  const row = rows?.find(r => r.unit === pick.unit) ?? rows?.[0] ?? null;
+  const load = async (f: File) => {
+    setErr('');
+    try {
+      const data = JSON.parse(await f.text());
+      if (!(await askConfirm({ title: '단가표를 바꿀까요?', message: `${Array.isArray(data?.rows) ? data.rows.length : 0}개 금액`, kind: 'save' }))) return;
+      const r = await fetch('/api/unit-prices', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+      const out = await r.json();
+      if (!r.ok) throw new Error(out.error || '넣지 못했어요');
+      onRows(out.rows);
+    } catch (e) { setErr(e instanceof Error ? e.message : '넣지 못했어요'); }
+  };
+  const per = row ? (pick.n === 3 ? row.p3 : row.p5) : 0;
+  return <div className="uc">
+    <div className="uc-left">
+      {rows && !rows.length ? <p className="uc-empty">기록 없음</p> : null}
+      {rows?.length ? <>
+        <p className="uc-lab">1회 정상가</p>
+        <div className="uc-chips">{rows.map(r => <button key={r.unit} type="button" aria-pressed={row?.unit === r.unit} onClick={() => onPick({ ...pick, unit: r.unit })}>{r.unit.toLocaleString('ko-KR')}<small>만</small></button>)}</div>
+        <p className="uc-lab">패키지</p>
+        <div className="uc-chips">{([3, 5] as const).map(n => <button key={n} type="button" aria-pressed={pick.n === n} onClick={() => onPick({ ...pick, n })}>{n}회</button>)}</div>
+      </> : null}
+      <button type="button" className="uc-file" onClick={() => file.current?.click()}>단가표 파일로 넣기</button>
+      <input ref={file} type="file" accept=".json,application/json" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void load(f); }} />
+      {err && <p className="uc-err">{err}</p>}
+    </div>
+    {row ? <div className="uc-card">
+      <div className="uc-head"><b>{man(row.unit)} · {pick.n}회 패키지</b><small>부가세 포함</small></div>
+      <div className="uc-ln"><span>정상가 합계 ({man(row.unit)} × {pick.n})</span><s>{man(row.unit * pick.n)}</s></div>
+      <div className="uc-ln"><span>회당 할인가</span><span>{man(per)}</span></div>
+      <div className="uc-tot"><span>총 결제금액</span><b>{man(per * pick.n)}</b></div>
+    </div> : null}
+  </div>;
+}
+
 export function PriceCalculator() {
   const [mode, setMode] = useState<CalcMode>('general');
   // 입력값은 여기 모아 둔다: 다른 메뉴로 갔다 와도 그대로 남는다.
   const [general, setGeneral] = useState<GeneralInput>(emptyGeneralInput);
   const [prepaid, setPrepaid] = useState<PrepaidInput>(emptyPrepaidInput);
   const [method, setMethod] = useState<ChartPaymentMethod>('');
+  const [unitRows, setUnitRows] = useState<UnitRow[] | null>(null);
+  const [unitPick, setUnitPick] = useState<{ unit: number | null; n: 3 | 5 }>({ unit: null, n: 3 });
+  useEffect(() => {
+    if (mode !== 'unit' || unitRows) return;
+    fetch('/api/unit-prices', { cache: 'no-store' }).then(r => r.ok ? r.json() : { rows: [] }).then(d => setUnitRows(Array.isArray(d.rows) ? d.rows : []), () => setUnitRows([]));
+  }, [mode, unitRows]);
 
   // 터치 화면(아이패드)이면 숫자 패드를 처음부터 보이고, 컴퓨터에서는 자판으로 입력한다. 버튼으로 바꿀 수 있다.
   const touch = typeof window !== 'undefined' && !!window.matchMedia?.('(any-pointer: coarse)').matches;
@@ -327,10 +377,11 @@ export function PriceCalculator() {
     </header>
     <div className="pc-page">
       <div className="pc-mode-row">
-        <div className="pc-mode-tabs">{(['general', 'prepaid'] as CalcMode[]).map((id) => <button key={id} className={mode === id ? 'active' : ''} onClick={() => setMode(id)}>{modeLabels[id]}</button>)}</div>
+        <div className="pc-mode-tabs">{(['general', 'unit', 'prepaid'] as CalcMode[]).map((id) => <button key={id} className={mode === id ? 'active' : ''} onClick={() => setMode(id)}>{modeLabels[id]}</button>)}</div>
         <button type="button" className="pc-pad-toggle" aria-pressed={showPad} onClick={() => setShowPad(!showPad)}>{showPad ? '숫자 패드 숨기기' : '숫자 패드'}</button>
       </div>
       {mode === 'general' && <GeneralPanel input={general} onChange={setGeneral} pad={pad} />}
+      {mode === 'unit' && <UnitPanel rows={unitRows} pick={unitPick} onPick={setUnitPick} onRows={setUnitRows} />}
       {mode === 'prepaid' && <PrepaidPanel input={prepaid} onChange={setPrepaid} method={method} onMethod={setMethod} pad={pad} />}
     </div>
     {showPad && <aside className="pc-pad-wrap"><NumberPad onKey={press} /></aside>}
