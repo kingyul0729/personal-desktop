@@ -334,6 +334,7 @@ const DISC_RATES = [...new Set(Object.values(prepaidDiscountRates))].sort((a, b)
 export const discWon = (man: number, rate: number) => Math.round(man * 10000 * (100 - rate) / 100);
 export function DiscPanel({ amounts, pick, onPick, onAmounts }: { amounts: number[] | null; pick: number | null; onPick: (v: number) => void; onAmounts: (a: number[]) => void }) {
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [err, setErr] = useState('');
   const cur = amounts?.find(a => a === pick) ?? amounts?.[0] ?? null;
@@ -348,6 +349,7 @@ export function DiscPanel({ amounts, pick, onPick, onAmounts }: { amounts: numbe
     } catch (e) { setErr(e instanceof Error ? e.message : '저장하지 못했어요'); return false; }
   };
   const add = async () => {
+    if (!draft.trim()) { setAdding(false); return; }
     const n = Number(draft);
     if (!Number.isFinite(n) || n <= 0) { setErr('금액을 확인해 주세요'); return; }
     if (await save([...(amounts ?? []).filter(a => a !== n), n])) { onPick(n); setDraft(''); setAdding(false); }
@@ -361,12 +363,13 @@ export function DiscPanel({ amounts, pick, onPick, onAmounts }: { amounts: numbe
       <div className="uc-chips dc-chips">
         {amounts?.map(a => <span key={a} className="dc-chip">
           <button type="button" aria-pressed={cur === a} onClick={() => onPick(a)}>{a.toLocaleString('ko-KR')}<small>만</small></button>
-          {cur === a && <button type="button" className="dc-x" aria-label="삭제" onClick={() => void remove(a)}>×</button>}
+          {editing && <button type="button" className="dc-x" aria-label="삭제" onClick={() => void remove(a)}>×</button>}
         </span>)}
         {adding
-          ? <span className="dc-add"><input autoFocus inputMode="decimal" value={draft} onChange={e => setDraft(e.target.value.replace(/[^0-9.]/g, ''))} onKeyDown={e => { if (e.key === 'Enter') void add(); if (e.key === 'Escape') setAdding(false); }} /><small>만</small><button type="button" onClick={() => void add()}>추가</button></span>
+          ? <span className="dc-add"><input autoFocus inputMode="decimal" value={draft} onChange={e => setDraft(e.target.value.replace(/[^0-9.]/g, ''))} onBlur={() => { if (!draft.trim()) setAdding(false); }} onKeyDown={e => { if (e.key === 'Enter') void add(); if (e.key === 'Escape') { setDraft(''); setAdding(false); } }} /><small>만</small><button type="button" onMouseDown={e => e.preventDefault()} onClick={() => void add()}>추가</button></span>
           : <button type="button" className="dc-more" onClick={() => { setAdding(true); setErr(''); }}>+ 자주 쓰는 금액</button>}
       </div>
+      {amounts?.length ? <button type="button" className="uc-file" onClick={() => setEditing(!editing)}>{editing ? '완료' : '편집'}</button> : null}
       {err && <p className="uc-err">{err}</p>}
     </div>
     {cur !== null ? <div className="uc-card">
