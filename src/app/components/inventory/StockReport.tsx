@@ -234,7 +234,7 @@ export function YearReport({ year, months, team = [], book, prev }: { year: stri
     <Block n={++n} title={`${year}년 확인 내용`}>
       <dl className="iv-tiles">{tiles.map(([label, value, main]) => <div key={label} className={main ? 'is-main' : ''}>
         <dt>{label}</dt><dd><b>{value}</b></dd>
-        {main && prev && <dd className="iv-tile-cmp"><i>{prev.year}년{prev.range ? ` ${prev.range}` : ''} {won(prev.amount)}</i>{prev.range ? null : <> <span>{diff(net, prev.amount, won)}</span></>}</dd>}</div>)}</dl>
+        {main && prev && <dd className="iv-tile-cmp"><i>{prev.year}년{prev.range ? ` ${prev.range}` : ''}</i> <span>{won(prev.amount)}</span>{prev.range ? null : <> <span>{diff(net, prev.amount, won)}</span></>}</dd>}</div>)}</dl>
     </Block>
     {bookHasAny(book) && <Block n={++n} title="예약표 집계"><BookSummary sum={book!} patients={sum('patients')} /></Block>}
     </div>
