@@ -1192,3 +1192,24 @@ test('check: 결제 시점 미정·방문결제 업체의 주문 입고 금액�
   assert.equal((await call(e, '/receive', 'POST', { order_id: ord.id, actual_qty: 2, date: '2026-11-04' })).status, 200);
   assert.equal((await call(e, '/report?month=2026-11')).data.spend_total - before, opt.amount * 2);
 });
+
+test('user 11-29: milkfix1 — 쎄라덤 8/11 입고를 쿠컴버 클렌징 밀크로 옮김(밀크 4 · 토너 0 그대로 · 지출 그대로)', async () => {
+  const e = env(); await call(e, '/state');
+  const toner = item(e, '쿠컴버 토너 1000ml');
+  e.inv.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, bonus_qty, amount, hospital_delta, vendor_delta, hospital_after, vendor_after, memo, created_by, created_at) VALUES ('2026-08-11','in',?,3,0,138600,3,0,3,0,'쎄라덤','u',1)`).run(toner.id);
+  e.inv.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, bonus_qty, amount, hospital_delta, vendor_delta, hospital_after, vendor_after, memo, created_by, created_at) VALUES ('2026-11-24','adjust',?,5,0,NULL,-3,0,0,0,'11월실사','u',2)`).run(toner.id);
+  e.inv.prepare('UPDATE inv_items SET hospital_stock = 0 WHERE id = ?').run(toner.id);
+  const before = e.inv.prepare('SELECT coalesce(sum(hospital_delta),0) s FROM inv_tx WHERE item_id = ? AND deleted_at IS NULL').get(toner.id).s;
+  const spend0 = (await call(e, '/report?month=2026-08')).data.spend_total;
+  const f = e.inv.prepare(`SELECT value FROM inv_meta WHERE key = 'fixes'`).get().value;
+  e.inv.prepare(`UPDATE inv_meta SET value = ? WHERE key = 'fixes'`).run(f.replace(' milkfix1', '').replace('milkfix1', ''));
+  e.inv.prepare(`DELETE FROM inv_meta WHERE key = 'lock_milkfix1'`).run();
+  await call({ ...e, INV_DB: d1(e.inv) }, '/state');
+  const milk = item(e, '쿠컴버 클렌징 밀크 1000ml');
+  assert.ok(milk); assert.equal(milk.hospital_stock, 4); assert.equal(milk.price, 46200);
+  assert.equal(item(e, '쿠컴버 토너 1000ml').hospital_stock, 0);
+  const sum = id => e.inv.prepare('SELECT coalesce(sum(hospital_delta),0) s FROM inv_tx WHERE item_id = ? AND deleted_at IS NULL').get(id).s;
+  assert.equal(sum(toner.id), before); assert.equal(sum(milk.id), 4); // 토너 기록 합 그대로, 밀크 = 4
+  assert.equal((await call(e, '/report?month=2026-08')).data.spend_total, spend0);
+  await call({ ...e, INV_DB: d1(e.inv) }, '/state'); assert.equal(e.inv.prepare(`SELECT count(*) n FROM inv_items WHERE name = '쿠컴버 클렌징 밀크 1000ml'`).get().n, 1);
+});

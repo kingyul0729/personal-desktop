@@ -469,6 +469,32 @@ export async function ensureInvSchema(db) {
         fixes = `${fixes} leaderpay1`.trim();
       } catch (e) { console.error('leaderpay1', e); }
     }
+    if (!fixes.includes('milkfix1') && await claimFix(db, 'milkfix1')) {
+      // 2026-11-29 사용자 '토너를 산 줄 알았는데 밀크였어'(쎄라덤 8/10 명세서 Cucumber Cleansing Milk 1,000ml 3개 + 무상 1개, 138,600원):
+      // 쿠컴버 토너는 그대로 두고 '쿠컴버 클렌징 밀크 1000ml'를 새로 만든 뒤, 8/11 입고 기록을 밀크로 옮겨 명세서대로 3 + 증정 1 → 밀크 병원재고 4(사용자 '연 것까지 4').
+      // 토너 쪽은 그 날짜에 '품목 정정' 재고 맞추기 +3으로 지금 재고·지난 숫자가 그대로(사용자 '토너 0개'). 금액·업체·명세서는 그대로라 보고서 지출은 같음.
+      // 토너가 이름·재고 0 그대로이고 밀크 품목이 없고 그 입고가 딱 한 줄일 때만.
+      try {
+        const toner = await db.prepare(`SELECT * FROM inv_items WHERE vendor_id = 2 AND name = '쿠컴버 토너 1000ml'`).first();
+        const milkHas = await db.prepare(`SELECT 1 FROM inv_items WHERE replace(name, ' ', '') LIKE '%클렌징밀크%'`).first();
+        const txs = toner ? ((await db.prepare(`SELECT * FROM inv_tx WHERE item_id = ? AND kind = 'in' AND date = '2026-08-11' AND deleted_at IS NULL AND cancelled_at IS NULL AND amount = 138600`).bind(toner.id).all()).results || []) : [];
+        if (toner && !milkHas && Math.abs(toner.hospital_stock || 0) < 1e-9 && txs.length === 1 && txs[0].hospital_delta === 3 && !txs[0].vendor_delta && !txs[0].order_id) {
+          const tx = txs[0], now = Date.now();
+          const sort = (await db.prepare(`SELECT coalesce(max(sort), 0) + 1 AS s FROM inv_items`).first())?.s || 0;
+          await db.batch([
+            db.prepare(`INSERT INTO inv_items (name, vendor_id, category, stock_unit, order_unit, price, min_stock, hospital_stock, vendor_stock, sort, active, created_at, updated_at)
+              VALUES ('쿠컴버 클렌징 밀크 1000ml', 2, ?, 'ea', 'ea', 46200, ?, 4, 0, ?, 1, ?, ?)`).bind(toner.category ?? null, toner.min_stock ?? 0, sort, now, now),
+            db.prepare(`INSERT INTO inv_options (item_id, label, qty, bonus_qty, amount, prepaid, sort, created_at) VALUES ((SELECT max(id) FROM inv_items), '1ea', 1, 0, 46200, 0, 0, ?)`).bind(now),
+            db.prepare(`UPDATE inv_tx SET item_id = (SELECT id FROM inv_items WHERE name = '쿠컴버 클렌징 밀크 1000ml'), bonus_qty = 1, hospital_delta = 4, hospital_after = 4,
+              memo = trim(coalesce(memo, '') || ' (토너→밀크 품목 정정 · 명세서 3 + 무상 1)'), updated_at = ?, updated_by = 'system' WHERE id = ?`).bind(now, tx.id),
+            db.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, bonus_qty, amount, hospital_delta, vendor_delta, hospital_after, vendor_after, order_id, daily_date, invoice, memo, created_by, created_at)
+              VALUES ('2026-08-11', 'adjust', ?, 3, 0, NULL, 3, 0, 0, 0, NULL, NULL, 0, '품목 정정 · 8/11 입고는 쿠컴버 클렌징 밀크 1000ml', 'system', ?)`).bind(toner.id, now),
+          ]);
+        }
+        await db.prepare(`INSERT OR REPLACE INTO inv_meta (key, value) VALUES ('fixes', ?)`).bind(`${fixes} milkfix1`.trim()).run();
+        fixes = `${fixes} milkfix1`.trim();
+      } catch (e) { console.error('milkfix1', e); }
+    }
     if (!fixes.includes('estra1') && await claimFix(db, 'estra1')) {
       // 2026-11-25 사용자 '회사는 에스트라, 품목은 세라마이드 시트마스크, 가격은 0원(샘플)': 품목만 더함(재고 0 — 받은 수량은 사용자가 입고로),
       // 에스트라(11)는 stopvend1로 거래 중단이던 것을 다시 거래 중으로. 같은 이름 품목이 이미 있으면 새로 만들지 않음.
