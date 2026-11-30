@@ -94,7 +94,7 @@ export function StockReport() {
   // 총 피부관리 인원 = 그 달 성과표 관리 수 합(2026-11-30 사용자 '성과가 더 정확해, 모든 월을 저걸로 통일' — 예전엔 일일재고 칸 합)
   const [mgSum, setMgSum] = useState<Record<string, number>>({});
   const addMg = (m: string, rows: unknown) => { if (!Array.isArray(rows)) return; const s = managedSum(rows as MonthStaff[]); setMgSum(o => ({ ...o, [m]: s })); };
-  const withMg = (r: MonthRep) => (mgSum[r.month] != null ? { ...r, patients: mgSum[r.month] } : r);
+  const withMg = (r: MonthRep) => (r.month >= MG_FROM && mgSum[r.month] != null ? { ...r, patients: mgSum[r.month] } : r);
   // 다른 화면에서 주문 취소·입고·잔액 기록을 바꾸면 보고서도 다시 받는다(2026-11-20 사용자 '취소 눌렀는데' — 열어 둔 보고서가 예전 숫자로 남던 것)
   const [tick, setTick] = useState(0);
   useEffect(() => subscribeInventory(() => setTick(t => t + 1)), []);
@@ -136,6 +136,8 @@ export function StockReport() {
   </div>;
 }
 
+// 2026-11-30 사용자 '10월도? 난 앞으로를 말하는 것' — 성과표 기준은 2026년 11월부터, 그 전 달은 예전 숫자(일일재고 칸 합) 그대로
+export const MG_FROM = '2026-11';
 export const managedSum = (rows: { total_managed?: number | null }[]) => rows.reduce((s, r) => s + (Number(r.total_managed) || 0), 0);
 export const won = (v: number) => `${Math.round(v).toLocaleString('ko-KR')}원`;
 export const diff = (a: number, b: number, f: (v: number) => string) => { const d = a - b; return d === 0 ? '0' : `${d > 0 ? '+' : '−'}${f(Math.abs(d))}`; };
