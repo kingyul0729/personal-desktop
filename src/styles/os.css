@@ -3845,3 +3845,15 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
   body:has(.iv-report .iv-paper) :has(.iv-paper) > :not(:has(.iv-paper)):not(.iv-paper) { display: none !important; }
   body:has(.iv-report .iv-paper) .iv-report .iv-paper { position: static !important; }
 }
+/* 입고·결제 내역 = 업체마다 표 한 개(2026-11-30 사용자 '안 잘리게'): 칸 폭을 같게 붙여 화면은 한 표처럼, 인쇄는 업체 묶음째 다음 장으로 */
+.iv-paygrp > table { table-layout: fixed; }
+.iv-paygrp > table + table { margin-top: -1px; }
+.iv-paygrp > table td, .iv-paygrp > table th { overflow-wrap: anywhere; }
+@media print {
+  .iv-report .iv-scroll { overflow: visible !important; }
+  .iv-report .iv-paygrp > table { break-inside: avoid; page-break-inside: avoid; }
+  .iv-report .iv-paygrp > table:first-child { break-after: avoid; page-break-after: avoid; }
+  .iv-report tr, .iv-report .iv-tile, .iv-report h4 { break-inside: avoid; page-break-inside: avoid; }
+  .iv-report thead { display: table-header-group; }
+  .iv-report h3.iv-num, .iv-report h4 { break-after: avoid; page-break-after: avoid; }
+}

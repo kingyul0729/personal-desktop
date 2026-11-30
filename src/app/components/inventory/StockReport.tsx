@@ -52,11 +52,13 @@ function PayTable({ list, month }: { list: Pay[]; month?: string }) {
   if (!list.length) return <p className="sf-hint">기록 없음</p>;
   const Inv = ({ l }: { l: NonNullable<Pay['lines']>[number] }) => l.invoice_ids ? <button type="button" className="iv-pinv is-done" onClick={() => setBig(String(l.invoice_ids).split(','))}>등록</button>
     : l.invoice === 'done' ? <span className="iv-pinv is-done">등록</span> : l.invoice === 'missing' ? <span className="iv-pinv is-missing">미등록</span> : <span className="iv-muted">—</span>;
-  return <div className="iv-scroll"><table className="iv-form-tbl"><thead><tr><th className="c w-no">번호</th><th>업체</th><th className="c">입고일</th><th>품목</th><th className="num">수량</th><th className="c">명세서</th><th className="c">결제 방법 · 상태</th><th className="num">결제금액</th></tr></thead>
-    <tbody>{list.map((p, i) => { const lines = p.lines?.length ? p.lines : (p.refunds?.length ? [] : [null]); const rf = p.refunds || []; const n = lines.length + rf.length;
+  // 2026-11-30 사용자 '안 잘리게' — 아이패드(사파리) 인쇄가 업체 묶음(합친 칸) 가운데서 줄을 잘라서, 업체마다 표를 따로 두고(칸 폭은 같게) 묶음째 다음 장으로 넘김
+  const cols = <colgroup><col className="w-no" style={{ width: '6%' }} /><col style={{ width: '12%' }} /><col style={{ width: '8%' }} /><col style={{ width: '21%' }} /><col style={{ width: '10%' }} /><col style={{ width: '9%' }} /><col style={{ width: '18%' }} /><col style={{ width: '16%' }} /></colgroup>;
+  return <div className="iv-scroll iv-paygrp"><table className="iv-form-tbl">{cols}<thead><tr><th className="c w-no">번호</th><th>업체</th><th className="c">입고일</th><th>품목</th><th className="num">수량</th><th className="c">명세서</th><th className="c">결제 방법 · 상태</th><th className="num">결제금액</th></tr></thead></table>
+    {list.map((p, i) => { const lines = p.lines?.length ? p.lines : (p.refunds?.length ? [] : [null]); const rf = p.refunds || []; const n = lines.length + rf.length;
       const head = (j: number) => j === 0 && <><td className="c" rowSpan={n}>{i + 1}</td><td rowSpan={n}>{p.name}</td></>;
       const tail = (j: number) => j === 0 && <><td className="c" rowSpan={n}><PayStatus p={p} month={month} /></td><td className={`num${isLeader(p) ? ' iv-leader-amt' : ''}`} rowSpan={n}>{p.bal_used ? <BalCalc p={p} /> : p.amount ? <b className="iv-pamt">{won(p.amount)}</b> : '0원'}{rf.length ? <small className="iv-pay-co">환급 입금 {won(refundSum(p))}</small> : null}</td></>;
-      return [...lines.map((l, j) => <tr key={`${p.vendor_id}-${j}`}>
+      return <table key={p.vendor_id} className="iv-form-tbl">{cols}<tbody>{[...lines.map((l, j) => <tr key={`${p.vendor_id}-${j}`}>
         {head(j)}
         <td className="c">{l ? mdd(l.date) : '—'}</td>
         <td>{l ? <>{l.item}{l.note && <small className="iv-pay-co">{l.note}</small>}</> : '—'}</td>
@@ -65,8 +67,8 @@ function PayTable({ list, month }: { list: Pay[]; month?: string }) {
         {tail(j)}
       </tr>), ...rf.map((r, k) => { const j = lines.length + k; return <tr key={`${p.vendor_id}-r${k}`}>
         {head(j)}<td className="c">{mdd(r.date)}</td><td>업체 잔액 환급 입금<small className="iv-pay-co">{won(r.amount)}</small></td><td className="num">—</td><td className="c">—</td>{tail(j)}
-      </tr>; })]; })}
-      <tr className="is-total"><th colSpan={7}>합 계</th><td className="num"><b>{won(hospitalSum(list))}</b></td></tr></tbody></table>
+      </tr>; })]}</tbody></table>; })}
+    <table className="iv-form-tbl">{cols}<tbody><tr className="is-total"><th colSpan={7}>합 계</th><td className="num"><b>{won(hospitalSum(list))}</b></td></tr></tbody></table>
     {big && <div className="iv-inv-big" role="dialog" aria-label="거래명세서" onClick={() => setBig(null)}>{big.map(id => <InvThumb key={id} id={id} />)}<a href={invoiceSrc(big[0])} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()}>원본 열기</a></div>}</div>;
 }
 function BankTable({ list }: { list: Pay[] }) {
