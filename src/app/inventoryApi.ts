@@ -15,8 +15,11 @@ export type InvState = { today: string; imported: string | null; vendors: InvVen
 
 export class InvError extends Error { detail = ''; unavailable = false; }
 async function parse(res: Response) {
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) { const e = new InvError(data?.error || '재고 자료를 불러오지 못했어요.'); e.detail = data?.detail || ''; e.unavailable = !!data?.unavailable; throw e; }
+  const text = await res.text().catch(() => '');
+  let data: any = {}; try { data = text ? JSON.parse(text) : {}; } catch { data = {}; }
+  // 2026-11-30 보고서 '불러오지 못했어요'만 떠서 원인을 알 수 없던 것 → 서버가 JSON이 아닌 글(서버 오류·한도 초과 등)을 주면 상태 번호와 앞부분을 같이 보여 줌
+  const why = !data?.error && text ? ` (${res.status} · ${text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)})` : (!data?.error ? ` (${res.status})` : '');
+  if (!res.ok) { const e = new InvError((data?.error || '재고 자료를 불러오지 못했어요.') + why); e.detail = data?.detail || ''; e.unavailable = !!data?.unavailable; throw e; }
   return data;
 }
 export const invGet = async (path: string, params: Record<string, string | number | undefined> = {}) => {

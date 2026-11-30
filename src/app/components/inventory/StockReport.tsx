@@ -102,7 +102,7 @@ export function StockReport() {
     if (tab !== 'month') return; if (!tick) setRep(null);
     // 2026-11-29 사용자 '내년부터 월말에도 작년과 비교': 작년 같은 달 보고도 받음(기록이 있을 때만 보임)
     const lyMonth = `${Number(month.slice(0, 4)) - 1}${month.slice(4)}`;
-    Promise.all([invGet('/report', { month }), invGet('/report', { month: cmp }), invGet('/report', { month: lyMonth }).catch(() => null)]).then(([a, b, ly]) => setRep({ a, b, ly }), e => setError(errText(e)));
+    Promise.all([invGet('/report', { month }), invGet('/report', { month: cmp }), invGet('/report', { month: lyMonth }).catch(() => null)]).then(([a, b, ly]) => setRep({ a, b, ly }), e => setError(errText(e) + (e?.detail ? ` (${String(e.detail).slice(0, 120)})` : '')));
     setBook(null); staffGet('/book/summary', { period: month }).then(r => setBook(r.kinds), () => setBook(null));
     staffGet('/performance', { month, include_retired: 0 }).then(r => setMonthTeam(Array.isArray(r) ? r : []), () => setMonthTeam([]));
     for (const m of [month, cmp]) staffGet('/performance', { month: m, include_retired: 1 }).then(r => addMg(m, r), () => undefined);
@@ -111,7 +111,7 @@ export function StockReport() {
   useEffect(() => {
     if (tab !== 'year' || !/^\d{4}$/.test(year)) return; if (!tick) { setYr(null); setTeam(null); }
     const ms = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
-    Promise.all(ms.map(m => invGet('/report', { month: m }))).then(setYr, e => setError(errText(e)));
+    Promise.all(ms.map(m => invGet('/report', { month: m }))).then(setYr, e => setError(errText(e) + (e?.detail ? ` (${String(e.detail).slice(0, 120)})` : '')));
     // 2026-11-29 사용자: 연간 지출 합계를 작년과 비교 — 앱 기록이 없는 해는 거래명세표 합계(/year-total), 있으면 작년 달마다 보고를 더함
     setPrev(null); const py = String(Number(year) - 1);
     invGet('/year-total', { year: py }).then(async (t: { amount: number | null; range?: string | null }) => {
