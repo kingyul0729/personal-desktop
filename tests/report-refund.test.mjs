@@ -7,7 +7,8 @@ const bundled = await build({
     contents: `
       import React from 'react';
       import { renderToStaticMarkup } from 'react-dom/server.browser';
-      import { MonthReport, YearReport } from './src/app/components/inventory/StockReport';
+      import { MonthReport, YearReport, managedSum } from './src/app/components/inventory/StockReport';
+      export { managedSum };
       export const month = (a, b, ly) => renderToStaticMarkup(React.createElement(MonthReport, { a, b, ly }));
       export const year = (months, book, prev) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months, book, prev }));
     `,
@@ -55,4 +56,8 @@ test('user 11-29: 연간 지출 합계 작년 비교 (2025 5~12월은 금액만)
   assert.match(t, /입고 건수 1건 거래명세서 미등록 0건 환급 입금 144,001원 2 재고/); // 세 칸은 지난달 비교 없음
   assert.match(t, /일반 구매 1,800,000원 10월 1,500,000원/); // 다른 칸은 그대로
   assert.doesNotMatch(text(ui.month(a, b, rep('2026-11', 0))), /작년/);
+});
+
+test('user 11-30: 총 피부관리 인원 = 성과표 관리 수 합', async () => {
+  assert.equal(ui.managedSum([{ total_managed: 58 }, { total_managed: 45 }, { total_managed: 34 }, { total_managed: 42 }, { total_managed: 35 }, { total_managed: null }]), 214);
 });

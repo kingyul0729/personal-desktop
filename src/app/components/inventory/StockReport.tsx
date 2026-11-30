@@ -91,6 +91,10 @@ export function StockReport() {
   const [monthTeam, setMonthTeam] = useState<MonthStaff[]>([]); // 월말 직원 근무·연차(성과표와 같은 숫자)
   const [book, setBook] = useState<BookSum | null>(null); // 예약표 집계(보고 월 또는 연도)
   const [error, setError] = useState('');
+  // 총 피부관리 인원 = 그 달 성과표 관리 수 합(2026-11-30 사용자 '성과가 더 정확해, 모든 월을 저걸로 통일' — 예전엔 일일재고 칸 합)
+  const [mgSum, setMgSum] = useState<Record<string, number>>({});
+  const addMg = (m: string, rows: unknown) => { if (!Array.isArray(rows)) return; const s = managedSum(rows as MonthStaff[]); setMgSum(o => ({ ...o, [m]: s })); };
+  const withMg = (r: MonthRep) => (mgSum[r.month] != null ? { ...r, patients: mgSum[r.month] } : r);
   // 다른 화면에서 주문 취소·입고·잔액 기록을 바꾸면 보고서도 다시 받는다(2026-11-20 사용자 '취소 눌렀는데' — 열어 둔 보고서가 예전 숫자로 남던 것)
   const [tick, setTick] = useState(0);
   useEffect(() => subscribeInventory(() => setTick(t => t + 1)), []);
@@ -101,6 +105,7 @@ export function StockReport() {
     Promise.all([invGet('/report', { month }), invGet('/report', { month: cmp }), invGet('/report', { month: lyMonth }).catch(() => null)]).then(([a, b, ly]) => setRep({ a, b, ly }), e => setError(errText(e)));
     setBook(null); staffGet('/book/summary', { period: month }).then(r => setBook(r.kinds), () => setBook(null));
     staffGet('/performance', { month, include_retired: 0 }).then(r => setMonthTeam(Array.isArray(r) ? r : []), () => setMonthTeam([]));
+    for (const m of [month, cmp]) staffGet('/performance', { month: m, include_retired: 1 }).then(r => addMg(m, r), () => undefined);
   }, [tab, month, cmp, tick]);
   // 연말 보고(2026-11-12 사용자 '물품별 개수는 빼고 재고·직원관리 내용'): 달마다 월말 보고 자료를 받아 한 해로 모으고, 직원 자료(연차·성과)를 함께 받는다.
   useEffect(() => {
@@ -116,8 +121,8 @@ export function StockReport() {
       setPrev(amt > 0 ? { year: py, amount: amt, range: null } : null);
     }).catch(() => setPrev(null));
     setBook(null); staffGet('/book/summary', { period: year }).then(r => setBook(r.kinds), () => setBook(null));
-    Promise.all([staffGet('/list'), ...ms.map(m => staffGet('/performance', { month: m, include_retired: 0 }))])
-      .then(([list, ...perf]) => setTeam(yearStaff(list, perf)), () => setTeam([]));
+    Promise.all([staffGet('/list'), ...ms.map(m => staffGet('/performance', { month: m, include_retired: 1 }))])
+      .then(([list, ...perf]) => { setTeam(yearStaff(list, perf)); ms.forEach((m, i) => addMg(m, perf[i])); }, () => setTeam([]));
   }, [tab, year, tick]);
   return <div className="sf-wrap iv-wrap iv-report">
     <div className="sf-bar iv-noprint"><Seg label="보고서" value={tab} onChange={setTab} options={[['month', '월말 보고'], ['year', '연말 보고']]} />
@@ -127,10 +132,11 @@ export function StockReport() {
         : <label className="sf-input"><span>연도</span><input type="number" value={year} onChange={e => setYear(e.target.value)} /></label>}
         <button type="button" className="sf-btn is-primary" onClick={() => window.print()}>PDF로 저장·인쇄</button></div></div>
     {error && <p className="sf-hint is-warn">{error}</p>}
-    {tab === 'month' ? (rep ? <MonthReport a={rep.a} b={rep.b} ly={rep.ly} book={book} team={monthTeam} /> : <LoadingBox />) : (yr ? <YearReport year={year} months={yr} team={team || []} book={book} prev={prev} /> : <LoadingBox />)}
+    {tab === 'month' ? (rep ? <MonthReport a={withMg(rep.a)} b={withMg(rep.b)} ly={rep.ly ? withMg(rep.ly) : rep.ly} book={book} team={monthTeam} /> : <LoadingBox />) : (yr ? <YearReport year={year} months={yr.map(withMg)} team={team || []} book={book} prev={prev} /> : <LoadingBox />)}
   </div>;
 }
 
+export const managedSum = (rows: { total_managed?: number | null }[]) => rows.reduce((s, r) => s + (Number(r.total_managed) || 0), 0);
 export const won = (v: number) => `${Math.round(v).toLocaleString('ko-KR')}원`;
 export const diff = (a: number, b: number, f: (v: number) => string) => { const d = a - b; return d === 0 ? '0' : `${d > 0 ? '+' : '−'}${f(Math.abs(d))}`; };
 // 월말·연말 보고: 번호 붙은 흰 카드 섹션(2026-11-08 사용자 지정 '10월 피부팀 월 정리' 형식)
