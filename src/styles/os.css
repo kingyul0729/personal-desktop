@@ -3835,3 +3835,13 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 
 /* 신입교육 '업무 매뉴얼'(2026-11-30 사용자 — 신입 없어도 늘 보임, 누르면 매뉴얼 PDF 크게 보기) */
 .ed-list .ed-manual { margin-top: 8px; }
+/* 월말·연말 보고 인쇄가 1장에서 잘리던 것(2026-11-30 사용자 '왜 다 안 나와'): 앱 틀(html·body·#root 100% + overflow hidden, 내용 칸 스크롤)이
+   보고서를 화면 높이로 잘라서 — 인쇄 때만 보고서를 품은 칸들의 높이·스크롤 제한을 풀고 나머지는 숨김 */
+@media print {
+  html:has(.iv-report .iv-paper), body:has(.iv-report .iv-paper), body:has(.iv-report .iv-paper) :has(.iv-paper) {
+    height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important;
+    display: block !important; position: static !important; transform: none !important; background: #fff !important;
+  }
+  body:has(.iv-report .iv-paper) :has(.iv-paper) > :not(:has(.iv-paper)):not(.iv-paper) { display: none !important; }
+  body:has(.iv-report .iv-paper) .iv-report .iv-paper { position: static !important; }
+}
