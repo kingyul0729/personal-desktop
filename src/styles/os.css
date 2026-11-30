@@ -3832,3 +3832,6 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .price-program .uc-chips .dc-add button { height: 34px; padding: 0 12px; border-radius: 8px; border: 0; background: #1b1f27; color: #fff; font-size: 14px; font-weight: 600; }
 .price-program .dc .uc-ln b { font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) { .pc-mode-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
+
+/* 신입교육 '업무 매뉴얼'(2026-11-30 사용자 — 신입 없어도 늘 보임, 누르면 매뉴얼 PDF 크게 보기) */
+.ed-list .ed-manual { margin-top: 8px; }

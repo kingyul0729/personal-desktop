@@ -4,7 +4,7 @@
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const bad = (error, status = 400) => json({ error }, status);
 const okDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
-const KEY = /^d([1-9]|1\d|20)-[ls]\d{1,2}$/;
+const KEY = /^(d([1-9]|1\d|20)-[ls]\d{1,2}|manual)$/; // manual = 화면 위 '업무 매뉴얼'(2026-11-30 사용자)
 const name = v => String(v ?? '').trim().slice(0, 40);
 
 async function all(db, sql, ...args) { return (await db.prepare(sql).bind(...args).all()).results || []; }

@@ -1,4 +1,4 @@
-import { Paperclip, Plus, X } from 'lucide-react';
+import { BookOpen, Paperclip, Plus, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { askConfirm } from './AlertDialog';
 import { LoadingBox, SavingMark } from './Feedback';
@@ -93,6 +93,9 @@ export default function StaffTraining() {
         {going.length > 0 && <><p className="ed-gt">교육 중</p><ul>{going.map(t => <Person key={t.id} t={t} />)}</ul></>}
         {done.length > 0 && <><p className="ed-gt">교육 끝</p><ul>{done.map(t => <Person key={t.id} t={t} />)}</ul></>}
         <button type="button" className="sf-btn ed-add" onClick={() => setEdit('new')}><Plus size={15} strokeWidth={2} />신입 추가</button>
+        {docsBy.manual?.length
+          ? <button type="button" className="sf-btn ed-add ed-manual" onClick={() => setView(docsBy.manual[0])}><BookOpen size={15} strokeWidth={2} />업무 매뉴얼</button>
+          : <label className="sf-btn ed-add ed-manual ed-view-add">{busy === 'doc-manual' ? <SavingMark /> : <><BookOpen size={15} strokeWidth={2} />업무 매뉴얼 올리기</>}<input type="file" accept="image/*,application/pdf" onChange={e => { void upload('manual', e.target.files?.[0]); e.currentTarget.value = ''; }} /></label>}
       </nav>
 
       {!cur ? <section className="ed-main ed-empty"><p>기록 없음</p></section> : <section className="ed-main">

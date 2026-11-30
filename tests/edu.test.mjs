@@ -58,7 +58,13 @@ test('신입교육: trainee, lead/staff checks with teacher name, eval days, att
   assert.equal((await handleApi(new Request('https://site.test/api/edu/docs', { method: 'POST', headers: H(), body: txt }), e)).status, 400);
   const del = await call(e, `/docs/${upd.docs[0].id}`, 'DELETE');
   assert.equal(del.data.docs.length, 0);
-  assert.equal(e.BUCKET.m.size, 0);
+  // 업무 매뉴얼(2026-11-30, 신입 없어도 붙임)
+  const man = new FormData(); man.set('item_key', 'manual'); man.set('file', new File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 1])], '신입 업무 매뉴얼북.pdf'));
+  const mres = await (await handleApi(new Request('https://site.test/api/edu/docs', { method: 'POST', headers: H(), body: man }), e)).json();
+  assert.deepEqual(mres.docs.map(d => d.item_key), ['manual']);
+  const bad = new FormData(); bad.set('item_key', 'manualx'); bad.set('file', new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], 'a.pdf'));
+  assert.equal((await handleApi(new Request('https://site.test/api/edu/docs', { method: 'POST', headers: H(), body: bad }), e)).status, 400);
+  assert.equal(e.BUCKET.m.size, 1); // 매뉴얼 한 장만 남음
   // 신입 수정·삭제
   assert.equal((await call(e, `/trainees/${id}`, 'PATCH', { name: '지은', start_date: '2026-11-11' })).data.trainees[0].start_date, '2026-11-11');
   assert.equal((await call(e, `/trainees/${id}`, 'DELETE')).data.trainees.length, 0);
