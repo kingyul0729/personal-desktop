@@ -1,3 +1,4 @@
+import { syncBookManaged, bookLinkedDates } from './bookSync.js';
 import { ensureInvSchema } from './invSchema.js';
 import { isRedDay } from './redDays.js';
 import { handleBook } from './staffBook.js';
@@ -261,6 +262,7 @@ staff.get("/month", async (c) => {
   if (!staffId || !month) return c.json({ error: "\uC9C1\uC6D0\uACFC \uC6D4\uC744 \uC9C0\uC815\uD558\uC138\uC694" }, 400);
   const from = month + "-01";
   const to = month + "-31";
+  await syncBookManaged(c.env.DB, from, to); // 예약표 → 당일 관리 수(2026-12-01)
   const att = (await c.env.DB.prepare(
     `SELECT * FROM staff_attendance WHERE staff_id=? AND work_date BETWEEN ? AND ? ORDER BY work_date`
   ).bind(staffId, from, to).all()).results;
@@ -300,7 +302,7 @@ staff.get("/month", async (c) => {
     // 1자리 시간
     avg_managed: mgCnt > 0 ? Math.round(mgSum / mgCnt * 10) / 10 : null
   };
-  return c.json({ attendance: att, day_status: days, summary, leader_excluded_dates: leaderExcludedDates });
+  return c.json({ attendance: att, day_status: days, summary, leader_excluded_dates: leaderExcludedDates, book_linked: await bookLinkedDates(c.env.DB, from, to) });
 });
 staff.post("/attendance", async (c) => {
   const b = await c.req.json();
@@ -465,6 +467,7 @@ staff.post("/attendance", async (c) => {
     isDemo
   ), ...leaveStmts]);
   await syncDailyPatients(c.env.DB, workDate);
+  await syncBookManaged(c.env.DB, workDate, workDate); // 예약표에서 관리담당을 고른 날은 그 수가 당일 관리 수(2026-12-01)
   const updated = await c.env.DB.prepare(`SELECT * FROM staff WHERE id=?`).bind(staffId).first();
   return c.json({
     ok: true,
@@ -799,6 +802,7 @@ staff.get("/performance", async (c) => {
   const includeRetired = c.req.query("include_retired") === "1";
   if (!month) return c.json({ error: "\uC6D4\uC744 \uC9C0\uC815\uD558\uC138\uC694" }, 400);
   const from = month + "-01", to = month + "-31";
+  await syncBookManaged(c.env.DB, from, to); // 예약표 → 당일 관리 수(2026-12-01)
   const leader = await c.env.DB.prepare(`SELECT * FROM staff WHERE is_leader=1 LIMIT 1`).first();
   const leaderAtt = {};
   if (leader) {

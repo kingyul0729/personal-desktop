@@ -280,12 +280,26 @@ test('booking sheet: import, mark, cancel, same-day rows and a separate summary 
   assert.deepEqual(sum.day_care.map(x => [x.staff_id, x.count, x.care.S]), [[2, 1, 1]]);
   assert.equal((await call(e, '/api/staff/book/summary?period=2026')).data.kinds.book.length, 2); // 연말은 연도로
   assert.equal((await call(e, '/api/staff/book/summary?period=2026-10')).data.kinds.book.length, 0);
-  // 성과표의 관리 수는 예약표와 연결하지 않는다
+  // 2026-12-01 사용자 '연동': 관리담당을 고른 날은 직원마다 담당 줄 수(예약 + 당일예약 + 신환, 취소 뺌)가 당일 관리 수
   const perf = (await call(e, '/api/staff/performance?month=2026-11')).data;
-  assert.ok(perf.every(p => !p.total_managed), JSON.stringify(perf.map(p => p.total_managed)));
-  // 지우기
+  const mg = id => perf.find(p => p.id === id)?.total_managed ?? null;
+  assert.deepEqual([mg(1), mg(2)], [1, 3], JSON.stringify(perf.map(p => [p.id, p.total_managed])));
+  const monthOf = async id => (await call(e, `/api/staff/month?staff_id=${id}&month=2026-11`)).data;
+  assert.deepEqual((await monthOf(1)).book_linked, ['2026-11-10']);
+  assert.equal((await monthOf(3)).attendance.find(r => r.work_date === '2026-11-10').managed_count, null); // 휴무는 손대지 않음
+  // 성과에서 직접 고쳐도 예약표 수로 돌아감
+  await call(e, '/api/staff/attendance', { method: 'POST', body: { staff_id: 2, work_date: '2026-11-10', attendance: '정상근무', managed_count: 9 } });
+  assert.equal((await monthOf(2)).attendance.find(r => r.work_date === '2026-11-10').managed_count, 3);
+  // 지우기 → 바로 다시 셈
   await call(e, '/api/staff/book/delete', { method: 'POST', body: { id: d2.data.row.id } });
   assert.equal((await call(e, '/api/staff/book?date=2026-11-10')).data.rows.length, 4);
+  assert.equal((await monthOf(2)).attendance.find(r => r.work_date === '2026-11-10').managed_count, 2);
+  // 관리담당을 아무도 안 고른 날은 성과에 직접 적은 값 그대로
+  await call(e, '/api/staff/attendance', { method: 'POST', body: { staff_id: 1, work_date: '2026-11-11', attendance: '정상근무' } });
+  await call(e, '/api/staff/attendance', { method: 'POST', body: { staff_id: 2, work_date: '2026-11-11', attendance: '정상근무', managed_count: 7 } });
+  await call(e, '/api/staff/book/import', { method: 'POST', body: { date: '2026-11-11', rows } });
+  assert.equal((await monthOf(2)).attendance.find(r => r.work_date === '2026-11-11').managed_count, 7);
+  assert.deepEqual((await monthOf(2)).book_linked, ['2026-11-10']);
 });
 
 test('연차 이력: 수동 수정 기록 삭제 — 바꾼 연차는 수정 전으로, 그 뒤 또 바뀌었으면 막음', async () => {

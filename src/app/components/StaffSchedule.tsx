@@ -391,6 +391,8 @@ function Performance({ month, data, notify }: { month: string; data: Data; notif
   const can = (r: AttendanceRecord, field: string, s: StaffMember) => isRedDay(date) ? false : field === 'managed_count'
     ? !fullConsult && !(leaderOff && !s.is_leader) && (r.attendance === '정상근무' || isTimeEtc(r))
     : !((r.attendance === '기타' && r.etc_type === 'unpaid') || ['병원휴무', '휴무', '연차', '공휴일'].includes(r.attendance));
+  // 예약표에서 관리담당을 고른 날은 당일 관리 수 = 예약표 담당 줄 수(2026-12-01 사용자 '연동') — 칸을 닫고 숫자만
+  const linked = Object.values(all).some(m => m?.book_linked?.includes(date));
   const n = daysInMonth(month);
   const dash = (v: unknown, unit = '') => (v == null || v === '' ? '—' : `${v}${unit}`);
   return <div className="sf-perf">
@@ -403,7 +405,9 @@ function Performance({ month, data, notify }: { month: string; data: Data; notif
       <thead><tr><th>직원</th><th className="num">당일 관리 수</th><th className="num">지정 환자 수</th><th /></tr></thead>
       <tbody>{list.map(s => { const r = recOf(s.id); return <tr key={s.id}>
         <td><b>{s.name}</b> <small>{r ? stateOf(r) : '스케줄 없음'}</small></td>
-        {(['managed_count', 'designated_count'] as const).map(f => <td key={f} className="num">{r && can(r, f, s)
+        {(['managed_count', 'designated_count'] as const).map(f => <td key={f} className="num">{r && can(r, f, s) && f === 'managed_count' && linked
+          ? <span className="sf-booked"><b>{r.managed_count ?? 0}</b><small>예약표</small></span>
+          : r && can(r, f, s)
           ? <input key={`${date}-${r[f]}`} type="number" min={0} inputMode="numeric" className="sf-num" defaultValue={r[f] ?? ''} aria-label={`${s.name} ${f === 'managed_count' ? '당일 관리 수' : '지정 환자 수'}`}
             onBlur={e => { const el = e.target; void saveCell(s, f, el.value).then(ok => { if (ok === false) el.value = String(r[f] ?? ''); }); }} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
           : <small>{f === 'managed_count' && r && fullConsult && (s.is_leader || r.attendance === '정상근무' || isTimeEtc(r)) ? '풀상담일 · 관리실적 제외' : '—'}</small>}</td>)}

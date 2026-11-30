@@ -3857,3 +3857,8 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
   .iv-report thead { display: table-header-group; }
   .iv-report h3.iv-num, .iv-report h4 { break-after: avoid; page-break-after: avoid; }
 }
+
+/* 성과 날짜별 입력: 예약표에서 관리담당을 고른 날의 당일 관리 수(2026-12-01) — 고칠 수 없는 숫자 + 작은 회색 '예약표' */
+.sf-booked { display: inline-flex; align-items: baseline; gap: 6px; justify-content: flex-end; }
+.sf-booked b { font-size: 15px; font-weight: 600; color: #1e222a; }
+.sf-booked small { font-size: 11px; color: #8a909a; }

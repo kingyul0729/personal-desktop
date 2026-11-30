@@ -81,7 +81,7 @@ test('general purchase: the chosen condition sets the price, only the arrived qu
 test('prepaid: paying creates the keep balance, receive confirm deducts it and adds hospital stock together', async () => {
   const e = env(); await call(e, '/state');
   const it = item(e, '보관용 3종 시트팩');
-  await call(e, '/adjust', 'POST', { item_id: it.id, vendor_stock: 300, hospital_stock: it.hospital_stock });
+  await call(e, '/adjust', 'POST', { item_id: it.id, vendor_stock: 300, hospital_stock: it.hospital_stock, date: '2026-11-09' });
   assert.equal(item(e, '보관용 3종 시트팩').vendor_stock, 300);
   // 사용자 예시: 킵잔량 300 sheet, 실제 도착 200 → 남은 킵잔량 100, 병원재고 +200
   const r = await call(e, '/receive', 'POST', { from_prepaid: true, item_id: it.id, actual_qty: 200, date: '2026-11-09' });
@@ -900,7 +900,7 @@ test('report: a past month shows stock and 업체 보관 잔량 at that month en
   const o300 = e.inv.prepare(`SELECT id FROM inv_options WHERE item_id = ? AND qty = 300`).get(pp.id);
   await call(e, '/prepaid-order', 'POST', { item_id: pp.id, qty: pp.vendor_stock + 10, option_id: o300.id, date: '2026-11-03' });
   const oct = (await call(e, '/report?month=2026-10')).data, nov = (await call(e, '/report?month=2026-11')).data;
-  assert.equal(oct.as_of, '2026-10-31'); assert.equal(nov.as_of, null);
+  assert.equal(oct.as_of, '2026-10-31'); assert.equal(nov.as_of, new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7) > '2026-11' ? '2026-11-30' : null); // 12월부터는 11월도 지난달
   const v = r => r.prepaid.find(p => p.id === pp.id).vendor_stock;
   assert.equal(v(nov) - v(oct), item(e, '보관용 3종 시트팩').vendor_stock - pp.vendor_stock); // 11월 선결제는 10월 말 잔량에 안 들어감
   assert.equal(v(oct), pp.vendor_stock);

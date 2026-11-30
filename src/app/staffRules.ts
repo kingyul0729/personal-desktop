@@ -12,7 +12,7 @@ export type AttendanceRecord = {
   work_minutes?: number | null; adjust_reason?: string | null; managed_count?: number | null; designated_count?: number | null;
   partial_start?: string | null; partial_end?: string | null; memo?: string | null; is_demo?: number;
 };
-export type MonthData = { attendance?: AttendanceRecord[]; day_status?: { work_date: string; status: string }[]; leader_excluded_dates?: string[] };
+export type MonthData = { attendance?: AttendanceRecord[]; day_status?: { work_date: string; status: string }[]; leader_excluded_dates?: string[]; book_linked?: string[] };
 
 export const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 export const ST_LEADER = ['정상근무', '출퇴근 기타', '상담', '휴무', '연차', '휴일', '병원휴무', '미기록'];

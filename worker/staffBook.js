@@ -1,6 +1,6 @@
 // 일일 예약표(2026-11-13 사용자 지정): 그날 피부팀 예약 줄(시간·고객명·레이저)에 관리담당·관리 종류(S·아토S·M·더마·히알·X, 2026-11-25 아토S 추가)·취소를 표시하고,
 // 당일예약·신환은 화면에서 직접 더한다. 월말·연말 보고에는 예약 / 당일예약 / 신환을 각각 따로 센다.
-// 성과표의 '당일 관리 수'·'지정 환자 수'와는 연결하지 않는다(사용자 선택 '따로 둠') — 여기 숫자는 성과 계산에 쓰이지 않는다.
+// 성과 연결(2026-12-01 사용자 '연동 설정을 맞추자' — 예전 '따로 둠' 대체): 관리담당을 고른 날은 직원마다 담당 줄 수가 성과 '당일 관리 수'로 들어간다(`bookSync.js`). 지정 환자 수는 연결하지 않는다.
 // 고객 이름은 로그인 뒤에만 열리는 팀 DB에만 있고 저장소에는 넣지 않는다.
 export const BOOK_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS staff_book (id INTEGER PRIMARY KEY, date TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'book', time TEXT, customer TEXT NOT NULL, laser TEXT,
@@ -21,6 +21,7 @@ export function cleanCare(list) {
   const picked = BOOK_CARE.filter(k => Array.isArray(list) && list.includes(k));
   return picked.includes('X') && picked.length > 1 ? picked.filter(k => k !== 'X') : picked;
 }
+import { syncBookManaged } from './bookSync.js';
 const rowOut = r => ({ id: r.id, date: r.date, kind: r.kind, time: r.time || '', customer: r.customer, laser: r.laser || '', staff_id: r.staff_id ?? null, care: r.care ? r.care.split(',') : [], cancelled: !!r.cancelled });
 
 export async function handleBook(request, db, sub, url) {
@@ -67,6 +68,7 @@ export async function handleBook(request, db, sub, url) {
     if (body.staff_id != null && body.staff_id !== '') { const s = await db.prepare('SELECT id FROM staff WHERE id = ?').bind(Number(body.staff_id)).first(); if (!s) return bad('직원을 확인해 주세요'); staffId = s.id; }
     const r = await db.prepare(`INSERT INTO staff_book (date, kind, time, customer, laser, staff_id, care, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`)
       .bind(body.date, body.kind, timeOf(body.time), customer, text(body.laser, 200), staffId, cleanCare(body.care).join(','), now, now).first();
+    if (staffId) await syncBookManaged(db, body.date, body.date);
     return json({ ok: true, row: rowOut(r) });
   }
   if (sub === '/book/update') {
@@ -84,10 +86,13 @@ export async function handleBook(request, db, sub, url) {
     if ('customer' in body) { const c = text(body.customer, 40); if (!c) return bad('고객명을 적어 주세요'); next.customer = c; }
     await db.prepare('UPDATE staff_book SET staff_id = ?, care = ?, cancelled = ?, time = ?, laser = ?, customer = ?, updated_at = ? WHERE id = ?')
       .bind(next.staff_id, next.care, next.cancelled, next.time, next.laser, next.customer, now, cur.id).run();
+    if (cur.staff_id != null || next.staff_id != null) await syncBookManaged(db, cur.date, cur.date);
     return json({ ok: true, row: rowOut(next) });
   }
   if (sub === '/book/delete') {
+    const cur = await db.prepare('SELECT date, staff_id FROM staff_book WHERE id = ?').bind(Number(body.id)).first();
     await db.prepare('DELETE FROM staff_book WHERE id = ?').bind(Number(body.id)).run();
+    if (cur?.staff_id != null) await syncBookManaged(db, cur.date, cur.date);
     return json({ ok: true });
   }
   return json({ error: 'not found' }, 404);
