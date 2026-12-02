@@ -114,3 +114,13 @@ test('user 11-29: 진정관리 같은 관리 줄은 늘 맨 아래', () => {
   );
   assert.equal(rows[rows.length - 1].name, '진정관리');
 });
+
+test('user 12-02: 색소·홍조(keepCare) — 관리는 레이저 이름 옆 + 관리, 맨 아래 관리 총횟수 줄 없음', () => {
+  const A = [{ name: 'MAX-G · PICO 1064', qty: 2 }, { name: '레블라이트 SI + 비타민 관리', qty: 4 }, { name: '피코 PLUS + 비타민 관리', qty: 4 }];
+  const B = [{ name: '스타룩스 1540 S.V', qty: 1 }, { name: '레블라이트 SI + LDM 트리플', qty: 5 }, { name: '피코 PLUS + LDM 트리플', qty: 5 }];
+  const rows = compareRows(A, B, { keepCare: true });
+  assert.deepEqual(rows.map(r => r.name), ['MAX-G · PICO 1064', '스타룩스 1540', '레블라이트 SI', '피코 PLUS']);
+  const rv = rows.find(r => r.name === '레블라이트 SI');
+  assert.equal(rv.a.add, '비타민 관리'); assert.equal(rv.b.add, 'LDM 트리플'); assert.deepEqual(rv.a.subs, []);
+  assert.ok(compareRows(A, B).some(r => r.name === '비타민 관리')); // 다른 탭은 그대로
+});

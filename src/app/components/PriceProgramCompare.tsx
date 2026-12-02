@@ -95,7 +95,7 @@ export function ProgramCompare({ onCategory }: { onCategory?: (cat: string, name
     return { ...p, price: p.price != null && x.price != null ? p.price + x.price : p.price, items: [...(p.items ?? []), ...(x.items ?? [])], desc: boostDesc(x.desc, LIFT_DEV.filter(d => (p.items ?? []).some(it => it.name.includes(d)))) || p.desc, boost: boostName(x) } as Program; // 스킨부스터를 더하면 리프팅 설명 대신 병행 설명만(2026-11-29 사용자 그림)
   };
   const pair = [withBoost(eff(a), 0), withBoost(eff(b), 1)] as const;
-  const rows0 = compareRows(view(pair[0])?.items, view(pair[1])?.items, { split: category === '흉터' });
+  const rows0 = compareRows(view(pair[0])?.items, view(pair[1])?.items, { split: category === '흉터', keepCare: category === '색소' || category === '홍조' });
   const allRows = lmode ? [...rows0.filter(r => r.name === PICO_ROW), ...rows0.filter(r => r.name !== PICO_ROW)] : rows0; // 흑자 비교는 PICO 532 줄을 맨 위로
   const step = (id: string, d: number) => setCounts(() => { const n = { ...cnt, [id]: Math.max(0, (cnt[id] ?? 0) + d) }; return lentigoCount(n) ? n : cnt; });
   // 흑자 비교 제목: 이름 + 작은 줄(카드 = 'PICO 532 · 흑자 N개' / 'PICO 532 흑자 제거 추가', 표 머리 = '선택한 흑자 N개' / 'PICO 532 추가')
@@ -165,7 +165,7 @@ function SideCols({ rows, heads, nameOf = r => r.name }: { rows: CompareRow[]; h
   if (!rows.length) return <p className="pcs-empty">구성 같음</p>;
   return <div className="pcs">{(['a', 'b'] as const).map((k, i) => <div key={k} className="pcs-col">
     <div className="pcs-side">{heads[i]}</div>
-    {rows.filter(r => r[k]).map((r, j) => <div key={j} className="pcs-row"><span>{nameOf(r)}{r[k]!.subs.map((t, q) => <small key={q}>{t}</small>)}</span><b>{r[k]!.count}</b></div>)}
+    {rows.filter(r => r[k]).map((r, j) => <div key={j} className="pcs-row"><span>{nameOf(r)}{r[k]!.add ? ` + ${r[k]!.add}` : ''}{r[k]!.subs.map((t, q) => <small key={q}>{t}</small>)}</span><b>{r[k]!.count}</b></div>)}
     {!rows.some(r => r[k]) ? <div className="pcs-row is-none"><span>—</span></div> : null}
   </div>)}</div>;
 }

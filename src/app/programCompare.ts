@@ -7,7 +7,7 @@
 // 특정 프로그램 이름을 보지 않고 시술 이름만으로 정함 — 어떤 두 프로그램이든 같은 규칙.
 export type CompareItem = { name: string; qty: number | null; label?: string };
 type Entry = { note?: string; tokens: string[]; qty: number | null; label?: string; service: boolean; sv: string[]; solo: boolean; detail?: string };
-export type Cell = { count: string; subs: string[] };
+export type Cell = { count: string; subs: string[]; add?: string }; // add = 이름 바로 옆에 붙는 관리('+ 비타민 관리', keepCare)
 export type CompareRow = { name: string; a: Cell | null; b: Cell | null; same: boolean };
 
 const CARE = new Set(['LDM 트리플', '비타민 관리']); // 레이저와 함께 하는 관리
@@ -24,7 +24,7 @@ const sumInto = (to: Entry, x: { qty: number | null; label?: string }) => {
   else if (to.qty == null && x.qty != null) { to.qty = x.qty; delete to.label; }
 };
 
-export function entriesOf(items: CompareItem[] = []): Entry[] {
+export function entriesOf(items: CompareItem[] = [], keepCare = false): Entry[] {
   const raw: Entry[] = [];
   for (const it of items) {
     let service = false;
@@ -44,7 +44,7 @@ export function entriesOf(items: CompareItem[] = []): Entry[] {
   // ③ 관리(LDM 트리플·비타민 관리)는 함께 하는 레이저에서 떼어 따로 한 줄(총횟수) — 2026-11-26 밤 사용자 그림('시술구성 표 방식'),
   //    단독과 병행이 같이 있으면 아래 세부('○○ 병행 5 · 단독 5'), 단독만이면 '단독'
   const careRows: Entry[] = [];
-  for (const care of CARE) {
+  for (const care of keepCare ? [] : CARE) {
     const solo = raw.filter(e => e.solo && e.tokens[0] === care);
     const paired = raw.filter(e => !e.solo && e.tokens.length > 1 && e.tokens.includes(care));
     if (!paired.length) continue;
@@ -72,11 +72,17 @@ const subsOf = (e: Entry, extra: string[]) => [
   ...(svOwn(e, extra) ? ['서비스'] : []),
   ...(e.note ? [e.note] : []), // 관리의 병행·단독 세부 줄은 없앰(2026-11-28 사용자 그림 — 총횟수만)
 ];
-const cellText = (c: Cell | null) => (c ? [c.count, ...c.subs].join('/') : '—');
+const cellText = (c: Cell | null) => (c ? [c.add ?? '', c.count, ...c.subs].join('/') : '—');
 
 // 두 프로그램 줄 맞추기: 같은 조합 먼저, 그다음 레이저·시술이 가장 많이 겹치는 것끼리(관리만 겹치는 것은 묶지 않음)
-export function compareRows(aItems?: CompareItem[], bItems?: CompareItem[], opts: { split?: boolean } = {}): CompareRow[] {
-  const A = entriesOf(aItems), B = entriesOf(bItems);
+export function compareRows(aItems?: CompareItem[], bItems?: CompareItem[], opts: { split?: boolean; keepCare?: boolean } = {}): CompareRow[] {
+  // keepCare(색소·홍조 탭, 2026-12-02 사용자 그림): 관리(비타민 관리·LDM 트리플)를 레이저에서 떼지 않고 이름 옆에 '+ 비타민 관리'로, 맨 아래 관리 총횟수 줄 없음
+  const A = entriesOf(aItems, opts.keepCare), B = entriesOf(bItems, opts.keepCare);
+  const cellOf = (e: Entry, extra: string[]): Cell => {
+    if (!opts.keepCare) return { count: countOf(e), subs: subsOf(e, extra) };
+    const care = extra.filter(t => CARE.has(t));
+    return { count: countOf(e), subs: subsOf(e, extra.filter(t => !CARE.has(t))), ...(care.length ? { add: care.join(' + ') } : {}) };
+  };
   const pairOf = new Map<number, number>(), usedB = new Set<number>();
   const keyOf = (e: Entry) => `${[...e.tokens].sort().join('|')}#${e.solo ? 's' : ''}${e.detail ? 'd' : ''}`;
   A.forEach((e, i) => { const j = B.findIndex((x, k) => !usedB.has(k) && keyOf(x) === keyOf(e) && x.service === e.service); if (j >= 0) { pairOf.set(i, j); usedB.add(j); } });
@@ -106,8 +112,7 @@ export function compareRows(aItems?: CompareItem[], bItems?: CompareItem[], opts
     }
     if (j == null) return [{ name: e.tokens.join(' + '), a: { count: countOf(e), subs: subsOf(e, []) }, b: null }];
     const x = B[j], common = e.tokens.filter(t => x.tokens.includes(t));
-    return [{ name: common.join(' + '), a: { count: countOf(e), subs: subsOf(e, e.tokens.filter(t => !common.includes(t))) },
-      b: { count: countOf(x), subs: subsOf(x, x.tokens.filter(t => !common.includes(t))) }, bi: j }];
+    return [{ name: common.join(' + '), a: cellOf(e, e.tokens.filter(t => !common.includes(t))), b: cellOf(x, x.tokens.filter(t => !common.includes(t))), bi: j }];
   });
   // B에만 있는 줄은 B에서 바로 앞 줄 다음에 — 두 프로그램 순서를 모두 지킴
   B.forEach((x, j) => {
