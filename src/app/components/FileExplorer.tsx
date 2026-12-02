@@ -45,11 +45,9 @@ const WEEKS = '주차';
 const normName = (s: string) => s.replace(/[\s·]/g, '').replace(/(^|\D)0(\d)/g, '$1$2');
 const weeksTitle = (image: PriceImage, cat: string) => image.name.startsWith(`${cat} `) ? image.name.slice(cat.length + 1) : image.name;
 const weeksIndex = (images: PriceImage[], cat: string, name: string) => { const n = normName(name); return images.findIndex(x => { const core = normName(weeksTitle(x, cat)); return !!core && n.includes(core); }); };
-// 2026-12-02 사용자 '해당 주차만 볼 수 있게': 보고 있는 프로그램과 이름이 맞는 주차 그림만(비교 화면은 A·B 것), 맞는 게 없으면 그 탭 전부
-export const weeksOnly = (images: PriceImage[], cat: string, names: string[]) => {
-  const hit = [...new Set(names.map(n => weeksIndex(images, cat, n)).filter(i => i >= 0))].map(i => images[i]);
-  return hit.length ? hit : images;
-};
+// 2026-12-02 사용자 '해당 주차만 볼 수 있게': 보고 있는 프로그램과 이름이 맞는 주차 그림만(비교 화면은 A·B 것) — 맞는 게 없으면 없음(다른 프로그램 것을 보이지 않음)
+export const weeksOnly = (images: PriceImage[], cat: string, names: string[]) =>
+  [...new Set(names.map(n => weeksIndex(images, cat, n)).filter(i => i >= 0))].map(i => images[i]);
 const weeksFor = (all: PriceImage[], cat: string) => cat ? all.filter(i => i.name === cat || i.name.startsWith(`${cat} `)) : [];
 
 export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (folders: { id: string; name: string }[]) => void; goto?: { id: string; n: number }; onLocation?: (id: string) => void } = {}) {
@@ -97,6 +95,9 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   const weeksCat = mode === 'compare' ? compareCat : current?.name ?? '';
   const weeks = weeksFor(allWeeks, weeksCat);
   const page = Math.min(pages[current?.id ?? ''] ?? 0, Math.max(0, images.length - 1));
+  const weeksNames = mode === 'compare' ? compareNames : images[page] ? [images[page].name] : [];
+  const weeksHere = weeksOnly(weeks, weeksCat, weeksNames);
+  const canWeeks = weeksHere.length > 0 || (files.authenticated && !!weeksCat);
   const go = (n: number) => current && setPages(p => ({ ...p, [current.id]: Math.max(0, Math.min(images.length - 1, n)) }));
 
   const run = async (job: () => Promise<PriceFiles>, done = '') => {
@@ -200,7 +201,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
     if (tooBig(f)) return;
     let id = weeksFolder?.id;
     if (!id) { try { setPending(true); const now = await post({ action: 'create-folder', name: WEEKS, variant: 'heart' }); setFiles(now); id = now.folders.find(x => x.name === WEEKS)?.id; } catch (e) { setError((e as Error).message); } finally { setPending(false); } }
-    if (id) { setError(''); setDialog({ type: 'add', file: f, folderId: id }); setName(weeks.length ? `${weeksCat} ${weeks.length + 1}` : weeksCat); }
+    if (id) { setError(''); setDialog({ type: 'add', file: f, folderId: id }); const base = (weeksFrom ?? weeksNames)[0]; setName(base ? (base.startsWith(`${weeksCat} `) ? base : `${weeksCat} ${base}`) : weeksCat); }
   });
   const removeWeeks = async (image: PriceImage) => {
     if (!await askConfirm({ title: '삭제하시겠습니까?', message: `‘${image.name}’ 주차`, kind: 'delete' })) return;
@@ -229,7 +230,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
         {folders.map(f => { const n = files.images.filter(i => i.folderId === f.id).length; return <button key={f.id} type="button" className={f.id === current?.id ? 'is-on' : ''} onClick={() => setTab(f.id)}>{f.name}<small>{n}</small></button>; })}
         {editing && <button type="button" className="pb-tab-add" onClick={() => openDialog({ type: 'folder' })}><Plus size={15} />탭</button>}
       </nav>}
-      {!editing && mode !== 'print' && (weeks.length > 0 || (files.authenticated && !!weeksCat)) && <button type="button" className={`pb-weeks${weeks.length ? '' : ' is-empty'}`} onClick={() => setWeeksOpen(true)}><CalendarDays size={16} />주차</button>}
+      {!editing && mode !== 'print' && canWeeks && <button type="button" className={`pb-weeks${weeksHere.length ? '' : ' is-empty'}`} onClick={() => setWeeksOpen(true)}><CalendarDays size={16} />주차</button>}
       {!editing && files.authenticated && <div className="pb-modes" role="group" aria-label="보기">
         <button type="button" aria-pressed={mode === 'one'} onClick={() => setMode('one')}>한 장</button>
         <button type="button" aria-pressed={mode === 'compare'} onClick={() => setMode('compare')}>프로그램 비교</button>
@@ -260,9 +261,9 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
     </div>
       : mode === 'compare' ? <ProgramCompare onCategory={(c, names) => { setCompareCat(c); setCompareNames(names); }} />
       : mode === 'print' ? <SheetPrint sheets={sheets} loading={loading} pending={pending} onAdd={addSheet} onRemove={image => void removeSheet(image)} />
-      : images.length ? <Pager key={current?.id} images={images} page={page} tall={tall} onPage={go} label={current?.name ?? ''} onWeeks={weeks.length > 0 || (files.authenticated && !!weeksCat) ? names => { setWeeksFrom(names); setWeeksOpen(true); } : undefined} />
+      : images.length ? <Pager key={current?.id} images={images} page={page} tall={tall} onPage={go} label={current?.name ?? ''} onWeeks={canWeeks ? names => { setWeeksFrom(names); setWeeksOpen(true); } : undefined} />
         : <div className="pb-empty">{loading ? <LoadingBox label="가격표 불러오는 중…" /> : '가격표 없음'}</div>}
-    {weeksOpen && <WeeksView label={weeksCat} images={weeksOnly(weeks, weeksCat, weeksFrom ?? (mode === 'compare' ? compareNames : images[page] ? [images[page].name] : []))} tall={tall} canEdit={files.authenticated} pending={pending} onAdd={addWeeks} onRemove={image => void removeWeeks(image)} onClose={() => { setWeeksOpen(false); setWeeksFrom(null); }} />}
+    {weeksOpen && <WeeksView label={weeksCat} images={weeksFrom ? weeksOnly(weeks, weeksCat, weeksFrom) : weeksHere} tall={tall} canEdit={files.authenticated} pending={pending} onAdd={addWeeks} onRemove={image => void removeWeeks(image)} onClose={() => { setWeeksOpen(false); setWeeksFrom(null); }} />}
     <input ref={picker} type="file" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) pickFor.current?.(f); }} />
     {dialog && <KittyDialog title={dialog.type === 'folder' ? (dialog.folder ? '탭 이름' : '새 탭') : dialog.type === 'add' ? (dialog.folderId ? (dialog.folderId === weeksFolder?.id ? '주차 그림 추가' : '순서지 추가') : '가격표 추가') : '가격표 이름'} onClose={() => !pending && setDialog(null)} busy={pending}>
       <form onSubmit={e => { e.preventDefault(); void saveDialog(); }}>
