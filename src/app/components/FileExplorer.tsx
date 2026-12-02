@@ -161,7 +161,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   // 같은 이름이 이미 있으면 그림은 그대로 두고, 세로 칸이 비어 있을 때만 세로를 채움. 다 넣은 뒤 탭 안 순서는 파일 순서대로(파일에 없는 가격표는 뒤에).
   const importBundle = async (file: File) => {
     setPending(true); setError(''); setNotice('');
-    let added = 0, skipped = 0, tall = 0, replaced = 0, now = files;
+    let added = 0, skipped = 0, tall = 0, replaced = 0, trashed = 0, now = files;
     const toFile = (name: string, x: { type?: string; data: string }) => { const type = x.type || 'image/webp'; return new File([Uint8Array.from(atob(x.data), c => c.charCodeAt(0))], `${name}.${type.split('/')[1]}`, { type }); };
     try {
       const j = JSON.parse(await file.text());
@@ -179,11 +179,17 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
           if (image.portrait && item && !item.ownPortrait) { now = await sendImage({ file: toFile(`${image.name}-세로`, image.portrait), id: item.id, side: 'portrait' }); tall++; }
           setFiles(now);
         }
+        // trash: ['이름'] = 그 탭의 예전 가격표를 휴지통으로(2026-12-02 스페셜 토닝 03·04 가격표 바꿈 — '· 얼굴 전체 추가' 대신 1가지 선택·2가지 모두)
+        for (const n of (f as { trash?: string[] }).trash || []) { const old = now.images.find(x => x.folderId === folder!.id && x.name === n); if (old) { now = await post({ action: 'delete-image', id: old.id }); trashed++; } }
+        // 순서: 파일 그림들은 파일 순서대로, 탭 안에서 그중 맨 먼저 있던 자리에(없으면 맨 끝) — 다른 가격표 순서는 그대로
         const names = (f.images || []).map(x => x.name), inTab = now.images.filter(x => x.folderId === folder!.id);
-        const ids = [...names.map(n => inTab.find(x => x.name === n)?.id).filter((x): x is string => !!x), ...inTab.filter(x => !names.includes(x.name)).map(x => x.id)];
+        const mine = names.map(n => inTab.find(x => x.name === n)?.id).filter((x): x is string => !!x), at = inTab.findIndex(x => names.includes(x.name));
+        const before = (at < 0 ? inTab : inTab.slice(0, at)).filter(x => !names.includes(x.name)), after = at < 0 ? [] : inTab.slice(at).filter(x => !names.includes(x.name));
+        const ids = [...before.map(x => x.id), ...mine, ...after.map(x => x.id)];
         if (ids.length > 1) now = await post({ action: 'reorder', folderId: folder.id, ids });
       }
-      setNotice([`${added}장 넣음`, replaced ? `바꾼 ${replaced}장` : '', tall ? `세로 ${tall}장` : '', skipped ? `이미 있는 ${skipped}장` : ''].filter(Boolean).join(' · '));
+      setNotice([`${added}장 넣음`, replaced ? `바꾼 ${replaced}장` : '', trashed ? `휴지통 ${trashed}장` : '', tall ? `세로 ${tall}장` : '', skipped ? `이미 있는 ${skipped}장` : ''].filter(Boolean).join(' · '));
+      if (trashed) announceTrash('price');
     } catch (e) { setError(`${(e as Error).message || '파일을 읽지 못했어요.'}${added ? ` (${added}장까지 넣음)` : ''}`); }
     finally { setFiles(now); setPending(false); }
   };
