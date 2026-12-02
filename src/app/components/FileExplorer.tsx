@@ -46,8 +46,10 @@ const normName = (s: string) => s.replace(/[\s·]/g, '').replace(/(^|\D)0(\d)/g,
 const weeksTitle = (image: PriceImage, cat: string) => image.name.startsWith(`${cat} `) ? image.name.slice(cat.length + 1) : image.name;
 const weeksIndex = (images: PriceImage[], cat: string, name: string) => { const n = normName(name); return images.findIndex(x => { const core = normName(weeksTitle(x, cat)); return !!core && n.includes(core); }); };
 // 2026-12-02 사용자 '해당 주차만 볼 수 있게': 보고 있는 프로그램과 이름이 맞는 주차 그림만(비교 화면은 A·B 것) — 맞는 게 없으면 없음(다른 프로그램 것을 보이지 않음)
+// 'N회 + 다른 시술 M회'는 합친 회차로 찾음(2026-12-02 사용자 '6회차에 4회차가 보여' — 여드름 프로그램 4회 + 카프리 레이저 2회 = 6회 주차)
+const weeksKey = (name: string) => { const m = name.match(/^(.*?)(\d+)회\s*\+.*?(\d+)회/); return m ? `${m[1]}${Number(m[2]) + Number(m[3])}회` : name; };
 export const weeksOnly = (images: PriceImage[], cat: string, names: string[]) =>
-  [...new Set(names.map(n => weeksIndex(images, cat, n)).filter(i => i >= 0))].map(i => images[i]);
+  [...new Set(names.map(n => weeksIndex(images, cat, weeksKey(n))).filter(i => i >= 0))].map(i => images[i]);
 const weeksFor = (all: PriceImage[], cat: string) => cat ? all.filter(i => i.name === cat || i.name.startsWith(`${cat} `)) : [];
 
 export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (folders: { id: string; name: string }[]) => void; goto?: { id: string; n: number }; onLocation?: (id: string) => void } = {}) {
