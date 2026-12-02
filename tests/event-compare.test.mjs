@@ -61,3 +61,9 @@ test('user 11-28: 달 이벤트 — 사용자가 숨긴 달만 숨김(날짜로 
   assert.deepEqual(E.liveEvents(ps, lines.map(l => ({ ...l, fit: '' }))).months, ['10월 EVENT', '11월 EVENT']);
   assert.equal(E.eventGroups(ps)[1].sub, 'EVENT 01');
 });
+
+test('user 12-02: 택 1 과 포함은 차이', async () => {
+  const { rowDiff } = await import('../src/app/eventCompare.ts');
+  assert.equal(rowDiff({ name: 'PICO 532 흑자 제거', a: { count: '택 1', subs: [] }, b: { count: '포함', subs: [] }, same: false }), true);
+  assert.equal(rowDiff({ name: 'x', a: { count: '1회', subs: [] }, b: { count: '포함', subs: [] }, same: false }), false);
+});

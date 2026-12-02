@@ -34,6 +34,7 @@ const unit = (c: string) => { const m = c.match(/^(\d+(?:\.\d+)?)\s*(\D*)$/); re
 export function cellDiff(c: Cell | null, o: Cell | null): boolean {
   if (!c || !o) return !!c !== !!o;
   if (c.count === o.count) return false;
+  if (/택/.test(c.count + o.count)) return true; // '택 1'(고르기)과 '포함'(모두)은 다름 — 2026-12-02 스페셜 토닝 추가 관리
   const x = unit(c.count), y = unit(o.count);
   return !!x && !!y && x.u === y.u && x.n !== y.n;
 }
