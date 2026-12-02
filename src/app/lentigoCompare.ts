@@ -49,7 +49,7 @@ export const lentigoParts = (sizes: LSize[], counts: Record<string, number>) => 
 
 // 흑자 비교일 때 상대 프로그램: 추가 관리 항목(이름에 '흑자'와 '532' — 가격표대로 '얼굴 전체 CO₂ / 흑자 제거 (PICO 532)' 택1,
 // '흑자 제거 (PICO 532)' 포함, 2026-12-02)은 PICO 532 줄에 '얼굴 전체', 단독 PICO 532 항목도 같은 줄로
-const isAddon = (n: string) => n === '추가 관리' || (/흑자/.test(n) && /532/.test(n));
+const isAddon = (n: string) => n === '추가 관리' || (/흑자/.test(n) && /532|PICO/.test(n));
 export const withPicoRow = (p: LProgram): LProgram => ({
   ...p,
   items: p.items.map(i => (isAddon(i.name) ? { name: PICO_ROW, qty: null, label: '얼굴 전체' } : isPico(i.name) ? { ...i, name: PICO_ROW } : i)),
