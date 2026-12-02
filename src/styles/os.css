@@ -3882,4 +3882,4 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .pb-weeks-back { z-index: 1000001; }
 
 /* 시술 이름 속 작은 괄호(2026-12-02 사용자 '작게 표기, 해당 내용만') */
-.pcs-row .pcs-note { display: inline; margin: 0 2px 0 4px; font-size: 13px; color: #9aa0a8; }
+.pcs-row .pcs-note { display: block; margin: 2px 0 4px; font-size: 13px; color: #9aa0a8; } /* 그 시술 바로 아래 줄 — 뒤 '+ 흑자 PICO'는 다음 줄에서 시작(같은 날 사용자 '띄어쓰기 이상함') */
