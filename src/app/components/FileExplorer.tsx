@@ -44,9 +44,11 @@ const WEEKS = '주차';
 // 비교 화면에서 고른 프로그램(A 먼저)과 이름이 맞는 주차 그림부터 — 띄어쓰기·'03'의 0은 무시('스페셜토닝 3' ↔ '스페셜 토닝 03 …')
 const normName = (s: string) => s.replace(/[\s·]/g, '').replace(/(^|\D)0(\d)/g, '$1$2');
 const weeksTitle = (image: PriceImage, cat: string) => image.name.startsWith(`${cat} `) ? image.name.slice(cat.length + 1) : image.name;
-export const weeksStart = (images: PriceImage[], cat: string, names: string[]) => {
-  for (const name of names) { const n = normName(name); const i = images.findIndex(x => { const core = normName(weeksTitle(x, cat)); return !!core && n.includes(core); }); if (i >= 0) return i; }
-  return 0;
+const weeksIndex = (images: PriceImage[], cat: string, name: string) => { const n = normName(name); return images.findIndex(x => { const core = normName(weeksTitle(x, cat)); return !!core && n.includes(core); }); };
+// 2026-12-02 사용자 '해당 주차만 볼 수 있게': 보고 있는 프로그램과 이름이 맞는 주차 그림만(비교 화면은 A·B 것), 맞는 게 없으면 그 탭 전부
+export const weeksOnly = (images: PriceImage[], cat: string, names: string[]) => {
+  const hit = [...new Set(names.map(n => weeksIndex(images, cat, n)).filter(i => i >= 0))].map(i => images[i]);
+  return hit.length ? hit : images;
 };
 const weeksFor = (all: PriceImage[], cat: string) => cat ? all.filter(i => i.name === cat || i.name.startsWith(`${cat} `)) : [];
 
@@ -260,7 +262,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
       : mode === 'print' ? <SheetPrint sheets={sheets} loading={loading} pending={pending} onAdd={addSheet} onRemove={image => void removeSheet(image)} />
       : images.length ? <Pager key={current?.id} images={images} page={page} tall={tall} onPage={go} label={current?.name ?? ''} onWeeks={weeks.length > 0 || (files.authenticated && !!weeksCat) ? names => { setWeeksFrom(names); setWeeksOpen(true); } : undefined} />
         : <div className="pb-empty">{loading ? <LoadingBox label="가격표 불러오는 중…" /> : '가격표 없음'}</div>}
-    {weeksOpen && <WeeksView label={weeksCat} images={weeks} start={weeksFrom ? weeksStart(weeks, weeksCat, weeksFrom) : mode === 'compare' ? weeksStart(weeks, weeksCat, compareNames) : 0} tall={tall} canEdit={files.authenticated} pending={pending} onAdd={addWeeks} onRemove={image => void removeWeeks(image)} onClose={() => { setWeeksOpen(false); setWeeksFrom(null); }} />}
+    {weeksOpen && <WeeksView label={weeksCat} images={weeksOnly(weeks, weeksCat, weeksFrom ?? (mode === 'compare' ? compareNames : images[page] ? [images[page].name] : []))} tall={tall} canEdit={files.authenticated} pending={pending} onAdd={addWeeks} onRemove={image => void removeWeeks(image)} onClose={() => { setWeeksOpen(false); setWeeksFrom(null); }} />}
     <input ref={picker} type="file" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) pickFor.current?.(f); }} />
     {dialog && <KittyDialog title={dialog.type === 'folder' ? (dialog.folder ? '탭 이름' : '새 탭') : dialog.type === 'add' ? (dialog.folderId ? (dialog.folderId === weeksFolder?.id ? '주차 그림 추가' : '순서지 추가') : '가격표 추가') : '가격표 이름'} onClose={() => !pending && setDialog(null)} busy={pending}>
       <form onSubmit={e => { e.preventDefault(); void saveDialog(); }}>
