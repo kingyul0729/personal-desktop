@@ -42,7 +42,7 @@ const docSplit = (n?: string): [string, string] => { const m = (n ?? '').match(D
 // 스킨부스터 더하기는 프로그램 선택 팝업 안 접힘 칸에서(2026-11-29 사용자 '아코디언으로, 안에서 다 해결' — 카드의 스킨부스터 상자 대신), 카드엔 이름 아래 '+ 힐로웨이브 1회'
 const boostExtra = (list: Program[], value: string, onChange: (v: string) => void, when?: (cat: string) => boolean) => ({ title: '스킨부스터', none: '없음', value, onChange, when, options: list.map(x => ({ id: x.id, label: boostName(x), note: `+${won(x.price ?? null)}` })) });
 // 비교 화면 금액은 모두 만원 단위(2026-11-28 사용자)
-export function ProgramCompare({ onCategory }: { onCategory?: (cat: string) => void } = {}) {
+export function ProgramCompare({ onCategory }: { onCategory?: (cat: string, names: string[]) => void } = {}) {
   const [data, setData] = useState<ProgramData | null>(null);
   const programs = data?.programs ?? null;
   const [error, setError] = useState('');
@@ -56,7 +56,6 @@ export function ProgramCompare({ onCategory }: { onCategory?: (cat: string) => v
   const cats = useMemo(() => { const c = Array.from(new Set((programs ?? []).map(p => p.category))); return c.length ? [...c, PREPAID_CAT] : c; }, [programs]); // '선결제' = 정가 | 선결제권 할인 비교(2026-11-28 사용자 '선결제 비교 탭 추가')
   const category = cats.includes(cat) ? cat : cats[0] ?? '';
   useEffect(() => { if (category) { try { localStorage.setItem('price-compare-cat', category); } catch { /* 이 기기 편의 */ } } }, [category]);
-  useEffect(() => { onCategory?.(category); }, [category]); // 주차 버튼이 지금 탭의 주차 그림을 찾게(2026-12-02)
   const raw = (programs ?? []).filter(p => p.category === category);
   // 흑자 제거(2026-11-27 사용자): 크기별 흑자 프로그램을 '흑자 제거' 하나로 — 크기별 개수 × 등록된 1개당 금액
   const sizes = lentigoSizes(raw);
@@ -74,6 +73,7 @@ export function ProgramCompare({ onCategory }: { onCategory?: (cat: string) => v
   const listB = origin ? list.filter(im) : list;
   const a = listA.find(p => p.id === pick[0]) ?? listA[0];
   const b = listB.find(p => p.id === pick[1]) ?? (origin ? listB.find(p => baseOf(p) === baseOf(a)) ?? listB[0] : listB === list ? list[1] ?? list[0] : listB[0]);
+  useEffect(() => { onCategory?.(category, [a?.name, b?.name].filter((x): x is string => !!x)); }, [category, a?.name, b?.name]); // 주차 창이 지금 탭·고른 프로그램의 주차 그림을 먼저 보이게(2026-12-02)
   // 카드의 라인 이름표는 없앰(2026-11-28 사용자 그림 '삭제')
   // 구성 없는 프로그램끼리(보톡스, 2026-11-27 사용자 그림): 시술 구성 상자·카드 라인 이름표 없이, 설명 제목 = 시술 이름 + 라인 이름, 마지막 설명 묶음(톡신 설명)에 밑줄
   const noItems = !a?.items?.length && !b?.items?.length && a?.id !== LENTIGO_ID && b?.id !== LENTIGO_ID;
