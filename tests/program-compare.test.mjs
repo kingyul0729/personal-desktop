@@ -124,3 +124,9 @@ test('user 12-02: 색소·홍조(keepCare) — 관리는 레이저 이름 옆 + 
   assert.equal(rv.a.add, '비타민 관리'); assert.equal(rv.b.add, 'LDM 트리플'); assert.deepEqual(rv.a.subs, []);
   assert.ok(compareRows(A, B).some(r => r.name === '비타민 관리')); // 다른 탭은 그대로
 });
+
+test('user 12-02: 끝 괄호에 · 가 있으면 이름 아래 작은 줄', () => {
+  const rows = compareRows([{ name: 'CO₂ 병변 제거 / 흑자 PICO (점 포함 · 편평사마귀 · 비립종)', qty: null, label: '택 1' }], []);
+  assert.equal(rows[0].name, 'CO₂ 병변 제거 / 흑자 PICO');
+  assert.deepEqual(rows[0].a.subs, ['(점 포함 · 편평사마귀 · 비립종)']);
+});

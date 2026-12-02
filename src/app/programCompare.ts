@@ -14,7 +14,7 @@ const CARE = new Set(['LDM 트리플', '비타민 관리']); // 레이저와 함
 // 관리·기본 시술(압출·스케일링·진정관리)만 겹치는 조합끼리는 한 줄로 묶지 않음 — 2026-11-28 사용자 '압출 + 스케일링 / 압출 + 카프리 레이저 + 스케일링은 따로'
 const SUPPORT = new Set([...CARE, '압출', '스케일링', '진정관리']);
 const SV = /\s+S\s?[./]?\s?V\.?$/i;
-const NOTE = /\s*\((부분|전체|얼굴 전체)\)\s*$/;
+const NOTE = /\s*\((부분|전체|얼굴 전체|[^()]*·[^()]*)\)\s*$/; // '·'가 든 끝 괄호도 이름 아래 작은 줄(2026-12-02 사용자 '(점 포함 · 편평사마귀 · 비립종) 작게')
 const norm = (t: string) => (t === '비타민' ? '비타민 관리' : /^LDM 트리플( 단독)?( 관리)?$/.test(t) ? 'LDM 트리플' : t);
 const countText = (e: { qty: number | null; label?: string }) => (e.qty != null ? `${e.qty}회` : e.label || '포함');
 const svOwn = (e: Entry, extra: string[]) => e.service && e.sv.some(t => !extra.includes(t));
@@ -30,7 +30,7 @@ export function entriesOf(items: CompareItem[] = [], keepCare = false): Entry[] 
     let service = false;
     const sv: string[] = [];
     const nm = it.name.match(NOTE);
-    const note = nm ? (nm[1] === '얼굴 전체' ? '전체' : nm[1]) : undefined;
+    const note = nm ? (nm[1] === '얼굴 전체' ? '전체' : nm[1].includes('·') ? `(${nm[1]})` : nm[1]) : undefined;
     const tokens = it.name.replace(NOTE, '').split(/\s*\+\s*/).map(t => t.trim()).filter(Boolean).map(t => {
       const s = SV.test(t);
       if (s) { service = true; t = t.replace(SV, ''); }
