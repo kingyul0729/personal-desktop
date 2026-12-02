@@ -3876,3 +3876,7 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .pb-weeks-stage { position: relative; flex: 1; min-height: 0; overflow: auto; display: grid; place-items: center; background: #fff; touch-action: pan-y; }
 .pb-weeks-stage img { display: block; max-width: 100%; max-height: calc(100dvh - 120px); object-fit: contain; user-select: none; }
 .pb-weeks-card .pb-empty { padding: 48px 16px; }
+
+/* 꽉 찬 가격표에서 [주차](2026-12-02 사용자 '전체화면에서 볼 수 있게') — 주차 창은 꽉 찬 화면 위에 */
+.pb-full-bar .pb-full-weeks { width: auto; gap: 6px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600; }
+.pb-weeks-back { z-index: 1000001; }

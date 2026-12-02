@@ -87,7 +87,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   const weeksFolder = files.folders.find(f => f.name === WEEKS);
   const allWeeks = useMemo(() => files.images.filter(i => i.folderId === weeksFolder?.id), [files.images, weeksFolder?.id]);
   const [compareCat, setCompareCat] = useState(''), [compareNames, setCompareNames] = useState<string[]>([]);
-  const [weeksOpen, setWeeksOpen] = useState(false);
+  const [weeksOpen, setWeeksOpen] = useState(false), [weeksFrom, setWeeksFrom] = useState<string[] | null>(null);
   const current = folders.find(f => f.id === tab || f.id.endsWith(`:${tab}`)) ?? folders[0];
   useEffect(() => { if (current) { try { localStorage.setItem('price-tab', current.id); } catch { /* 이 기기 편의 */ } onLocation?.(current.id); } }, [current?.id]);
   useEffect(() => { if (goto) setTab(goto.id); }, [goto?.n]);
@@ -258,9 +258,9 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
     </div>
       : mode === 'compare' ? <ProgramCompare onCategory={(c, names) => { setCompareCat(c); setCompareNames(names); }} />
       : mode === 'print' ? <SheetPrint sheets={sheets} loading={loading} pending={pending} onAdd={addSheet} onRemove={image => void removeSheet(image)} />
-      : images.length ? <Pager key={current?.id} images={images} page={page} tall={tall} onPage={go} label={current?.name ?? ''} />
+      : images.length ? <Pager key={current?.id} images={images} page={page} tall={tall} onPage={go} label={current?.name ?? ''} onWeeks={weeks.length > 0 || (files.authenticated && !!weeksCat) ? names => { setWeeksFrom(names); setWeeksOpen(true); } : undefined} />
         : <div className="pb-empty">{loading ? <LoadingBox label="가격표 불러오는 중…" /> : '가격표 없음'}</div>}
-    {weeksOpen && <WeeksView label={weeksCat} images={weeks} start={mode === 'compare' ? weeksStart(weeks, weeksCat, compareNames) : 0} tall={tall} canEdit={files.authenticated} pending={pending} onAdd={addWeeks} onRemove={image => void removeWeeks(image)} onClose={() => setWeeksOpen(false)} />}
+    {weeksOpen && <WeeksView label={weeksCat} images={weeks} start={weeksFrom ? weeksStart(weeks, weeksCat, weeksFrom) : mode === 'compare' ? weeksStart(weeks, weeksCat, compareNames) : 0} tall={tall} canEdit={files.authenticated} pending={pending} onAdd={addWeeks} onRemove={image => void removeWeeks(image)} onClose={() => { setWeeksOpen(false); setWeeksFrom(null); }} />}
     <input ref={picker} type="file" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) pickFor.current?.(f); }} />
     {dialog && <KittyDialog title={dialog.type === 'folder' ? (dialog.folder ? '탭 이름' : '새 탭') : dialog.type === 'add' ? (dialog.folderId ? (dialog.folderId === weeksFolder?.id ? '주차 그림 추가' : '순서지 추가') : '가격표 추가') : '가격표 이름'} onClose={() => !pending && setDialog(null)} busy={pending}>
       <form onSubmit={e => { e.preventDefault(); void saveDialog(); }}>
@@ -274,7 +274,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
 
 // 넘겨 보기(2026-11-22 사용자 화면대로, 가격표 색은 손대지 않고 틀만): 탭 아래에 한 장씩(비율 유지), 좌우로 밀거나 ‹ › 로 넘김, 아래 점 + 'N / M'.
 // 그림을 한 번 누르면 꽉 찬 화면(왼쪽 메뉴·탭 없이) — 위 오른쪽 '탭 N / M · − · + · 닫기', 양옆 ‹ ›, 한 번 탭 = 버튼 숨기기/보이기, 두 번 탭 = 2.5배.
-function Pager({ images, page, tall, onPage, label }: { images: PriceImage[]; page: number; tall: boolean; onPage: (n: number) => void; label: string }) {
+function Pager({ images, page, tall, onPage, label, onWeeks }: { images: PriceImage[]; page: number; tall: boolean; onPage: (n: number) => void; label: string; onWeeks?: (names: string[]) => void }) {
   const [full, setFull] = useState(false);
   const [controls, setControls] = useState(true);
   const [zoom, setZoom] = useState(1);
@@ -290,7 +290,7 @@ function Pager({ images, page, tall, onPage, label }: { images: PriceImage[]; pa
   }, [page, tall, images]);
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest('input,textarea,dialog')) return;
+      if ((e.target as HTMLElement)?.closest('input,textarea,dialog') || document.querySelector('.pb-weeks-back')) return; // 주차 창이 위에 떠 있으면 그 창만
       if (e.key === 'ArrowRight') onPage(page + 1); if (e.key === 'ArrowLeft') onPage(page - 1); if (e.key === 'Escape') setFull(false);
     };
     window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on);
@@ -327,6 +327,7 @@ function Pager({ images, page, tall, onPage, label }: { images: PriceImage[]; pa
       <div className="pb-full-bar"><span>{label} {page + 1} / {images.length}</span>
         <button type="button" aria-label="축소" disabled={zoom === 1} onClick={() => zoomAt(1)}><Minus size={18} /></button>
         <button type="button" aria-label="확대" disabled={zoom > 1} onClick={() => zoomAt(ZOOM)}><Plus size={18} /></button>
+        {onWeeks && <button type="button" className="pb-full-weeks" onClick={() => onWeeks([image.name])}><CalendarDays size={16} />주차</button>}
         <button type="button" className="pb-full-close" onClick={() => setFull(false)}>닫기</button></div>
       {nav}
     </> : <>
