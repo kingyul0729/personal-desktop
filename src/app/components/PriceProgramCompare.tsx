@@ -161,11 +161,13 @@ export function ProgramCompare({ onCategory }: { onCategory?: (cat: string, name
 }
 // 시술 구성 좌우 두 칸(2026-11-29 사용자 그림 '구성 수정해줘' — 모든 비교, 앞의 'A 횟수 | 시술 항목 | B 횟수' 세 칸 표 대체): 칸마다 그 프로그램에 있는 줄만 '이름 ……… 횟수', 작은 줄(+ 추가 시술·서비스·부분 등)은 이름 아래 회색.
 // 줄 순서·관리 맨 아래·차이만 보기(같은 줄 숨김)는 compareRows 결과 그대로
+// 시술 이름 속 '·'가 든 괄호('CO₂ 제거 (점 포함 · 편평사마귀 · 비립종) + 흑자 PICO')는 그 시술 바로 뒤에 작은 회색 글씨(2026-12-02 사용자 '작게, 해당 내용만')
+const smallParen = (n: string) => n.split(/(\([^()]*·[^()]*\))/).map((t, i) => (i % 2 ? <small key={i} className="pcs-note">{t}</small> : t));
 function SideCols({ rows, heads, nameOf = r => r.name }: { rows: CompareRow[]; heads: [string, string]; nameOf?: (r: CompareRow) => string }) {
   if (!rows.length) return <p className="pcs-empty">구성 같음</p>;
   return <div className="pcs">{(['a', 'b'] as const).map((k, i) => <div key={k} className="pcs-col">
     <div className="pcs-side">{heads[i]}</div>
-    {rows.filter(r => r[k]).map((r, j) => <div key={j} className="pcs-row"><span>{nameOf(r)}{r[k]!.add ? ` + ${r[k]!.add}` : ''}{r[k]!.subs.map((t, q) => <small key={q}>{t}</small>)}</span><b>{r[k]!.count}</b></div>)}
+    {rows.filter(r => r[k]).map((r, j) => <div key={j} className="pcs-row"><span>{smallParen(nameOf(r))}{r[k]!.add ? ` + ${r[k]!.add}` : ''}{r[k]!.subs.map((t, q) => <small key={q}>{t}</small>)}</span><b>{r[k]!.count}</b></div>)}
     {!rows.some(r => r[k]) ? <div className="pcs-row is-none"><span>—</span></div> : null}
   </div>)}</div>;
 }
