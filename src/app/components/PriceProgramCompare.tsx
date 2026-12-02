@@ -42,7 +42,7 @@ const docSplit = (n?: string): [string, string] => { const m = (n ?? '').match(D
 // 스킨부스터 더하기는 프로그램 선택 팝업 안 접힘 칸에서(2026-11-29 사용자 '아코디언으로, 안에서 다 해결' — 카드의 스킨부스터 상자 대신), 카드엔 이름 아래 '+ 힐로웨이브 1회'
 const boostExtra = (list: Program[], value: string, onChange: (v: string) => void, when?: (cat: string) => boolean) => ({ title: '스킨부스터', none: '없음', value, onChange, when, options: list.map(x => ({ id: x.id, label: boostName(x), note: `+${won(x.price ?? null)}` })) });
 // 비교 화면 금액은 모두 만원 단위(2026-11-28 사용자)
-export function ProgramCompare() {
+export function ProgramCompare({ onCategory }: { onCategory?: (cat: string) => void } = {}) {
   const [data, setData] = useState<ProgramData | null>(null);
   const programs = data?.programs ?? null;
   const [error, setError] = useState('');
@@ -56,6 +56,7 @@ export function ProgramCompare() {
   const cats = useMemo(() => { const c = Array.from(new Set((programs ?? []).map(p => p.category))); return c.length ? [...c, PREPAID_CAT] : c; }, [programs]); // '선결제' = 정가 | 선결제권 할인 비교(2026-11-28 사용자 '선결제 비교 탭 추가')
   const category = cats.includes(cat) ? cat : cats[0] ?? '';
   useEffect(() => { if (category) { try { localStorage.setItem('price-compare-cat', category); } catch { /* 이 기기 편의 */ } } }, [category]);
+  useEffect(() => { onCategory?.(category); }, [category]); // 주차 버튼이 지금 탭의 주차 그림을 찾게(2026-12-02)
   const raw = (programs ?? []).filter(p => p.category === category);
   // 흑자 제거(2026-11-27 사용자): 크기별 흑자 프로그램을 '흑자 제거' 하나로 — 크기별 개수 × 등록된 1개당 금액
   const sizes = lentigoSizes(raw);

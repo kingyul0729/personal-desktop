@@ -3862,3 +3862,17 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .sf-booked { display: inline-flex; align-items: baseline; gap: 6px; justify-content: flex-end; }
 .sf-booked b { font-size: 15px; font-weight: 600; color: #1e222a; }
 .sf-booked small { font-size: 11px; color: #8a909a; }
+
+/* 주차 버튼·창(2026-12-02 사용자 '주차 설명 페이지도, 따로 떨어진 화면은 싫어' — 작은 버튼 → 위에 덮는 창) */
+.pb-weeks { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 38px; margin: 0 4px 9px 0; padding: 0 14px; border: 1px solid #d3d5d9; border-radius: 999px; background: #fff; font: inherit; font-size: 14px; font-weight: 600; color: #1b1f27; cursor: pointer; white-space: nowrap; }
+.pb-weeks.is-empty { color: #8a909a; font-weight: 500; border-style: dashed; }
+.pb-weeks-back { position: fixed; inset: 0; z-index: 900; background: rgba(27,31,39,.42); display: grid; place-items: center; padding: 24px; }
+.pb-weeks-card { width: min(1100px, 100%); max-height: calc(100dvh - 48px); background: #fff; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; }
+.pb-weeks-bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #e6e8eb; }
+.pb-weeks-bar b { margin-right: auto; font-size: 17px; font-weight: 700; color: #1e222a; }
+.pb-weeks-bar b span { margin-left: 10px; font-size: 14px; font-weight: 500; color: #7D838B; font-variant-numeric: tabular-nums; }
+.pb-weeks-tool { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 10px; border: 1px solid #e2e4e8; border-radius: 999px; background: #fff; font: inherit; font-size: 13px; color: #5c636e; cursor: pointer; }
+.pb-weeks-close { height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: #1b1f27; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.pb-weeks-stage { position: relative; flex: 1; min-height: 0; overflow: auto; display: grid; place-items: center; background: #fff; touch-action: pan-y; }
+.pb-weeks-stage img { display: block; max-width: 100%; max-height: calc(100dvh - 120px); object-fit: contain; user-select: none; }
+.pb-weeks-card .pb-empty { padding: 48px 16px; }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { ChevronLeft, ChevronRight, FolderInput, GripVertical, Minus, Pencil, Plus, Printer, Trash2, X } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, FolderInput, GripVertical, Minus, Pencil, Plus, Printer, Trash2, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { KittyDialog } from './KittyDialog';
 import { askConfirm } from './AlertDialog';
@@ -38,6 +38,10 @@ export const sideOf = (image: PriceImage, tall: boolean) => (tall ? image.varian
 type Dialog = { type: 'name'; image: PriceImage } | { type: 'folder'; folder?: PriceFolder } | { type: 'add'; file: File; folderId?: string };
 // 순서지(2026-11-27 사용자 '프로그램마다 순서지 그림을 넣고 그대로 프린트'): 이름이 '순서지'인 탭에 그림을 모아 두고 탭 줄에는 안 보임
 const SHEET = '순서지';
+// 주차(2026-12-02 사용자 '프로그램 설명 중 환자가 주차를 물으면 주차 설명 페이지도, 따로 떨어진 화면은 싫어' · 고른 안 '작은 버튼 → 위에 덮는 창'):
+// 이름이 '주차'인 숨은 탭에 그림을 모으고(탭 줄·편집 목록에 안 보임), 그림 이름이 지금 탭 이름으로 시작하면(예: '색소', '색소 2') 그 탭의 주차 그림.
+const WEEKS = '주차';
+const weeksFor = (all: PriceImage[], cat: string) => cat ? all.filter(i => i.name === cat || i.name.startsWith(`${cat} `)) : [];
 
 export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (folders: { id: string; name: string }[]) => void; goto?: { id: string; n: number }; onLocation?: (id: string) => void } = {}) {
   const [files, setFiles] = useState<PriceFiles>(initialPriceFiles);
@@ -70,13 +74,19 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   useTrashChange('price', () => { void refresh(); });
   // 탭이 화면 위에 있으니 왼쪽 메뉴에는 하위 목록을 두지 않는다(고르면 메뉴가 접힘)
   useEffect(() => { onFolders?.([]); }, []);
-  const folders = files.folders.filter(f => f.name !== SHEET);
+  const folders = files.folders.filter(f => f.name !== SHEET && f.name !== WEEKS);
   const sheetFolder = files.folders.find(f => f.name === SHEET);
   const sheets = useMemo(() => files.images.filter(i => i.folderId === sheetFolder?.id), [files.images, sheetFolder?.id]);
+  const weeksFolder = files.folders.find(f => f.name === WEEKS);
+  const allWeeks = useMemo(() => files.images.filter(i => i.folderId === weeksFolder?.id), [files.images, weeksFolder?.id]);
+  const [compareCat, setCompareCat] = useState('');
+  const [weeksOpen, setWeeksOpen] = useState(false);
   const current = folders.find(f => f.id === tab || f.id.endsWith(`:${tab}`)) ?? folders[0];
   useEffect(() => { if (current) { try { localStorage.setItem('price-tab', current.id); } catch { /* 이 기기 편의 */ } onLocation?.(current.id); } }, [current?.id]);
   useEffect(() => { if (goto) setTab(goto.id); }, [goto?.n]);
   const images = useMemo(() => files.images.filter(i => i.folderId === current?.id), [files.images, current?.id]);
+  const weeksCat = mode === 'compare' ? compareCat : current?.name ?? '';
+  const weeks = weeksFor(allWeeks, weeksCat);
   const page = Math.min(pages[current?.id ?? ''] ?? 0, Math.max(0, images.length - 1));
   const go = (n: number) => current && setPages(p => ({ ...p, [current.id]: Math.max(0, Math.min(images.length - 1, n)) }));
 
@@ -175,6 +185,18 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
     if (!id) { try { setPending(true); const now = await post({ action: 'create-folder', name: SHEET, variant: 'heart' }); setFiles(now); id = now.folders.find(x => x.name === SHEET)?.id; } catch (e) { setError((e as Error).message); } finally { setPending(false); } }
     if (id) openDialog({ type: 'add', file: f, folderId: id });
   });
+  // 주차 그림 추가: 이름은 지금 탭 이름으로 채워 둠('주차' 숨은 탭이 없으면 만듦)
+  const addWeeks = () => pick(`${IMG},application/json,.json`, async f => {
+    if (/json/.test(f.type) || f.name.endsWith('.json')) { void importBundle(f); return; }
+    if (tooBig(f)) return;
+    let id = weeksFolder?.id;
+    if (!id) { try { setPending(true); const now = await post({ action: 'create-folder', name: WEEKS, variant: 'heart' }); setFiles(now); id = now.folders.find(x => x.name === WEEKS)?.id; } catch (e) { setError((e as Error).message); } finally { setPending(false); } }
+    if (id) { setError(''); setDialog({ type: 'add', file: f, folderId: id }); setName(weeks.length ? `${weeksCat} ${weeks.length + 1}` : weeksCat); }
+  });
+  const removeWeeks = async (image: PriceImage) => {
+    if (!await askConfirm({ title: '삭제하시겠습니까?', message: `‘${image.name}’ 주차`, kind: 'delete' })) return;
+    if (await run(() => post({ action: 'delete-image', id: image.id }), '휴지통으로 이동했습니다.')) announceTrash('price');
+  };
   const removeSheet = async (image: PriceImage) => {
     if (!await askConfirm({ title: '삭제하시겠습니까?', message: `‘${image.name}’ 순서지`, kind: 'delete' })) return;
     if (await run(() => post({ action: 'delete-image', id: image.id }), '휴지통으로 이동했습니다.')) announceTrash('price');
@@ -198,6 +220,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
         {folders.map(f => { const n = files.images.filter(i => i.folderId === f.id).length; return <button key={f.id} type="button" className={f.id === current?.id ? 'is-on' : ''} onClick={() => setTab(f.id)}>{f.name}<small>{n}</small></button>; })}
         {editing && <button type="button" className="pb-tab-add" onClick={() => openDialog({ type: 'folder' })}><Plus size={15} />탭</button>}
       </nav>}
+      {!editing && mode !== 'print' && (weeks.length > 0 || (files.authenticated && !!weeksCat)) && <button type="button" className={`pb-weeks${weeks.length ? '' : ' is-empty'}`} onClick={() => setWeeksOpen(true)}><CalendarDays size={16} />주차</button>}
       {!editing && files.authenticated && <div className="pb-modes" role="group" aria-label="보기">
         <button type="button" aria-pressed={mode === 'one'} onClick={() => setMode('one')}>한 장</button>
         <button type="button" aria-pressed={mode === 'compare'} onClick={() => setMode('compare')}>프로그램 비교</button>
@@ -226,14 +249,15 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
       {current && <button type="button" className="pb-add" disabled={pending} onClick={() => pick(IMG, f => { if (!tooBig(f)) openDialog({ type: 'add', file: f }); })}><Plus size={16} />가격표 추가</button>}
       {current && <ProgramEditor category={current.name} data={programs} onChange={setPrograms} />}
     </div>
-      : mode === 'compare' ? <ProgramCompare />
+      : mode === 'compare' ? <ProgramCompare onCategory={setCompareCat} />
       : mode === 'print' ? <SheetPrint sheets={sheets} loading={loading} pending={pending} onAdd={addSheet} onRemove={image => void removeSheet(image)} />
       : images.length ? <Pager key={current?.id} images={images} page={page} tall={tall} onPage={go} label={current?.name ?? ''} />
         : <div className="pb-empty">{loading ? <LoadingBox label="가격표 불러오는 중…" /> : '가격표 없음'}</div>}
+    {weeksOpen && <WeeksView label={weeksCat} images={weeks} tall={tall} canEdit={files.authenticated} pending={pending} onAdd={addWeeks} onRemove={image => void removeWeeks(image)} onClose={() => setWeeksOpen(false)} />}
     <input ref={picker} type="file" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) pickFor.current?.(f); }} />
-    {dialog && <KittyDialog title={dialog.type === 'folder' ? (dialog.folder ? '탭 이름' : '새 탭') : dialog.type === 'add' ? (dialog.folderId ? '순서지 추가' : '가격표 추가') : '가격표 이름'} onClose={() => !pending && setDialog(null)} busy={pending}>
+    {dialog && <KittyDialog title={dialog.type === 'folder' ? (dialog.folder ? '탭 이름' : '새 탭') : dialog.type === 'add' ? (dialog.folderId ? (dialog.folderId === weeksFolder?.id ? '주차 그림 추가' : '순서지 추가') : '가격표 추가') : '가격표 이름'} onClose={() => !pending && setDialog(null)} busy={pending}>
       <form onSubmit={e => { e.preventDefault(); void saveDialog(); }}>
-        <label className="kitty-field">{dialog.type === 'folder' ? '탭 이름' : dialog.type === 'add' && dialog.folderId ? '프로그램 이름' : '가격표 이름'}<input autoFocus required maxLength={100} value={name} onChange={e => setName(e.target.value)} disabled={pending} /></label>
+        <label className="kitty-field">{dialog.type === 'folder' ? '탭 이름' : dialog.type === 'add' && dialog.folderId ? (dialog.folderId === weeksFolder?.id ? '이름 (탭 이름으로 시작)' : '프로그램 이름') : '가격표 이름'}<input autoFocus required maxLength={100} value={name} onChange={e => setName(e.target.value)} disabled={pending} /></label>
         {error && <p className="kitty-error" role="alert">{error}</p>}
         <footer className="kitty-dialog-actions"><button type="button" onClick={() => setDialog(null)} disabled={pending}>취소</button><button type="submit" className="kitty-primary" disabled={pending || !name.trim()}>{pending ? <><SavingMark />저장 중…</> : '저장'}</button></footer>
       </form>
@@ -326,4 +350,32 @@ function SheetPrint({ sheets, loading, pending, onAdd, onRemove }: { sheets: Pri
     </div> : <div className="pb-empty">{loading ? <LoadingBox label="순서지 불러오는 중…" /> : '순서지 없음'}</div>}
     {printing && createPortal(<div className="pb-print-root"><img src={printing.src} alt={printing.name} onLoad={() => window.setTimeout(() => window.print(), 50)} /></div>, document.body)}
   </div>;
+}
+
+// 주차 창(2026-12-02): 지금 화면 위에 덮어 보이고 닫으면 하던 화면 그대로 — 여러 장이면 ‹ › · 밀기, Esc·바깥 누르기 닫힘.
+function WeeksView({ label, images, tall, canEdit, pending, onAdd, onRemove, onClose }: { label: string; images: PriceImage[]; tall: boolean; canEdit: boolean; pending: boolean; onAdd: () => void; onRemove: (image: PriceImage) => void; onClose: () => void }) {
+  const [n, setN] = useState(0);
+  const i = Math.min(n, Math.max(0, images.length - 1)), image = images[i];
+  const x0 = useRef<number | null>(null);
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); if (e.key === 'ArrowRight') setN(v => Math.min(images.length - 1, v + 1)); if (e.key === 'ArrowLeft') setN(v => Math.max(0, v - 1)); };
+    window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on);
+  }, [images.length, onClose]);
+  return createPortal(<div className="pb-weeks-back" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="pb-weeks-card" role="dialog" aria-label={`${label} 주차`}>
+      <div className="pb-weeks-bar">
+        <b>{label} 주차{images.length > 1 && <span>{i + 1} / {images.length}</span>}</b>
+        {canEdit && <button type="button" className="pb-weeks-tool" disabled={pending} onClick={onAdd}><Plus size={15} />추가</button>}
+        {canEdit && image && <button type="button" className="pb-weeks-tool" aria-label={`${image.name} 삭제`} disabled={pending} onClick={() => onRemove(image)}><Trash2 size={15} /></button>}
+        <button type="button" className="pb-weeks-close" onClick={onClose}>닫기</button>
+      </div>
+      {image ? <div className="pb-weeks-stage" onPointerDown={e => { x0.current = e.clientX; }} onPointerUp={e => { const s = x0.current; x0.current = null; if (s == null) return; const d = e.clientX - s; if (Math.abs(d) > 50) setN(Math.max(0, Math.min(images.length - 1, i + (d < 0 ? 1 : -1)))); }}>
+        <img key={image.id} src={sideOf(image, tall)} alt={image.name} draggable={false} />
+        {images.length > 1 && <>
+          <button type="button" className="pb-float pb-nav is-prev" aria-label="이전" disabled={i === 0} onClick={() => setN(i - 1)}><ChevronLeft size={22} /></button>
+          <button type="button" className="pb-float pb-nav is-next" aria-label="다음" disabled={i >= images.length - 1} onClick={() => setN(i + 1)}><ChevronRight size={22} /></button>
+        </>}
+      </div> : <div className="pb-empty">기록 없음</div>}
+    </div>
+  </div>, document.body);
 }
