@@ -110,6 +110,17 @@ export async function handlePrograms(request, env, owner) {
       let id = pid.get(key(category, name));
       const from = clean(p?.from);
       if (!id && from && pid.has(key(category, from))) { id = pid.get(key(category, from)); pid.delete(key(category, from)); pid.set(key(category, name), id); }
+      // patch: true(2026-12-02 스페셜 토닝 03·04 구성 고침) — 있는 줄은 파일에 든 칸만 고치고 라인·설명·순서는 그대로
+      if (id && body.patch) {
+        const set = [], args = [];
+        if ('price' in p) { set.push('price = ?'); args.push(price); }
+        if ('items' in p) { set.push('items = ?'); args.push(items); }
+        if ('line' in p) { set.push('line = ?'); args.push(line); }
+        if ('desc' in p) { set.push('descr = ?'); args.push(desc); }
+        if ('fit' in p) { set.push('fit = ?'); args.push(fit); }
+        stmts.push(st(env, `UPDATE price_programs SET ${[...set, 'name = ?', 'updated_at = ?'].join(', ')} WHERE id = ? AND owner = ?`, ...args, name, now, id, owner));
+        return;
+      }
       if (id) stmts.push(hasNums ? st(env, 'UPDATE price_programs SET name = ?, price = ?, items = ?, line = ?, descr = ?, fit = ?, sort = ?, updated_at = ? WHERE id = ? AND owner = ?', name, price, items, line, desc, fit, i + 1, now, id, owner)
         : st(env, 'UPDATE price_programs SET name = ?, line = ?, descr = ?, fit = ?, updated_at = ? WHERE id = ? AND owner = ?', name, line, desc, fit, now, id, owner));
       else stmts.push(st(env, 'INSERT INTO price_programs (id, owner, category, name, price, items, line, descr, fit, sort, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', crypto.randomUUID(), owner, category, name, price, items, line, desc, fit, i + 1, now));

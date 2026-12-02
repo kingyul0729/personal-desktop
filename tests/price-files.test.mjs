@@ -275,6 +275,20 @@ test('user 11-26: 프로그램 비교 자료 — 파일로 넣기는 두 번 올
   assert.deepEqual(res.programs.map(p => p.name), ['가 프로그램 (새 이름)']);
 });
 
+test('user 12-02: 프로그램 파일 patch는 든 칸만 고치고 라인·설명·순서는 그대로', async () => {
+  const env = environment();
+  const post = async (body) => (await handleApi(request('/api/price-programs', body), env)).json();
+  await post({ action: 'import', format: 'dachaeum-programs', programs: [
+    { category: '색소', name: '가', price: 1, items: [{ name: 'A', qty: 1 }], line: 'L', desc: '설명', fit: 'f' },
+    { category: '색소', name: '나', price: 2, items: [{ name: 'B', qty: 1 }, { name: '점', label: '포함' }], line: 'L', desc: '설명2' },
+  ] });
+  const res = await post({ action: 'import', format: 'dachaeum-programs', patch: true, programs: [{ category: '색소', name: '나', price: 3, items: [{ name: 'B', qty: 1 }] }] });
+  assert.deepEqual(res.programs.map(p => p.name), ['가', '나']);
+  const b = res.programs[1];
+  assert.equal(b.price, 3); assert.deepEqual(b.items, [{ name: 'B', qty: 1 }]); assert.equal(b.desc, '설명2'); assert.equal(b.line, 'L');
+  assert.equal(res.programs[0].desc, '설명');
+});
+
 test('user 11-27: 프로그램 파일의 drop_categories는 예전 탭 자료만 지움', async () => {
   const env = environment();
   const post = async (body) => (await handleApi(request('/api/price-programs', body), env)).json();
