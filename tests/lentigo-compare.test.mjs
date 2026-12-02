@@ -53,3 +53,10 @@ test('user 11-27: 스페셜 토닝 기본형 ↔ 추가 관리(1개) — 등록 
   assert.equal(ap.plus.price, 1100);
   assert.equal(L.addonPair(list[2], list), null);
 });
+
+test('user 12-02: 새 스페셜 토닝 추가 관리 이름(가격표 그대로)도 흑자 비교에서 PICO 532 줄 · 얼굴 전체 CO₂는 따로', () => {
+  const one = L.withPicoRow({ id: 'c', category: '색소', name: '스페셜 토닝 04 추가 관리(1개)', price: 1650000, items: [{ name: 'CO₂ 얼굴 점 제거', qty: null, label: '포함' }, { name: '얼굴 전체 CO₂ / 흑자 제거 (PICO 532)', qty: null, label: '택 1' }] });
+  assert.deepEqual(one.items.map(i => [i.name, i.label]), [['CO₂ 얼굴 점 제거', '포함'], [L.PICO_ROW, '얼굴 전체']]);
+  const two = L.withPicoRow({ id: 'd', category: '색소', name: '스페셜 토닝 04 추가 관리(2개)', price: 1760000, items: [{ name: '얼굴 전체 CO₂', qty: null, label: '포함' }, { name: '흑자 제거 (PICO 532)', qty: null, label: '포함' }] });
+  assert.deepEqual(two.items.map(i => [i.name, i.label]), [['얼굴 전체 CO₂', '포함'], [L.PICO_ROW, '얼굴 전체']]);
+});

@@ -47,10 +47,12 @@ export function lentigoProgram(sizes: LSize[], counts: Record<string, number>, c
 // '1cm 이하 · 33만원 × 3 + 1cm 초과 ~ 2cm 이하 · 44만원 × 1'용 줄
 export const lentigoParts = (sizes: LSize[], counts: Record<string, number>) => sizes.filter(z => (counts[z.id] ?? 0) > 0).map(z => ({ size: z.size, price: z.price, n: counts[z.id] }));
 
-// 흑자 비교일 때 상대 프로그램: 추가 관리(얼굴 전체 CO₂ / 흑자 PICO 532)는 PICO 532 줄에 '얼굴 전체', 단독 PICO 532 항목도 같은 줄로
+// 흑자 비교일 때 상대 프로그램: 추가 관리 항목(이름에 '흑자'와 '532' — 가격표대로 '얼굴 전체 CO₂ / 흑자 제거 (PICO 532)' 택1,
+// '흑자 제거 (PICO 532)' 포함, 2026-12-02)은 PICO 532 줄에 '얼굴 전체', 단독 PICO 532 항목도 같은 줄로
+const isAddon = (n: string) => n === '추가 관리' || (/흑자/.test(n) && /532/.test(n));
 export const withPicoRow = (p: LProgram): LProgram => ({
   ...p,
-  items: p.items.map(i => (i.name === '추가 관리' || /흑자\s*PICO\s*532/.test(i.name) ? { name: PICO_ROW, qty: null, label: '얼굴 전체' } : isPico(i.name) ? { ...i, name: PICO_ROW } : i)),
+  items: p.items.map(i => (isAddon(i.name) ? { name: PICO_ROW, qty: null, label: '얼굴 전체' } : isPico(i.name) ? { ...i, name: PICO_ROW } : i)),
 });
 
 // 추가 금액이 들어간 상품은 등록된 최종 금액 그대로 — 카드 아래 '기본 N + 추가 M' 풀이만(같은 이름의 기본 프로그램이 있을 때)
