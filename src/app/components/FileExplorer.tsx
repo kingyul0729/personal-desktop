@@ -44,7 +44,8 @@ const WEEKS = '주차';
 // 비교 화면에서 고른 프로그램(A 먼저)과 이름이 맞는 주차 그림부터 — 띄어쓰기·'03'의 0은 무시('스페셜토닝 3' ↔ '스페셜 토닝 03 …')
 const normName = (s: string) => s.replace(/[\s·]/g, '').replace(/(^|\D)0(\d)/g, '$1$2');
 const weeksTitle = (image: PriceImage, cat: string) => image.name.startsWith(`${cat} `) ? image.name.slice(cat.length + 1) : image.name;
-const weeksIndex = (images: PriceImage[], cat: string, name: string) => { const n = normName(name); return images.findIndex(x => { const core = normName(weeksTitle(x, cat)); return !!core && n.includes(core); }); };
+// 여러 주차 그림이 맞으면 이름이 가장 긴 것(2026-12-02 사용자 '4회 + 카프리 레이저 2회는 스케일링에 카프리 레이저 같이' — 그 프로그램 그림이 4회 그림보다 먼저)
+const weeksIndex = (images: PriceImage[], cat: string, name: string) => { const n = normName(name); let best = -1, len = 0; images.forEach((x, i) => { const core = normName(weeksTitle(x, cat)); if (core && n.includes(core) && core.length > len) { best = i; len = core.length; } }); return best; };
 // 2026-12-02 사용자 '해당 주차만 볼 수 있게': 보고 있는 프로그램과 이름이 맞는 주차 그림만(비교 화면은 A·B 것) — 맞는 게 없으면 없음(다른 프로그램 것을 보이지 않음)
 export const weeksOnly = (images: PriceImage[], cat: string, names: string[]) =>
   [...new Set(names.map(n => weeksIndex(images, cat, n)).filter(i => i >= 0))].map(i => images[i]);
