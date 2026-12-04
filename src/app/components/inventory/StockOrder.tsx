@@ -423,6 +423,11 @@ export function ItemForm({ item, state, notify, onSaved, onDeleted }: { item: In
     await save(c);
   };
   const ready = !!f.name.trim() && (!isNew || vendorReady(nv)) && (!f.pack || Number(f.pack_qty) > 0);
+  // 저장 버튼을 회색으로 막아 두지 않고, 누르면 빠진 칸을 알려 줌(2026-12-04 사용자 '왜 안돼' — 위로 밀려 안 보이는 칸이 비어 있었음)
+  const missing = !f.name.trim() ? '품목 이름을 적어 주세요.'
+    : isNew && !nv.name.trim() ? '새 업체의 업체명을 적어 주세요.'
+    : isNew && !vendorReady(nv) ? '새 업체의 결제 방법·결제 시점을 골라 주세요.'
+    : f.pack && !(Number(f.pack_qty) > 0) ? '구성수량을 적어 주세요.' : '';
   const vendors = state.vendors.filter(v => v.active !== 0 || String(v.id) === f.vendor_id);
   const daily = (k: 'use' | 'close', label: string) => { const use = f.daily_mode === 'usage' || f.daily_mode === 'usage_only', close = f.daily_mode === 'usage' || f.daily_mode === 'count';
     const on = k === 'use' ? use : close; // 2026-11-25 사용자 '당일 사용량·마감재고 둘 다 체크'
@@ -460,7 +465,7 @@ export function ItemForm({ item, state, notify, onSaved, onDeleted }: { item: In
     {item && !!item.prepaid === f.prepaid && <Options item={item} today={state.today} notify={notify} onSaved={() => onSaved()} />}
     {item && !!item.prepaid !== f.prepaid && <p className="sf-hint">저장하면 {f.prepaid ? '선결제 옵션' : '구매조건'}을 적을 수 있어요.</p>}
     <div className="sf-modal-foot iv-ie-foot">{item && <button type="button" className="sf-btn" onClick={async () => { if (!await askConfirm({ title: '이 품목을 목록에서 뺄까요?', message: `${item.name} · 기록은 남아요.`, kind: 'ask' })) return; try { await invSend('DELETE', `/items/${item.id}`); notify('품목을 뺐어요.'); onDeleted(); } catch (e) { notify(errText(e)); } }}>품목 빼기</button>}
-      <button type="button" className="sf-btn is-primary" disabled={busy || !ready} onClick={() => void save()}>{busy && <SavingMark />}저장</button></div>
+      <button type="button" className="sf-btn is-primary" disabled={busy} aria-disabled={!ready} onClick={() => { if (missing) { notify(missing); return; } void save(); }}>{busy && <SavingMark />}저장</button></div>
   </div>;
 }
 

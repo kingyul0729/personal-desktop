@@ -3883,3 +3883,6 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 
 /* 시술 이름 속 작은 괄호(2026-12-02 사용자 '작게 표기, 해당 내용만') */
 .pcs-row .pcs-note { font-size: 13px; color: #9aa0a8; } /* 이름 안에 작게 이어서 — 'CO₂ 병변 제거 (작게) + 흑자 PICO'(2026-12-02 사용자 그림 '작게 · 같은 줄') */
+
+/* 물품 추가 저장 — 빠진 칸이 있으면 흐리게만, 누르면 빠진 칸 알림(2026-12-04) */
+.iv-ie-foot .sf-btn.is-primary[aria-disabled="true"] { opacity: .45; }
