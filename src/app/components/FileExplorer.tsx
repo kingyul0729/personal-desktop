@@ -181,6 +181,10 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
         }
         // trash: ['이름'] = 그 탭의 예전 가격표를 휴지통으로(2026-12-02 스페셜 토닝 03·04 가격표 바꿈 — '· 얼굴 전체 추가' 대신 1가지 선택·2가지 모두)
         for (const n of (f as { trash?: string[] }).trash || []) { const old = now.images.find(x => x.folderId === folder!.id && x.name === n); if (old) { now = await post({ action: 'delete-image', id: old.id }); trashed++; } }
+        // only: true(2026-12-07 사용자 '새 것만 남기기') = 이 탭에서 파일에 없는 예전 가격표는 휴지통으로(복원 가능), keep: ['흑자'] 처럼 이름에 든 글자로 남길 것을 지정
+        const fo = f as { only?: boolean; keep?: string[] };
+        if (fo.only) { const names0 = (f.images || []).map(x => x.name), keep = fo.keep || [];
+          for (const old of now.images.filter(x => x.folderId === folder!.id && !names0.includes(x.name) && !keep.some(k => x.name.includes(k)))) { now = await post({ action: 'delete-image', id: old.id }); trashed++; } }
         // 순서: 파일 그림들은 파일 순서대로, 탭 안에서 그중 맨 먼저 있던 자리에(없으면 맨 끝) — 다른 가격표 순서는 그대로
         const names = (f.images || []).map(x => x.name), inTab = now.images.filter(x => x.folderId === folder!.id);
         const mine = names.map(n => inTab.find(x => x.name === n)?.id).filter((x): x is string => !!x), at = inTab.findIndex(x => names.includes(x.name));
