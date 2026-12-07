@@ -3916,3 +3916,20 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .pb-full-bar .pb-pen-color i { width: 14px; height: 14px; border-radius: 50%; background: currentColor; }
 .pb-full-bar .pb-pen-color[aria-pressed="true"] { background: #eceef1; }
 .pb-full-bar .pb-pen-color[aria-pressed="true"] i { box-shadow: 0 0 0 2px #fff, 0 0 0 3px currentColor; }
+
+/* 설명 그림 창(2026-12-07 사용자 '가격 상담 중 보여 줄 그림, 펜 되고 전후는 눌러서 넘어가게') — 꽉 찬 가격표 위에도 뜸 */
+.pb-pics { position: fixed; inset: 0; z-index: 1000002; background: #fff; }
+.pb-pics .pb-full-bar { z-index: 3; }
+.pb-pics-groups { position: absolute; z-index: 3; top: calc(14px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); right: 260px; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.pb-pics-groups button { flex: none; height: 36px; padding: 0 14px; border: 1px solid #e3e6ea; border-radius: 999px; background: rgba(255,255,255,.86); font: inherit; font-size: 13px; font-weight: 500; color: #5b616a; white-space: nowrap; cursor: pointer; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.pb-pics-groups button[aria-pressed="true"] { background: #1b1f27; border-color: #1b1f27; color: #fff; font-weight: 600; }
+.pb-pics-stage { position: absolute; inset: 0; display: grid; place-items: center; padding: calc(64px + env(safe-area-inset-top)) 64px calc(16px + env(safe-area-inset-bottom)); overflow: auto; touch-action: pan-y; }
+.pb-pics-box { position: relative; display: inline-block; line-height: 0; cursor: pointer; }
+.pb-pics-box img { display: block; max-width: calc(100vw - 128px); max-height: calc(100dvh - 84px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); object-fit: contain; user-select: none; -webkit-user-select: none; animation: pb-pics-in .18s ease-out; }
+@keyframes pb-pics-in { from { opacity: .35; } to { opacity: 1; } }
+.pb-pics-box .note-ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.pb-pics-box .note-ink.is-writing { pointer-events: auto; touch-action: none; cursor: crosshair; }
+.pb-pics-box .note-ink.is-erasing { cursor: cell; }
+.pb-pics .pb-nav.is-prev { left: calc(10px + env(safe-area-inset-left)); } .pb-pics .pb-nav.is-next { right: calc(10px + env(safe-area-inset-right)); }
+@media (max-width: 700px) { .pb-pics-groups { right: 14px; top: calc(62px + env(safe-area-inset-top)); } .pb-pics-stage { padding: calc(110px + env(safe-area-inset-top)) 12px 12px; } .pb-pics-box img { max-width: calc(100vw - 24px); max-height: calc(100dvh - 130px); } }
+@media (prefers-reduced-motion: reduce) { .pb-pics-box img { animation: none; } }
