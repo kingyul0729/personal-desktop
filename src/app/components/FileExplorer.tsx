@@ -303,13 +303,18 @@ function Pager({ images, page, tall, onPage, label, onWeeks }: { images: PriceIm
   const [tool, setTool] = useState<InkTool | null>(null), [ink, setInk] = useState<Stroke[]>([]), [ratio, setRatio] = useState(1.414);
   useEffect(() => { setZoom(1); setDx(0); setInk([]); }, [page, tall, full]);
   useEffect(() => { if (!full) setTool(null); }, [full]);
+  // 꽉 찬 화면 = 기기 전체 화면도 함께(2026-12-07 사용자 '위 시계 줄조차 안 나왔으면' — 브라우저가 허락할 때만, 안 되면 그냥 앱 안 꽉 찬 화면)
+  const openFull = () => { setControls(true); setFull(true); const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
+    try { const r = el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen?.(); if (r && typeof (r as Promise<void>).catch === 'function') (r as Promise<void>).catch(() => {}); } catch { /* 안 되는 기기 */ } };
+  const closeFull = () => { setFull(false); const d = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
+    try { if (d.fullscreenElement) void d.exitFullscreen().catch(() => {}); else if (d.webkitFullscreenElement) d.webkitExitFullscreen?.(); } catch { /* */ } };
   useEffect(() => { // 앞뒤 장 미리 받아 두기
     for (const n of [page - 1, page + 1]) if (images[n]) { const img = new Image(); img.src = sideOf(images[n], tall); }
   }, [page, tall, images]);
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest('input,textarea,dialog') || document.querySelector('.pb-weeks-back')) return; // 주차 창이 위에 떠 있으면 그 창만
-      if (e.key === 'ArrowRight') onPage(page + 1); if (e.key === 'ArrowLeft') onPage(page - 1); if (e.key === 'Escape') setFull(false);
+      if (e.key === 'ArrowRight') onPage(page + 1); if (e.key === 'ArrowLeft') onPage(page - 1); if (e.key === 'Escape') closeFull();
     };
     window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on);
   }, [page, onPage]);
@@ -326,7 +331,7 @@ function Pager({ images, page, tall, onPage, label, onWeeks }: { images: PriceIm
     const mx = e.clientX - s.x, my = e.clientY - s.y; setDx(0);
     if (zoom === 1 && Math.abs(mx) > 50 && Math.abs(mx) > Math.abs(my) * 1.3) { onPage(page + (mx < 0 ? 1 : -1)); return; }
     if (Math.abs(mx) > 10 || Math.abs(my) > 10) return;
-    if (!full) { setControls(true); setFull(true); return; }
+    if (!full) { openFull(); return; }
     const prev = lastTap.current, now = { t: e.timeStamp, x: e.clientX, y: e.clientY };
     if (prev && now.t - prev.t < 300 && Math.hypot(now.x - prev.x, now.y - prev.y) < 30) { window.clearTimeout(tapTimer.current); lastTap.current = null; zoomAt(zoom > 1 ? 1 : ZOOM, e.clientX, e.clientY); return; }
     lastTap.current = now; window.clearTimeout(tapTimer.current); tapTimer.current = window.setTimeout(() => setControls(v => !v), 260);
@@ -345,18 +350,18 @@ function Pager({ images, page, tall, onPage, label, onWeeks }: { images: PriceIm
       </div>
     </div>
     {full ? controls && <>
-      <div className="pb-full-bar"><span>{label} {page + 1} / {images.length}</span>
-        <button type="button" aria-label="축소" disabled={zoom === 1} onClick={() => zoomAt(1)}><Minus size={18} /></button>
-        <button type="button" aria-label="확대" disabled={zoom > 1} onClick={() => zoomAt(ZOOM)}><Plus size={18} /></button>
-        <button type="button" className={`pb-full-pen${tool ? ' is-on' : ''}`} aria-pressed={!!tool} onClick={() => setTool(t => (t ? null : { kind: 'pen', color: INK_COLORS[2][0] }))}><PenLine size={16} />펜</button>
-        {onWeeks && <button type="button" className="pb-full-weeks" onClick={() => onWeeks([image.name])}><CalendarDays size={16} />주차</button>}
-        <button type="button" className="pb-full-close" onClick={() => setFull(false)}>닫기</button></div>
-      {tool && <div className="pb-penbar" role="toolbar" aria-label="펜">
+      {tool ? <div className="pb-full-bar is-pen" role="toolbar" aria-label="펜">
         {INK_COLORS.map(([c, n]) => <button key={c} type="button" aria-label={n} aria-pressed={tool.kind === 'pen' && tool.color === c} className="pb-pen-color" style={{ color: c }} onClick={() => setTool({ kind: 'pen', color: c })}><i /></button>)}
-        <button type="button" aria-label="지우개" aria-pressed={tool.kind === 'erase'} onClick={() => setTool({ kind: 'erase' })}><Eraser size={18} /></button>
-        <button type="button" aria-label="되돌리기" disabled={!ink.length} onClick={() => setInk(v => v.slice(0, -1))}><Undo2 size={18} /></button>
-        <button type="button" className="pb-pen-clear" disabled={!ink.length} onClick={() => setInk([])}>모두 지우기</button>
-      </div>}
+        <button type="button" aria-label="지우개" aria-pressed={tool.kind === 'erase'} onClick={() => setTool({ kind: 'erase' })}><Eraser size={17} /></button>
+        <button type="button" aria-label="되돌리기" disabled={!ink.length} onClick={() => setInk(v => v.slice(0, -1))}><Undo2 size={17} /></button>
+        <button type="button" className="pb-full-txt" disabled={!ink.length} onClick={() => setInk([])}>지우기</button>
+        <button type="button" className="pb-full-txt is-strong" onClick={() => setTool(null)}>완료</button>
+      </div> : <div className="pb-full-bar"><span>{label} {page + 1} / {images.length}</span>
+        <button type="button" aria-label="축소" disabled={zoom === 1} onClick={() => zoomAt(1)}><Minus size={17} /></button>
+        <button type="button" aria-label="확대" disabled={zoom > 1} onClick={() => zoomAt(ZOOM)}><Plus size={17} /></button>
+        <button type="button" aria-label="펜" onClick={() => setTool({ kind: 'pen', color: INK_COLORS[2][0] })}><PenLine size={17} /></button>
+        {onWeeks && <button type="button" className="pb-full-txt" onClick={() => onWeeks([image.name])}>주차</button>}
+        <button type="button" className="pb-full-txt is-strong" onClick={closeFull}>닫기</button></div>}
       {nav}
     </> : <>
       {nav}

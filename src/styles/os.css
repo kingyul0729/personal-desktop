@@ -3903,3 +3903,16 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .pb-penbar .pb-pen-color i { width: 16px; height: 16px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 2px #fff; }
 .pb-penbar .pb-pen-color[aria-pressed="true"] { background: #fff; }
 .pb-penbar .pb-pen-clear { width: auto; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 600; }
+
+/* 꽉 찬 화면 위 줄 정돈(2026-12-07 사용자 '상담할 때 보기가 너무 안 좋아' — 검은 알약 두 줄 대신 연한 한 줄, 펜을 켜면 같은 줄이 펜 도구로 바뀜) */
+.pb-full-bar { gap: 2px; padding: 4px 4px 4px 14px; background: rgba(255,255,255,.86); color: #5b616a; border: 1px solid #e3e6ea; font-size: 13px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.pb-full-bar.is-pen { padding-left: 4px; }
+.pb-full-bar span { margin-right: 4px; color: #8a9099; }
+.pb-full-bar button { width: 34px; height: 34px; background: transparent; color: #4a4f57; }
+.pb-full-bar button:disabled { opacity: .3; }
+.pb-full-bar button[aria-pressed="true"] { background: #eceef1; }
+.pb-full-bar .pb-full-txt { width: auto; padding: 0 12px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 500; color: #4a4f57; }
+.pb-full-bar .pb-full-txt.is-strong { font-weight: 700; color: #1b1f27; }
+.pb-full-bar .pb-pen-color i { width: 14px; height: 14px; border-radius: 50%; background: currentColor; }
+.pb-full-bar .pb-pen-color[aria-pressed="true"] { background: #eceef1; }
+.pb-full-bar .pb-pen-color[aria-pressed="true"] i { box-shadow: 0 0 0 2px #fff, 0 0 0 3px currentColor; }
