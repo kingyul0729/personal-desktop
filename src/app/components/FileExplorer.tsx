@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, FolderInput, GripVertical, Minus, Pencil, Plus, Printer, Trash2, X } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Eraser, FolderInput, GripVertical, Minus, Pencil, PenLine, Plus, Printer, Trash2, Undo2, X } from 'lucide-react';
+import { INK_COLORS, InkLayer, NOTE_W, type InkTool, type Stroke } from './StudyInk';
 import { createPortal } from 'react-dom';
 import { KittyDialog } from './KittyDialog';
 import { askConfirm } from './AlertDialog';
@@ -298,7 +299,10 @@ function Pager({ images, page, tall, onPage, label, onWeeks }: { images: PriceIm
   const tapTimer = useRef<number>();
   const [dx, setDx] = useState(0);
   const image = images[page];
-  useEffect(() => { setZoom(1); setDx(0); }, [page, tall, full]);
+  // 펜(2026-12-07 사용자 '가격표에 펜기능' — 꽉 찬 화면에서만, 상담 중에만: 저장 안 함, 장을 넘기거나 닫으면 지움)
+  const [tool, setTool] = useState<InkTool | null>(null), [ink, setInk] = useState<Stroke[]>([]), [ratio, setRatio] = useState(1.414);
+  useEffect(() => { setZoom(1); setDx(0); setInk([]); }, [page, tall, full]);
+  useEffect(() => { if (!full) setTool(null); }, [full]);
   useEffect(() => { // 앞뒤 장 미리 받아 두기
     for (const n of [page - 1, page + 1]) if (images[n]) { const img = new Image(); img.src = sideOf(images[n], tall); }
   }, [page, tall, images]);
@@ -315,7 +319,7 @@ function Pager({ images, page, tall, onPage, label, onWeeks }: { images: PriceIm
     const r = el.getBoundingClientRect(); const fx = x === undefined ? 0.5 : (x - r.left) / r.width, fy = y === undefined ? 0.5 : (y - r.top) / r.height;
     requestAnimationFrame(() => { el.scrollLeft = fx * el.scrollWidth - r.width / 2; el.scrollTop = fy * el.scrollHeight - r.height / 2; });
   };
-  const onDown = (e: RPointerEvent) => { if (e.pointerType === 'mouse' && e.button !== 0) return; touch.current = { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId }; };
+  const onDown = (e: RPointerEvent) => { if (tool || (e.pointerType === 'mouse' && e.button !== 0)) return; touch.current = { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId }; };
   const onMove = (e: RPointerEvent) => { const s = touch.current; if (!s || s.id !== e.pointerId || zoom > 1) return; const mx = e.clientX - s.x; if (Math.abs(mx) > Math.abs(e.clientY - s.y)) setDx(mx); };
   const onUp = (e: RPointerEvent) => {
     const s = touch.current; touch.current = null; if (!s || s.id !== e.pointerId) return;
@@ -334,15 +338,25 @@ function Pager({ images, page, tall, onPage, label, onWeeks }: { images: PriceIm
   const body = <div className={full ? 'pb-full' : 'pb-view'} role={full ? 'dialog' : undefined} aria-label={full ? `${label} 가격표 크게 보기` : undefined}>
     <div ref={stage} className={`pb-stage${zoom > 1 ? ' is-zoom' : ''}`} style={{ touchAction: zoom > 1 ? 'pan-x pan-y' : 'pan-y' }}
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { touch.current = null; setDx(0); }}>
-      <img key={image.id + String(tall)} src={sideOf(image, tall)} alt={image.name} draggable={false}
-        style={zoom > 1 ? { width: `${zoom * 100}%` } : { transform: dx ? `translateX(${dx}px)` : undefined }} />
+      <div className="pb-inkbox" style={zoom > 1 ? { width: `${zoom * 100}%` } : { transform: dx ? `translateX(${dx}px)` : undefined }}>
+        <img key={image.id + String(tall)} src={sideOf(image, tall)} alt={image.name} draggable={false}
+          onLoad={e => { const im = e.currentTarget; if (im.naturalWidth) setRatio(im.naturalHeight / im.naturalWidth); }} />
+        {full && (tool || ink.length > 0) && <InkLayer strokes={ink} tool={tool} onChange={setInk} scroller={() => stage.current} vb={[NOTE_W, Math.round(NOTE_W * ratio)]} />}
+      </div>
     </div>
     {full ? controls && <>
       <div className="pb-full-bar"><span>{label} {page + 1} / {images.length}</span>
         <button type="button" aria-label="축소" disabled={zoom === 1} onClick={() => zoomAt(1)}><Minus size={18} /></button>
         <button type="button" aria-label="확대" disabled={zoom > 1} onClick={() => zoomAt(ZOOM)}><Plus size={18} /></button>
+        <button type="button" className={`pb-full-pen${tool ? ' is-on' : ''}`} aria-pressed={!!tool} onClick={() => setTool(t => (t ? null : { kind: 'pen', color: INK_COLORS[2][0] }))}><PenLine size={16} />펜</button>
         {onWeeks && <button type="button" className="pb-full-weeks" onClick={() => onWeeks([image.name])}><CalendarDays size={16} />주차</button>}
         <button type="button" className="pb-full-close" onClick={() => setFull(false)}>닫기</button></div>
+      {tool && <div className="pb-penbar" role="toolbar" aria-label="펜">
+        {INK_COLORS.map(([c, n]) => <button key={c} type="button" aria-label={n} aria-pressed={tool.kind === 'pen' && tool.color === c} className="pb-pen-color" style={{ color: c }} onClick={() => setTool({ kind: 'pen', color: c })}><i /></button>)}
+        <button type="button" aria-label="지우개" aria-pressed={tool.kind === 'erase'} onClick={() => setTool({ kind: 'erase' })}><Eraser size={18} /></button>
+        <button type="button" aria-label="되돌리기" disabled={!ink.length} onClick={() => setInk(v => v.slice(0, -1))}><Undo2 size={18} /></button>
+        <button type="button" className="pb-pen-clear" disabled={!ink.length} onClick={() => setInk([])}>모두 지우기</button>
+      </div>}
       {nav}
     </> : <>
       {nav}

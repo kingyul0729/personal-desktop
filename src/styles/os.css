@@ -3886,3 +3886,20 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 
 /* 물품 추가 저장 — 빠진 칸이 있으면 흐리게만, 누르면 빠진 칸 알림(2026-12-04) */
 .iv-ie-foot .sf-btn.is-primary[aria-disabled="true"] { opacity: .45; }
+
+/* 가격표 펜(2026-12-07 사용자 '가격표에 펜기능' — 꽉 찬 화면에서만, 저장 안 함) */
+.pb-stage .pb-inkbox { flex: none; position: relative; width: 100%; margin: auto 0; transition: transform .15s ease-out; }
+.pb-stage.is-zoom .pb-inkbox { margin: 0; transition: none; }
+.pb-stage .pb-inkbox img { width: 100%; margin: 0; transition: none; }
+.pb-inkbox .note-ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.pb-inkbox .note-ink.is-writing { pointer-events: auto; touch-action: none; cursor: crosshair; }
+.pb-inkbox .note-ink.is-erasing { cursor: cell; }
+.pb-full-bar .pb-full-pen { width: auto; gap: 6px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600; }
+.pb-full-bar .pb-full-pen.is-on { background: #fff; color: #292f3a; }
+.pb-penbar { position: absolute; z-index: 2; top: calc(66px + env(safe-area-inset-top)); right: calc(14px + env(safe-area-inset-right)); display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 999px; background: #2D3136cc; }
+.pb-penbar button { width: 38px; height: 38px; border: 0; border-radius: 50%; background: #ffffff26; color: #fff; display: grid; place-items: center; cursor: pointer; }
+.pb-penbar button:disabled { opacity: .35; }
+.pb-penbar button[aria-pressed="true"] { background: #fff; color: #292f3a; }
+.pb-penbar .pb-pen-color i { width: 16px; height: 16px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 2px #fff; }
+.pb-penbar .pb-pen-color[aria-pressed="true"] { background: #fff; }
+.pb-penbar .pb-pen-clear { width: auto; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 600; }

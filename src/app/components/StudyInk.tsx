@@ -22,7 +22,8 @@ const near = (s: Stroke, x: number, y: number, r: number) => {
 };
 
 // tool이 없으면 보기만(눌러도 아래 글·버튼이 그대로 눌린다). 펜·마우스로 쓰고, 손가락은 화면을 민다.
-export function InkLayer({ strokes, tool, onChange, scroller }: { strokes: Stroke[]; tool: InkTool | null; onChange: (next: Stroke[]) => void; scroller: () => HTMLElement | null }) {
+// vb = viewBox [폭, 높이](가격표 펜 — 그림 비율대로 늘였다 줄였다, 2026-12-07). 없으면 공부 노트처럼 종이 픽셀 그대로.
+export function InkLayer({ strokes, tool, onChange, scroller, vb }: { strokes: Stroke[]; tool: InkTool | null; onChange: (next: Stroke[]) => void; scroller: () => HTMLElement | null; vb?: [number, number] }) {
   const svg = useRef<SVGSVGElement>(null);
   const [live, setLive] = useState<Stroke | null>(null);
   const liveRef = useRef<Stroke | null>(null), latest = useRef(strokes), touch = useRef<{ x: number; y: number } | null>(null), frame = useRef(0);
@@ -59,7 +60,7 @@ export function InkLayer({ strokes, tool, onChange, scroller }: { strokes: Strok
     const current = liveRef.current; liveRef.current = null; cancelAnimationFrame(frame.current); setLive(null);
     if (current && current.c && tool?.kind === 'pen') onChange([...latest.current, current]);
   };
-  return <svg ref={svg} className={`note-ink${tool ? ' is-writing' : ''}${tool?.kind === 'erase' ? ' is-erasing' : ''}`} aria-hidden="true" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+  return <svg ref={svg} className={`note-ink${tool ? ' is-writing' : ''}${tool?.kind === 'erase' ? ' is-erasing' : ''}`} aria-hidden="true" viewBox={vb ? `0 0 ${vb[0]} ${vb[1]}` : undefined} preserveAspectRatio={vb ? 'none' : undefined} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
     {[...strokes, ...(live ? [live] : [])].map((s, i) => <path key={i} d={pathOf(s.p)} stroke={s.c} strokeWidth={s.w} fill="none" strokeLinecap="round" strokeLinejoin="round" />)}
   </svg>;
 }
