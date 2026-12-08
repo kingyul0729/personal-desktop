@@ -48,14 +48,15 @@ export async function handleBook(request, db, sub, url) {
 
   if (sub === '/book/import') {
     if (!isDate(body.date) || !Array.isArray(body.rows) || body.rows.length > 200) return bad('예약표 파일을 확인해 주세요');
-    const have = new Set(((await db.prepare(`SELECT time, customer FROM staff_book WHERE date = ? AND kind = 'book'`).bind(body.date).all()).results || []).map(r => `${r.time || ''}|${r.customer}`));
+    // 줄마다 kind(2026-12-08 사용자 '당일예약이므로 당일 칸에'): 비우면 예약, 'day_book' 당일예약 · 'day_care' 신환
+    const have = new Set(((await db.prepare(`SELECT kind, time, customer FROM staff_book WHERE date = ?`).bind(body.date).all()).results || []).map(r => `${r.kind}|${r.time || ''}|${r.customer}`));
     const add = [];
     for (const r of body.rows) {
       const customer = text(r?.name ?? r?.customer, 40); if (!customer) continue;
-      const time = timeOf(r?.time), key = `${time}|${customer}`;
+      const kind = BOOK_KINDS.includes(r?.kind) ? r.kind : 'book', time = timeOf(r?.time), key = `${kind}|${time}|${customer}`;
       if (have.has(key)) continue; // 같은 시간·같은 고객은 다시 넣지 않는다(표시해 둔 담당·관리·취소가 그대로 남게)
       have.add(key);
-      add.push(db.prepare(`INSERT INTO staff_book (date, kind, time, customer, laser, created_at, updated_at) VALUES (?, 'book', ?, ?, ?, ?, ?)`).bind(body.date, time, customer, text(r?.laser, 200), now, now));
+      add.push(db.prepare(`INSERT INTO staff_book (date, kind, time, customer, laser, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(body.date, kind, time, customer, text(r?.laser, 200), now, now));
     }
     if (add.length) await db.batch(add);
     return json({ ok: true, added: add.length, skipped: body.rows.length - add.length });
