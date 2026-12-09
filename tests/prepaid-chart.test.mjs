@@ -7,39 +7,33 @@ const input = extra => ({ ...emptyPrepaidInput, tier: 300, balance: '15.29', nor
 const chart = (values, method = 'card', context) => createPrepaidChart(calculatePrepaid(values), method, context);
 const text = (values, method = 'card', context) => chartClipboardContent(chart(values, method, context).lines).text;
 
-test('required chart text for ① and ②', () => {
-  assert.equal(text(input({ mode: 'balance' })), '300만원권\n차감 152,900원 · 추가 수납 1,233,100원 (카드)\n잔액 0원 · 사용완료');
-  assert.equal(text(input({ mode: 'purchase' })), '300만원권\n차감 1,386,000원 · 추가 수납 3,000,000원 (카드)\n남은잔액 1,766,900원');
+test('user 12-09: chart wording 선 N만원 (NP 카OK 무N) · 티켓팅 -P · 차액 P', () => {
+  assert.equal(text(input({ mode: 'balance' })), '티켓팅 -15.29P\n추가 수납 1,233,100원 (카OK)\n차액 0P · 사용완료');
+  assert.equal(text(input({ mode: 'purchase' })), '선 300만원 (300P 카OK)\n티켓팅 -138.6P\n차액 176.69P');
+  const c = createPrepaidChart(calculatePrepaid(input({ mode: 'purchase', tier: 400 })), 'card', { subject: '', program: '스페셜 토닝 01', familyShared: false, owner: '' }, 3);
+  assert.equal(chartClipboardContent(c.lines).text, '선 400만원 (400P 카OK 무3)\n스페셜 토닝 01 티켓팅 -130.9P\n차액 284.39P');
+  assert.equal(text(input({ mode: 'purchase' }), 'cash'), '선 300만원 (300P 현금)\n티켓팅 -138.6P\n차액 176.69P');
 });
 
 test('chart shows deposit, receivable, over-collection and shortfall only when they exist', () => {
-  assert.equal(text(input({ balance: '200' }), ''), '300만원권\n차감 1,386,000원\n남은잔액 614,000원');
-  assert.equal(text(input({ mode: 'purchase', hasDeposit: true })),
-    '300만원권\n차감 1,386,000원 · 예약금 300,000원 · 추가 수납 2,700,000원 (카드)\n남은잔액 1,766,900원');
-  assert.equal(text(input({ collected: '100' }), 'cash'),
-    '300만원권\n차감 152,900원 · 추가 수납 1,000,000원 (현금)\n미수금 233,100원\n잔액 0원');
-  assert.equal(text(input({ collected: '130' }), 'transfer'),
-    '300만원권\n차감 152,900원 · 추가 수납 1,300,000원 (계좌이체)\n초과 수납 66,900원\n잔액 0원 · 사용완료');
-  assert.equal(text(input({ mode: 'purchase', balance: '', normalPrice: '400' })),
-    '300만원권\n차감 3,000,000원 · 추가 수납 3,000,000원 (카드)\n시술비 부족분 600,000원\n잔액 0원');
-  for (const values of [input({ mode: 'balance' }), input({ mode: 'purchase' })]) assert.doesNotMatch(text(values), /신규 충전|충전/);
+  assert.equal(text(input({ balance: '200' }), ''), '티켓팅 -138.6P\n차액 61.4P');
+  assert.equal(text(input({ mode: 'purchase', hasDeposit: true })), '선 300만원 (300P 카OK)\n티켓팅 -138.6P\n예약금 300,000원\n차액 176.69P');
+  assert.equal(text(input({ collected: '100' }), 'cash'), '티켓팅 -15.29P\n추가 수납 1,000,000원 (현금)\n미수금 233,100원\n차액 0P');
+  assert.equal(text(input({ collected: '130' }), 'transfer'), '티켓팅 -15.29P\n추가 수납 1,300,000원 (계좌이체)\n초과 수납 66,900원\n차액 0P · 사용완료');
+  assert.equal(text(input({ mode: 'purchase', balance: '', normalPrice: '400' })), '선 300만원 (300P 카OK)\n티켓팅 -300P\n시술비 부족분 600,000원\n차액 0P');
 });
 
-test('colors: title red, remaining blue, used-up red', () => {
+test('colors: purchase line red, remaining blue, used-up red', () => {
   const lines = chart(input({ mode: 'purchase' })).lines;
   assert.equal(lines[0][0].tone, 'red');
   assert.equal(lines.at(-1)[0].tone, 'blue');
   assert.equal(chart(input({ mode: 'balance' })).lines.at(-1)[0].tone, 'red');
-  assert.match(chartClipboardContent(lines).html, /color:#2168ce">남은잔액 1,766,900원/);
+  assert.match(chartClipboardContent(lines).html, /color:#2168ce">차액 176.69P/);
 });
 
-test('all four payment methods appear in the text; a collected amount needs a method before copying', () => {
+test('a collected amount needs a payment method before copying', () => {
   assert.deepEqual(Object.values(chartPaymentLabels), ['카드', '현금', '계좌이체', '복합']);
-  for (const [method, label] of Object.entries(chartPaymentLabels)) {
-    const c = chart(input({ mode: 'purchase' }), method);
-    assert.ok(c.canCopy);
-    assert.match(chartClipboardContent(c.lines).text, new RegExp(`추가 수납 3,000,000원 \\(${label}\\)`));
-  }
+  for (const method of Object.keys(chartPaymentLabels)) assert.ok(chart(input({ mode: 'purchase' }), method).canCopy);
   const noMethod = chart(input({ mode: 'purchase' }), '');
   assert.deepEqual([noMethod.needsPaymentMethod, noMethod.canCopy], [true, false]);
   assert.equal(chart(input({ balance: '200' }), '').canCopy, true);
@@ -48,8 +42,7 @@ test('all four payment methods appear in the text; a collected amount needs a me
 
 test('family-shared chart lists the owner and subject without inventing data', () => {
   const ctx = { subject: '딸 김○○', program: '여드름 관리', familyShared: true, owner: '어머니 박○○' };
-  assert.equal(text(input({ mode: 'purchase' }), 'card', ctx),
-    '300만원권\n선불권 보유자: 어머니 박○○\n딸 김○○ 여드름 관리\n차감 1,386,000원 · 추가 수납 3,000,000원 (카드)\n남은잔액 1,766,900원');
+  assert.equal(text(input({ mode: 'purchase' }), 'card', ctx), '선 300만원 (300P 카OK)\n선불권 보유자: 어머니 박○○\n딸 김○○\n여드름 관리 티켓팅 -138.6P\n차액 176.69P');
   assert.equal(chart(input({ mode: 'purchase' }), 'card', { ...ctx, owner: '' }).canCopy, false);
 });
 

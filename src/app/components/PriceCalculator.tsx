@@ -4,7 +4,7 @@ import { readWon } from '../koreanAmount';
 import { normalizeCalculatorInput } from '../calculatorInput';
 import { calculateGeneral, discountUnitForRate, emptyGeneralInput, matchingQuickRate, quickDiscountRates, type GeneralInput, type VatBasis } from '../generalCalc';
 import { calculatePrepaid, emptyPrepaidInput, enteredPrepaidAmount, formatWonAmount, prepaidDiscountRates, prepaidModeLabels, wonToManwonText, type PrepaidInput, type PrepaidMode, type PrepaidResult, type PrepaidTier } from '../prepaid';
-import { chartClipboardContent, chartColors, copyChartContent, createPrepaidChart, emptyChartContext, type ChartPaymentMethod } from '../prepaidChart';
+import { INSTALLMENTS, chartClipboardContent, chartColors, copyChartContent, createPrepaidChart, emptyChartContext, type ChartPaymentMethod } from '../prepaidChart';
 
 // 계산기 메뉴는 두 가지: 일반 금액 계산(정가·할인가, 횟수, 부가세, 할인율)과 선불권 P.
 // 2026-11-29 사용자 시안: 가운데 '단가표'(1회 정상가 + 3회·5회만 고르면 정상가 합계·회당 할인가·총 결제금액).
@@ -157,7 +157,7 @@ export function GeneralPanel({ input, onChange, pad }: { input: GeneralInput; on
 }
 
 // ───────── 선불권 P ─────────
-export function ChartPaymentMethods({ method, onChange }: { method: ChartPaymentMethod; onChange: (method: ChartPaymentMethod) => void }) {
+export function ChartPaymentMethods({ method, onChange, months = 0, onMonths }: { method: ChartPaymentMethod; onChange: (method: ChartPaymentMethod) => void; months?: number; onMonths?: (m: number) => void }) {
   return <fieldset className="pp-chart-settings">
     <legend>결제수단</legend>
     <div className="pp-choice pp-payment-methods">
@@ -165,15 +165,18 @@ export function ChartPaymentMethods({ method, onChange }: { method: ChartPayment
         <button key={id} type="button" aria-pressed={method === id} onClick={() => onChange(method === id ? '' : id)}>{label}</button>
       )}
     </div>
+    {method === 'card' && onMonths && <div className="pp-choice pp-installments" role="group" aria-label="할부">
+      {INSTALLMENTS.map(m => <button key={m} type="button" aria-pressed={months === m} onClick={() => onMonths(m)}>{m ? `무${m}` : '일시불'}</button>)}
+    </div>}
   </fieldset>;
 }
 
-export function PrepaidChartCopy({ result, method }: { result: PrepaidResult; method: ChartPaymentMethod }) {
+export function PrepaidChartCopy({ result, method, months = 0 }: { result: PrepaidResult; method: ChartPaymentMethod; months?: number }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [context, setContext] = useState(emptyChartContext);
   const [copyStatus, setCopyStatus] = useState('');
-  const draft = createPrepaidChart(result, method, context);
+  const draft = createPrepaidChart(result, method, context, months);
   const clipboard = draft ? chartClipboardContent(draft.lines) : null;
   useEffect(() => { setCopyStatus(''); }, [clipboard?.text]);
   useEffect(() => {
@@ -219,7 +222,7 @@ export function PrepaidChartCopy({ result, method }: { result: PrepaidResult; me
   </>;
 }
 
-export function PrepaidPanel({ input, onChange, method, onMethod, pad }: { input: PrepaidInput; onChange: (input: PrepaidInput) => void; method: ChartPaymentMethod; onMethod: (method: ChartPaymentMethod) => void; pad?: PadApi }) {
+export function PrepaidPanel({ input, onChange, method, onMethod, months = 0, onMonths, pad }: { input: PrepaidInput; onChange: (input: PrepaidInput) => void; method: ChartPaymentMethod; onMethod: (method: ChartPaymentMethod) => void; months?: number; onMonths?: (m: number) => void; pad?: PadApi }) {
   const result = calculatePrepaid(input);
   const change = <K extends keyof PrepaidInput>(key: K, value: PrepaidInput[K]) => onChange({ ...input, [key]: value });
   const isPurchase = input.mode === 'purchase';
@@ -255,7 +258,7 @@ export function PrepaidPanel({ input, onChange, method, onMethod, pad }: { input
           </div>
           {input.hasDeposit && <small className="pc-field-hint">{isPurchase ? `구매금액의 10%(${formatWonAmount(Math.round(result.tierAmount / 10))})를 넣어 두었습니다. 실제 받은 금액으로 고칠 수 있습니다.` : '실제로 받은 예약금을 입력해 주세요.'}</small>}
         </fieldset>
-        <ChartPaymentMethods method={method} onChange={onMethod} />
+        <ChartPaymentMethods method={method} onChange={onMethod} months={months} onMonths={onMonths} />
         <details className="pp-collected-details">
           <summary>받은 금액이 다를 때</summary>
           <Field label="오늘 실제 받은 금액" placeholder={result.ready || input.collected !== null ? wonToManwonText(result.today) : '오늘 받을 금액'}
@@ -266,7 +269,7 @@ export function PrepaidPanel({ input, onChange, method, onMethod, pad }: { input
     </section>
     <section className="pc-card pp-card pp-results" aria-label="선불권 결과">
       <Receipt title={`${input.tier}만원권 ${prepaidDiscountRates[input.tier]}%`} sub={prepaidModeLabels[input.mode]}
-        actions={<div className="pp-actions"><PrepaidChartCopy result={result} method={method} /></div>}
+        actions={<div className="pp-actions"><PrepaidChartCopy result={result} method={method} months={months} /></div>}
         empty={isPurchase ? '이번 시술 정상가를 입력하면 여기에 금액이 정리됩니다.' : '기존 잔액과 이번 시술 정상가를 입력하면 여기에 금액이 정리됩니다.'}
         lines={[
           // 꼭 필요한 줄만: 시술비 → (오늘 결제 계산) → 오늘 받을 금액, 남은잔액은 아래 한 줄
@@ -385,18 +388,13 @@ export function PriceCalculator() {
   const [general, setGeneral] = useState<GeneralInput>(emptyGeneralInput);
   const [prepaid, setPrepaid] = useState<PrepaidInput>(emptyPrepaidInput);
   const [method, setMethod] = useState<ChartPaymentMethod>('');
+  const [months, setMonths] = useState(0); // 카드 무이자 할부(0 = 일시불, 2026-12-09 차트 문구 '카OK 무3')
   const [unitRows, setUnitRows] = useState<UnitRow[] | null>(null);
   const [unitPick, setUnitPick] = useState<{ unit: number | null; n: 3 | 5 }>({ unit: null, n: 3 });
   useEffect(() => {
     if (mode !== 'unit' || unitRows) return;
     fetch('/api/unit-prices', { cache: 'no-store' }).then(r => r.ok ? r.json() : { rows: [] }).then(d => setUnitRows(Array.isArray(d.rows) ? d.rows : []), () => setUnitRows([]));
   }, [mode, unitRows]);
-  const [discAmounts, setDiscAmounts] = useState<number[] | null>(null);
-  const [discPick, setDiscPick] = useState<number | null>(null);
-  useEffect(() => {
-    if (mode !== 'disc' || discAmounts) return;
-    fetch('/api/unit-prices?kind=disc', { cache: 'no-store' }).then(r => r.ok ? r.json() : { amounts: [] }).then(d => setDiscAmounts(Array.isArray(d.amounts) ? d.amounts : []), () => setDiscAmounts([]));
-  }, [mode, discAmounts]);
 
   // 터치 화면(아이패드)이면 숫자 패드를 처음부터 보이고, 컴퓨터에서는 자판으로 입력한다. 버튼으로 바꿀 수 있다.
   const touch = typeof window !== 'undefined' && !!window.matchMedia?.('(any-pointer: coarse)').matches;
@@ -434,13 +432,12 @@ export function PriceCalculator() {
     </header>
     <div className="pc-page">
       <div className="pc-mode-row">
-        <div className="pc-mode-tabs">{(['general', 'unit', 'disc', 'prepaid'] as CalcMode[]).map((id) => <button key={id} className={mode === id ? 'active' : ''} onClick={() => setMode(id)}>{modeLabels[id]}</button>)}</div>
+        <div className="pc-mode-tabs">{(['general', 'unit', 'prepaid'] as CalcMode[]).map((id) => <button key={id} className={mode === id ? 'active' : ''} onClick={() => setMode(id)}>{modeLabels[id]}</button>)}</div>
         <button type="button" className="pc-pad-toggle" aria-pressed={showPad} onClick={() => setShowPad(!showPad)}>{showPad ? '숫자 패드 숨기기' : '숫자 패드'}</button>
       </div>
       {mode === 'general' && <GeneralPanel input={general} onChange={setGeneral} pad={pad} />}
       {mode === 'unit' && <UnitPanel rows={unitRows} pick={unitPick} onPick={setUnitPick} onRows={setUnitRows} />}
-      {mode === 'disc' && <DiscPanel amounts={discAmounts} pick={discPick} onPick={setDiscPick} onAmounts={setDiscAmounts} />}
-      {mode === 'prepaid' && <PrepaidPanel input={prepaid} onChange={setPrepaid} method={method} onMethod={setMethod} pad={pad} />}
+      {mode === 'prepaid' && <PrepaidPanel input={prepaid} onChange={setPrepaid} method={method} onMethod={m => { setMethod(m); if (m !== 'card') setMonths(0); }} months={months} onMonths={setMonths} pad={pad} />}
     </div>
     {showPad && <aside className="pc-pad-wrap"><NumberPad onKey={press} /></aside>}
   </div>;
