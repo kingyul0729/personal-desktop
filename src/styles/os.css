@@ -3955,3 +3955,4 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .pb-tiercmp li span { font-size: 13px; font-weight: 600; color: #4a4f57; }
 .pb-tiercmp li b { font-size: 17px; font-weight: 700; white-space: nowrap; }
 .pb-tiercmp li small { font-size: 12px; color: #b0465b; font-weight: 600; white-space: nowrap; }
+.pb-tiercmp li em { margin-top: -2px; font-style: normal; font-size: 12px; font-weight: 600; color: #b0465b; }

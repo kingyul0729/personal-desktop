@@ -26,7 +26,7 @@ export function tierMatch<T extends Named>(list: T[], cat: string, name: string)
 export type PriceSpot = { x: number; y: number; price: number; label: string; dx?: number; dy?: number };
 export type SpotSheet = { folder: string; name: string; spots: PriceSpot[] };
 export function tierPrices(price: number) {
-  return TIERS.map(t => { const won = Math.round(price * (1 - prepaidDiscountRates[Number(t) as PrepaidTier] / 100)); return { t, won, save: price - won }; });
+  return TIERS.map(t => { const rate = prepaidDiscountRates[Number(t) as PrepaidTier]; const won = Math.round(price * (1 - rate / 100)); return { t, won, save: price - won, rate }; });
 }
 const norm = (s: string) => s.replace(/\s+/g, '').replace(/0(\d)/g, '$1');
 // 탭 이름 + 가격표 이름이 같은 그림의 가격 자리(띄어쓰기·'01'/'1' 무시)

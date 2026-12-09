@@ -448,7 +448,7 @@ function TierCompare({ spot, onClose }: { spot: PriceSpot; onClose: () => void }
     <header><b>선결제권 적용가 비교</b><button type="button" aria-label="닫기" onClick={onClose}><X size={18} /></button></header>
     <p className="pb-tiercmp-sub">{spot.label} · 시술 구성 동일</p>
     <div className="pb-tiercmp-base"><span>일반 결제</span><b>{manwon(spot.price)}</b></div>
-    <ul>{tierPrices(spot.price).map(x => <li key={x.t}><span>{x.t}만원권</span><b>{manwon(x.won)}</b><small>{manwon(x.save)} 절감</small></li>)}</ul>
+    <ul>{tierPrices(spot.price).map(x => <li key={x.t}><span>{x.t}만원권</span><b>{manwon(x.won)}</b><small>{manwon(x.save)} 절감</small><em>({x.rate}%)</em></li>)}</ul>
   </div>;
 }
 
