@@ -3937,14 +3937,7 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 /* 카드 무이자 할부(2026-12-09 차트 문구 '카OK 무3') — 결제수단 아래 한 줄 */
 .pp-installments { margin-top: 8px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 
-/* 선결제권 가격표 전환(2026-12-09) — 위 줄 오른쪽 '가격 기준' 고르기(일반 가격표 · 300·400·500만원권), 정가 가격표의 가격 옆 선물 카드 → 적용가 비교 창 */
-.pb-tier-pick { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 14px; border: 1px solid #dfe2e7; border-radius: 10px; background: #fff; font: inherit; font-size: 14px; font-weight: 600; color: #1f2328; cursor: pointer; white-space: nowrap; }
-.pb-tier-pick:hover { border-color: #b9bdc4; }
-.pb-tier-pick svg { color: #7d838b; }
-.pb-tier-pick + .pb-modes { margin-left: 0; }
-.pb-tier-chip { position: absolute; z-index: 2; top: 10px; right: 14px; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 8px; border: 1px solid #e2e4e8; border-radius: 999px; background: rgba(255,255,255,.94); font: inherit; font-size: 13px; font-weight: 600; color: #4a4f57; cursor: pointer; }
-.pb-tier-chip img { width: 28px; height: auto; }
-.pb-tier-chip:hover { border-color: #b9bdc4; }
+/* 선결제권 적용가 비교(2026-12-09) — 가격표의 가격 옆 선물 카드 → 적용가 비교 창(선결제권 전용 가격표·가격 기준 고르기는 같은 날 뺌) */
 .pb-inkbox .pb-gift { position: absolute; z-index: 2; transform: translateY(-50%); width: clamp(24px, 3.4%, 40px); padding: 0; border: 0; background: none; cursor: pointer; line-height: 0; border-radius: 4px; transition: transform .12s ease; }
 .pb-inkbox .pb-gift img { width: 100%; height: auto; filter: drop-shadow(0 1px 1.5px rgba(60,40,40,.18)); }
 .pb-inkbox .pb-gift:hover, .pb-inkbox .pb-gift.is-on { transform: translateY(-50%) scale(1.08); }

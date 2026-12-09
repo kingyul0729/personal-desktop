@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
-import { ChevronDown, ChevronLeft, Images, ChevronRight, Eraser, FolderInput, GripVertical, Minus, Pencil, PenLine, Plus, Printer, Trash2, Undo2, X } from 'lucide-react';
+import { ChevronLeft, Images, ChevronRight, Eraser, FolderInput, GripVertical, Minus, Pencil, PenLine, Plus, Printer, Trash2, Undo2, X } from 'lucide-react';
 import { INK_COLORS, InkLayer, NOTE_W, type InkTool, type Stroke } from './StudyInk';
 import { createPortal } from 'react-dom';
 import { KittyDialog } from './KittyDialog';
@@ -8,9 +8,8 @@ import { LoadingBox, SavingMark } from './Feedback';
 import { announceTrash, useTrashChange } from '../trash';
 import { ProgramCompare, ProgramEditor, emptyPrograms, loadPrograms, sendPrograms, type ProgramData } from './PriceProgramCompare';
 import { initialPriceFiles, type PriceFiles, type PriceFolder, type PriceImage } from '../priceFiles';
-import { TIERS, tierMatch, tierPrices, spotsFor, type Tier, type PriceSpot, type SpotSheet } from '../priceTier';
+import { TIERS, tierPrices, spotsFor, type PriceSpot, type SpotSheet } from '../priceTier';
 import { manwon } from '../eventCompare';
-import { ListPicker } from './ProgramPicker';
 
 // 가격표(2026-11-21 사용자가 다른 앱 화면으로 지정 — 폴더·썸네일을 눌러 여는 방식 대신 '탭에서 바로 넘겨 보기'):
 // 맨 위 카테고리 탭(이름 + 장수) → 고른 탭의 가격표가 화면 가득, 좌우로 밀거나 ‹ › 로 넘김, 아래 점 + 'N / M'.
@@ -70,7 +69,8 @@ export const picStart = (groups: PicGroup[], names: string[]) => {
 };
 // 선결제권 가격표(2026-12-09 사용자 '모든 카테고리 공통 가격표 전환 · 오른쪽 위 가격 기준 버튼 하나 · 정가 가격표에서는 지금 시술의 선결제가만'):
 // 숨은 탭 '선결제 300'·'선결제 400'·'선결제 500'에 같은 모양의 할인 가격표를 두고(그림 이름 = '탭 가격표 이름'), 정가 가격표와는 이름 낱말로 짝을 찾음
-const tierFolder = (t: Tier) => `선결제 ${t}`;
+// 선결제권 전용 가격표 탭(2026-12-09 만들었다가 같은 날 사용자 '별도 페이지 삭제'로 뺌) — 남아 있으면 탭 줄에 안 보이게, 로그인 중 한 번 휴지통으로
+const tierFolder = (t: string) => `선결제 ${t}`;
 const isTierFolder = (name: string) => TIERS.some(t => tierFolder(t) === name);
 const weeksFor = (all: PriceImage[], cat: string) => cat ? all.filter(i => i.name === cat || i.name.startsWith(`${cat} `)) : [];
 
@@ -120,36 +120,29 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   useEffect(() => { if (goto) setTab(goto.id); }, [goto?.n]);
   const baseImages = useMemo(() => files.images.filter(i => i.folderId === current?.id), [files.images, current?.id]);
   // 가격 기준(정가 · 300 · 400 · 500): 이 탭에 선결제 가격표가 있을 때만 버튼, 상담마다 새로 고르게 기기에 기억하지 않음
-  const [tier, setTier] = useState<Tier | ''>('');
-  const tierLists = useMemo(() => Object.fromEntries(TIERS.map(t => { const fid = files.folders.find(f => f.name === tierFolder(t))?.id; return [t, current && fid ? weeksFor(files.images.filter(i => i.folderId === fid), current.name) : []]; })) as Record<Tier, PriceImage[]>, [files.images, files.folders, current?.name]);
-  const tierTabs = TIERS.filter(t => tierLists[t].length > 0);
-  const shownTier: Tier | '' = tier && tierLists[tier].length ? tier : '';
-  const images = shownTier ? tierLists[shownTier] : baseImages;
-  const [tierPeek, setTierPeek] = useState(false);
+  const images = baseImages;
+  const tierGone = useRef(false);
+  useEffect(() => {
+    if (tierGone.current || !files.authenticated) return;
+    const old = files.folders.filter(f => isTierFolder(f.name));
+    if (!old.length) return;
+    tierGone.current = true;
+    void (async () => { let now = files; for (const f of old) { try { now = await post({ action: 'delete-folder', id: f.id }); } catch { /* 다음에 다시 */ tierGone.current = false; } } setFiles(now); announceTrash('price'); })();
+  }, [files.authenticated, files.folders]);
   // 선결제가 위치(가격 옆 선물 카드) — 그림마다 가격 자리·정가, /api/unit-prices?kind=spots(코드에 금액 없음)
   const [spotSheets, setSpotSheets] = useState<SpotSheet[]>([]);
   useEffect(() => { fetch('/api/unit-prices?kind=spots', { cache: 'no-store' }).then(r => r.ok ? r.json() : { sheets: [] }).then(d => setSpotSheets(Array.isArray(d.sheets) ? d.sheets : []), () => undefined); }, []);
   const weeksCat = mode === 'compare' ? compareCat : current?.name ?? '';
   const weeks = weeksFor(allWeeks, weeksCat);
-  const pageKey = `${current?.id ?? ''}${shownTier ? `:${shownTier}` : ''}`;
+  const pageKey = current?.id ?? '';
   const page = Math.min(pages[pageKey] ?? 0, Math.max(0, images.length - 1));
   const weeksNames = mode === 'compare' ? compareNames : images[page] ? [images[page].name] : [];
   const weeksHere = weeksOnly(weeks, weeksCat, weeksNames);
   const pics = picGroups(weeksFor(allPics, weeksCat), weeksCat);
   const canPics = pics.length > 0 || (files.authenticated && !!weeksCat);
   const go = (n: number) => current && setPages(p => ({ ...p, [pageKey]: Math.max(0, Math.min(images.length - 1, n)) }));
-  // 가격 기준을 바꾸면 보던 시술과 이름이 맞는 장으로
-  const pickTier = (t: Tier | '') => {
-    if (!current || t === shownTier) { setTier(t); return; }
-    const now = images[page]?.name ?? '', list = t ? tierLists[t] : baseImages;
-    const hit = tierMatch(list, current.name, now);
-    const at = hit ? list.indexOf(hit) : -1;
-    if (at >= 0) setPages(p => ({ ...p, [`${current.id}${t ? `:${t}` : ''}`]: at }));
-    setTier(t);
-  };
-  // 정가 가격표에서 보는 장의 선결제가(300·400·500 중 짝이 있는 것만)
-  const hereSpots: PriceSpot[] = !shownTier && current && images[page] ? spotsFor(spotSheets, current.name, images[page].name) : [];
-  const peekGroups = !shownTier && current && images[page] ? TIERS.map(t => ({ t, m: tierMatch(tierLists[t], current.name, images[page].name) })).filter(x => x.m).map(x => ({ label: `${x.t} 선결제권`, images: [x.m!] })) : [];
+  // 가격 옆 선물 카드 자리(선결제권 적용가 비교)
+  const hereSpots: PriceSpot[] = current && images[page] ? spotsFor(spotSheets, current.name, images[page].name) : [];
 
   const run = async (job: () => Promise<PriceFiles>, done = '') => {
     setPending(true); setError(''); setNotice('');
@@ -310,9 +303,6 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
         {editing && <button type="button" className="pb-tab-add" onClick={() => openDialog({ type: 'folder' })}><Plus size={15} />탭</button>}
       </nav>}
       {!editing && mode !== 'print' && canPics && <button type="button" className={`pb-weeks${pics.length ? '' : ' is-empty'}`} onClick={() => setPicsOpen(true)}><Images size={16} />설명 그림</button>}
-      {!editing && mode === 'one' && tierTabs.length > 0 && <ListPicker className="pb-tier-pick" label="가격 기준" title="가격 기준" value={shownTier}
-        options={[{ value: '', label: '일반 가격표' }, ...tierTabs.map(t => ({ value: t, label: `${t}만원권` }))]} onChange={v => pickTier(v as Tier | '')}>
-        <span>{shownTier ? `${shownTier}만원권` : '일반 가격표'}</span><ChevronDown size={16} /></ListPicker>}
       {!editing && files.authenticated && <div className="pb-modes" role="group" aria-label="보기">
         <button type="button" aria-pressed={mode === 'one'} onClick={() => setMode('one')}>한 장</button>
         <button type="button" aria-pressed={mode === 'compare'} onClick={() => setMode('compare')}>프로그램 비교</button>
@@ -343,10 +333,9 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
     </div>
       : mode === 'compare' ? <ProgramCompare onCategory={(c, names) => { setCompareCat(c); setCompareNames(names); }} />
       : mode === 'print' ? <SheetPrint sheets={sheets} loading={loading} pending={pending} onAdd={addSheet} onRemove={image => void removeSheet(image)} />
-      : images.length ? <Pager key={pageKey} images={images} page={page} tall={tall} onPage={go} label={shownTier ? `${current?.name ?? ''} · ${shownTier} 선결제권` : current?.name ?? ''} spots={hereSpots} onTier={peekGroups.length && !hereSpots.length ? () => setTierPeek(true) : undefined} onPics={canPics ? () => setPicsOpen(true) : undefined} />
+      : images.length ? <Pager key={pageKey} images={images} page={page} tall={tall} onPage={go} label={current?.name ?? ''} spots={hereSpots} onPics={canPics ? () => setPicsOpen(true) : undefined} />
         : <div className="pb-empty">{loading ? <LoadingBox label="가격표 불러오는 중…" /> : '가격표 없음'}</div>}
     {weeksOpen && <WeeksView label={weeksCat} images={weeksFrom ? weeksOnly(weeks, weeksCat, weeksFrom) : weeksHere} tall={tall} canEdit={files.authenticated} pending={pending} onAdd={addWeeks} onRemove={image => void removeWeeks(image)} onClose={() => { setWeeksOpen(false); setWeeksFrom(null); }} />}
-    {tierPeek && peekGroups.length > 0 && <PicsView label="선결제권 가격" groups={peekGroups} start={0} tall={tall} canEdit={false} pending={false} onAdd={() => undefined} onRemove={() => undefined} onClose={() => setTierPeek(false)} />}
     {picsOpen && <PicsView label={weeksCat} groups={pics} start={picStart(pics, weeksNames)} tall={tall} canEdit={files.authenticated} pending={pending} onAdd={addPics} onRemove={image => void removePics(image)} onClose={() => setPicsOpen(false)} />}
     <input ref={picker} type="file" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) pickFor.current?.(f); }} />
     {dialog && <KittyDialog title={dialog.type === 'folder' ? (dialog.folder ? '탭 이름' : '새 탭') : dialog.type === 'add' ? (dialog.folderId ? (dialog.folderId === weeksFolder?.id ? '주차 그림 추가' : dialog.folderId === picsFolder?.id ? '설명 그림 추가' : '순서지 추가') : '가격표 추가') : '가격표 이름'} onClose={() => !pending && setDialog(null)} busy={pending}>
@@ -361,7 +350,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
 
 // 넘겨 보기(2026-11-22 사용자 화면대로, 가격표 색은 손대지 않고 틀만): 탭 아래에 한 장씩(비율 유지), 좌우로 밀거나 ‹ › 로 넘김, 아래 점 + 'N / M'.
 // 그림을 한 번 누르면 꽉 찬 화면(왼쪽 메뉴·탭 없이) — 위 오른쪽 '탭 N / M · − · + · 닫기', 양옆 ‹ ›, 한 번 탭 = 버튼 숨기기/보이기, 두 번 탭 = 2.5배.
-function Pager({ images, page, tall, onPage, label, onWeeks, onPics, onTier, spots = [] }: { images: PriceImage[]; page: number; tall: boolean; onPage: (n: number) => void; label: string; onWeeks?: (names: string[]) => void; onPics?: () => void; onTier?: () => void; spots?: PriceSpot[] }) {
+function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [] }: { images: PriceImage[]; page: number; tall: boolean; onPage: (n: number) => void; label: string; onWeeks?: (names: string[]) => void; onPics?: () => void; spots?: PriceSpot[] }) {
   const [full, setFull] = useState(false);
   const [controls, setControls] = useState(true);
   const [zoom, setZoom] = useState(1);
@@ -438,14 +427,12 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, onTier, spo
         <button type="button" aria-label="축소" disabled={zoom === 1} onClick={() => zoomAt(1)}><Minus size={17} /></button>
         <button type="button" aria-label="확대" disabled={zoom > 1} onClick={() => zoomAt(ZOOM)}><Plus size={17} /></button>
         <button type="button" aria-label="펜" onClick={() => setTool({ kind: 'pen', color: INK_COLORS[2][0] })}><PenLine size={17} /></button>
-        {onTier && <button type="button" className="pb-full-txt" onClick={onTier}>선결제가</button>}
         {onPics && <button type="button" className="pb-full-txt" onClick={onPics}>설명 그림</button>}
         {onWeeks && <button type="button" className="pb-full-txt" onClick={() => onWeeks([image.name])}>주차</button>}
         <button type="button" className="pb-full-txt is-strong" onClick={closeFull}>닫기</button></div>}
       {nav}
     </> : <>
       {nav}
-      {onTier && <button type="button" className="pb-tier-chip" aria-label="선결제가" onClick={onTier}><img src="/gift-card.png" alt="" />선결제가</button>}
       <div className="pb-dots" aria-label={`${page + 1} / ${images.length}`}>{images.length <= 12 && images.map((x, i) => <button key={x.id} type="button" aria-label={x.name} className={i === page ? 'is-on' : ''} onClick={() => onPage(i)} />)}<span>{page + 1} / {images.length}</span></div>
     </>}
   </div>;
