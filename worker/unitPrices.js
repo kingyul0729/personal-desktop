@@ -53,9 +53,17 @@ export function cleanPriceSpots(raw) {
     for (const p of s.spots) {
       const box = spotBox(p), price = Number(p?.price), label = text(p?.label, 100);
       if (!box || !label || !Number.isInteger(price) || price <= 0 || price > 100000000) return null;
-      spots.push({ ...box, price, label });
+      // 추가 금액(2026-12-09 사용자 흉터 '양볼 시술 시 추가'): base = 같은 그림에서 더해지는 가격 이름들 — 누르면 그 가격 + 추가 금액에 할인
+      let base;
+      if (p.base != null) {
+        if (!Array.isArray(p.base) || !p.base.length || p.base.length > 6) return null;
+        base = p.base.map(b => text(b, 100));
+        if (base.includes(null)) return null;
+      }
+      spots.push({ ...box, price, label, ...(base ? { base } : {}) });
     }
     if (sheets.some(o => o.folder === folder && o.name === name)) return null;
+    if (spots.some(p => p.base?.some(b => !spots.some(o => o !== p && o.label === b && !o.base)))) return null;
     sheets.push({ folder, name, spots });
   }
   return sheets;

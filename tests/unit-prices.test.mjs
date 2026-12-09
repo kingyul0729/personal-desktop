@@ -29,4 +29,9 @@ test('user 12-09: 선결제가 위치 파일 — 비율 좌표·정가(원)·이
   assert.equal(cleanPriceSpots([{ folder: '색소', name: 'a', spots: [{ x0: 0.5, y0: 0.1, x1: 0.4, y1: 0.2, price: 1, label: 'x' }] }]), null); // 뒤집힌 상자
   assert.equal(cleanPriceSpots([{ folder: '색소', name: 'a', spots: [{ x: 0.4, y: 0.1, price: 99.5, label: 'x' }] }]), null);
   assert.equal(cleanPriceSpots([{ folder: '색소', name: 'a', spots: [] }]), null);
+  // 흉터 '양볼 시술 시 추가': base = 더해지는 같은 그림 가격 이름, 없는 이름이면 받지 않음
+  const box = { x0: 0.1, y0: 0.1, x1: 0.2, y1: 0.15 };
+  const add = cleanPriceSpots([{ folder: '흉터', name: '흉터 프로그램', spots: [{ ...box, price: 1760000, label: '양볼' }, { ...box, price: 110000, label: '코 / 미간', base: ['양볼'] }] }]);
+  assert.deepEqual(add[0].spots[1].base, ['양볼']);
+  assert.equal(cleanPriceSpots([{ folder: '흉터', name: '흉터 프로그램', spots: [{ ...box, price: 110000, label: '코 / 미간', base: ['양볼'] }] }]), null);
 });

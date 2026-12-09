@@ -24,6 +24,11 @@ test('user 12-09: 선결제권 적용가 = 정가에서 10·15·20% 한 번, 원
   const sheets = [{ folder: '색소', name: '스페셜 토닝 01', spots: [{ x: 0.9, y: 0.1, price: 1320000, label: '스페셜 토닝 01' }] }];
   assert.equal(spotsFor(sheets, '색소', '스페셜 토닝 1').length, 1);
   assert.equal(spotsFor(sheets, '홍조', '스페셜 토닝 01').length, 0);
+  // 앱 그림 이름이 조금 달라도 한쪽 낱말이 모두 들어 있으면 같은 그림, 원장님이 다르면 아님
+  const lift = [{ folder: '리프팅', name: '올리지오 리프팅 (대표 원장님)', spots: [{ price: 1100000 }] }, { folder: '리프팅', name: '올리지오 리프팅 (부원장님)', spots: [{ price: 990000 }] }];
+  assert.equal(spotsFor(lift, '리프팅', '올리지오 (부원장님)')[0].price, 990000);
+  assert.equal(spotsFor(lift, '리프팅', '올리지오 리프팅')[0], undefined);
+  assert.equal(spotsFor(lift, '리프팅', '울쎄라 리프팅 (대표 원장님)')[0], undefined);
 });
 
 test('user 12-09: 선결제권 할인 제외 — 이벤트가 · 제모 부위 패키지 · 리프팅 고객가 상품은 정가 그대로', async () => {

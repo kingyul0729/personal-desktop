@@ -212,7 +212,9 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
         const r = await fetch('/api/unit-prices?kind=spots', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(j) });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.error || '선결제가 위치를 저장하지 못했습니다.');
-        setSpotSheets(d.sheets); setNotice(`선결제가 위치 ${d.sheets.length}장`); return;
+        const sheets = d.sheets as SpotSheet[]; // 앱 가격표 중 짝이 없는 장은 알림(이름이 달라 안 붙는 것을 바로 알게)
+        const miss = sheets.filter(sh => !now.images.some(im => { const fo = now.folders.find(x => x.id === im.folderId); return !!fo && spotsFor([sh], fo.name, im.name).length > 0; }));
+        setSpotSheets(sheets); setNotice(miss.length ? `선결제가 위치 ${sheets.length - miss.length}장 · 맞는 가격표 없음: ${miss.map(x => `${x.folder} ${x.name}`).join(', ')}` : `선결제가 위치 ${sheets.length}장`); return;
       }
       if (j?.format !== 'dachaeum-pricelist' || !Array.isArray(j.folders)) throw new Error('가격표 묶음 파일이 아니에요.');
       for (const f of j.folders as { name: string; images: { name: string; type: string; data: string; portrait?: { type: string; data: string } }[] }[]) {
@@ -411,9 +413,9 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [] 
       <div className="pb-inkbox" style={zoom > 1 ? { width: `${zoom * 100}%` } : { transform: dx ? `translateX(${dx}px)` : undefined }}>
         <img key={image.id + String(tall)} src={src} alt={image.name} draggable={false}
           onLoad={e => { const im = e.currentTarget; if (im.naturalWidth) setRatio(im.naturalHeight / im.naturalWidth); }} />
-        {!tool && spots.map((sp, i) => <button key={i} type="button" className={`pb-spot${spotOpen === i ? ' is-on' : ''}`} aria-label={`${sp.label} ${manwon(sp.price)} 선결제권 적용가`} aria-expanded={spotOpen === i}
+        {!tool && spots.map((sp, i) => sp.base && !basesOf(spots, sp).length ? null : <button key={i} type="button" className={`pb-spot${spotOpen === i ? ' is-on' : ''}`} aria-label={`${sp.label} ${manwon(sp.price)} 선결제권 적용가`} aria-expanded={spotOpen === i}
           style={{ left: `${sp.x0 * 100}%`, top: `${sp.y0 * 100}%`, width: `${(sp.x1 - sp.x0) * 100}%`, height: `${(sp.y1 - sp.y0) * 100}%` }} onPointerDown={stop} onPointerUp={stop} onClick={() => setSpotOpen(v => v === i ? -1 : i)}><Calculator strokeWidth={1.6} aria-hidden /></button>)}
-        {!tool && spots[spotOpen] && <TierCompare spot={spots[spotOpen]} onClose={() => setSpotOpen(-1)} />}
+        {!tool && spots[spotOpen] && <TierCompare key={spotOpen} spot={spots[spotOpen]} bases={basesOf(spots, spots[spotOpen])} onClose={() => setSpotOpen(-1)} />}
         {full && (tool || ink.length > 0) && <InkLayer strokes={ink} tool={tool} onChange={setInk} scroller={() => stage.current} vb={[NOTE_W, Math.round(NOTE_W * ratio)]} />}
       </div>
     </div>
@@ -443,16 +445,23 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [] 
 const stop = (e: RPointerEvent) => e.stopPropagation();
 // 선결제권 적용가 비교(2026-12-09 사용자): 가격 글자 상자(숫자 + '만원') 전체를 누르면 그 가격 바로 아래(아래 자리가 모자라면 위)에 작은 창 —
 // 일반 결제 + 300·400·500만원권 금액과 절감액. 상자는 그림 비율이라 확대·회전에도 가격에 붙어 있음.
-function TierCompare({ spot, onClose }: { spot: PriceSpot; onClose: () => void }) {
+function TierCompare({ spot, bases, onClose }: { spot: PriceSpot; bases: PriceSpot[]; onClose: () => void }) {
+  const [pick, setPick] = useState(0);
+  const base = bases[pick];
+  const total = spot.price + (base?.price ?? 0);
   const below = spot.y1 < 0.62, right = (spot.x0 + spot.x1) / 2 > 0.5;
   const style: CSSProperties = { ...(below ? { top: `calc(${spot.y1 * 100}% + 6px)` } : { bottom: `calc(${(1 - spot.y0) * 100}% + 6px)` }), ...(right ? { right: `max(2%, ${(1 - spot.x1) * 100}%)` } : { left: `max(2%, ${spot.x0 * 100}%)` }) };
   return <div className="pb-tiercmp" role="dialog" aria-label="선결제권 적용가 비교" style={style} onPointerDown={stop} onPointerUp={stop}>
     <header><b>선결제권 적용가 비교</b><button type="button" aria-label="닫기" onClick={onClose}><X size={18} /></button></header>
-    <p className="pb-tiercmp-sub">{spot.label} · 시술 구성 동일</p>
-    <div className="pb-tiercmp-base"><span>일반 결제</span><b>{manwon(spot.price)}</b></div>
-    <ul>{tierPrices(spot.price).map(x => <li key={x.t}><span>{x.t}만원권</span><b>{manwon(x.won)}</b><small>{manwon(x.save)} 절감</small><em>({x.rate}%)</em></li>)}</ul>
+    <p className="pb-tiercmp-sub">{base ? `${base.label} + ${spot.label}` : spot.label} · 시술 구성 동일</p>
+    {bases.length > 1 && <div className="pb-tiercmp-bases" role="group" aria-label="더하는 프로그램">{bases.map((x, i) =>
+      <button key={x.label} type="button" aria-pressed={i === pick} className={i === pick ? 'is-on' : ''} onClick={() => setPick(i)}><span>{x.label}</span><b>{manwon(x.price)}</b></button>)}</div>}
+    <div className="pb-tiercmp-base"><span>일반 결제{base && <small>{manwon(base.price)} + {manwon(spot.price)}</small>}</span><b>{manwon(total)}</b></div>
+    <ul>{tierPrices(total).map(x => <li key={x.t}><span>{x.t}만원권</span><b>{manwon(x.won)}</b><small>{manwon(x.save)} 절감</small><em>({x.rate}%)</em></li>)}</ul>
   </div>;
 }
+// 추가 금액 가격의 더하는 가격들(같은 그림, 이름으로) — 할인 제외로 빠진 것은 없음
+const basesOf = (spots: PriceSpot[], sp: PriceSpot) => (sp.base ?? []).map(l => spots.find(o => o.label === l && !o.base)).filter((o): o is PriceSpot => !!o);
 
 // 순서지 프린트(2026-11-27 사용자 '순서지 이미지를 프로그램에 맞게 프린트'): 그림을 고르면 그 그림만 A4 한 장 그대로 인쇄(화면의 다른 것은 인쇄 안 함)
 function SheetPrint({ sheets, loading, pending, onAdd, onRemove }: { sheets: PriceImage[]; loading: boolean; pending: boolean; onAdd: () => void; onRemove: (image: PriceImage) => void }) {
