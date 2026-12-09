@@ -25,3 +25,17 @@ test('user 12-09: 선결제권 적용가 = 정가에서 10·15·20% 한 번, 원
   assert.equal(spotsFor(sheets, '색소', '스페셜 토닝 1').length, 1);
   assert.equal(spotsFor(sheets, '홍조', '스페셜 토닝 01').length, 0);
 });
+
+test('user 12-09: 선결제권 할인 제외 — 이벤트가 · 제모 부위 패키지 · 리프팅 고객가 상품은 정가 그대로', async () => {
+  const { tierExcluded, tierPriceFor } = await import('../src/app/eventCompare.ts');
+  assert.equal(tierExcluded({ category: '이벤트', name: '올리지오 600샷 패키지' }), true);
+  assert.equal(tierExcluded({ category: '제모', name: '여성 겨드랑이 + 인중 패키지' }), true);
+  assert.equal(tierExcluded({ category: '제모', name: '팔 전체', line: '신체 패키지' }), true);
+  assert.equal(tierExcluded({ category: '제모', name: '여성 겨드랑이 5회' }), false);
+  assert.equal(tierExcluded({ category: '스킨부스터', name: '리쥬란 1회 · 리프팅 고객' }), true);
+  assert.equal(tierExcluded({ category: '리프팅', name: '리투오 1회 · 리프팅 병행' }), true);
+  assert.equal(tierExcluded({ category: '색소', name: '스페셜 토닝 01' }), false);
+  assert.equal(tierPriceFor({ category: '이벤트', name: 'x', price: 990000 }, 300), 990000);
+  assert.equal(tierPriceFor({ category: '색소', name: '스페셜 토닝 01', price: 1320000 }, 300), 1188000);
+  assert.equal(tierPriceFor({ category: '색소', name: '스페셜 토닝 01', price: 1320000 }, 0), 1320000);
+});

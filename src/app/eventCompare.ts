@@ -29,6 +29,18 @@ export function eventGroups<T extends P>(programs: T[]): EventGroup<T>[] {
 // 할인은 늘 등록 정가에서 한 번 — 권종을 바꿔도 쌓이지 않음
 export const tierPrice = (price: number | null, tier: PrepaidTier) => (price == null ? null : Math.round(price * (1 - prepaidDiscountRates[tier] / 100)));
 
+// 선결제권 할인 제외(2026-12-09 사용자 '이벤트가 · 제모 부위 패키지 · 리프팅 고객가 스킨부스터 등은 선결제권 할인 중복 적용 안 함, 등록된 적용 기준에 따라'):
+// 이벤트 탭 · 제모 탭의 패키지(이름이나 라인에 '패키지') · 리프팅 고객가/리프팅 병행 상품 → 정가 그대로
+export function tierExcluded(p: { category?: string; name?: string; line?: string } | null | undefined): boolean {
+  if (!p) return false;
+  const text = `${p.name ?? ''} ${p.line ?? ''}`;
+  if (p.category === EVENT_CAT) return true;
+  if (p.category === '제모' && /패키지/.test(text)) return true;
+  return /리프팅\s*(고객|병행)/.test(p.name ?? '');
+}
+export const tierPriceFor = (p: { category?: string; name?: string; line?: string; price: number | null } | null | undefined, tier: PrepaidTier | 0) =>
+  !p || p.price == null ? null : !tier || tierExcluded(p) ? p.price : tierPrice(p.price, tier);
+
 // '포함'과 '1회', '600샷'과 '1회'처럼 단위가 다르거나 횟수가 안 적힌 칸은 차이로 단정하지 않음 — 한쪽에 아예 없거나(—) 같은 단위로 수가 다를 때만
 const unit = (c: string) => { const m = c.match(/^(\d+(?:\.\d+)?)\s*(\D*)$/); return m ? { n: Number(m[1]), u: m[2].trim() } : null; };
 export function cellDiff(c: Cell | null, o: Cell | null): boolean {

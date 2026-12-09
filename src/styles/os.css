@@ -3938,9 +3938,9 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .pp-installments { margin-top: 8px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 
 /* 선결제권 적용가 비교(2026-12-09) — 가격표의 가격 옆 선물 카드 → 적용가 비교 창(선결제권 전용 가격표·가격 기준 고르기는 같은 날 뺌) */
-.pb-inkbox .pb-gift { position: absolute; z-index: 2; transform: translateY(-50%); width: clamp(24px, 3.4%, 40px); padding: 0; border: 0; background: none; cursor: pointer; line-height: 0; border-radius: 4px; transition: transform .12s ease; }
-.pb-inkbox .pb-gift img { width: 100%; height: auto; filter: drop-shadow(0 1px 1.5px rgba(60,40,40,.18)); }
-.pb-inkbox .pb-gift:hover, .pb-inkbox .pb-gift.is-on { transform: translateY(-50%) scale(1.08); }
+.pb-inkbox .pb-gift { position: absolute; z-index: 2; transform: translateY(-50%); display: grid; place-items: center; width: clamp(22px, 2.6%, 28px); aspect-ratio: 1; margin-left: 0.6%; padding: 0; border: 1px solid #d9dce1; border-radius: 999px; background: rgba(255,255,255,.9); color: #6b717a; cursor: pointer; line-height: 0; transition: background .12s ease, color .12s ease; }
+.pb-inkbox .pb-gift svg { width: 58%; height: 58%; }
+.pb-inkbox .pb-gift:hover, .pb-inkbox .pb-gift.is-on { background: #1b1f27; border-color: #1b1f27; color: #fff; }
 .pb-inkbox .pb-gift:focus-visible { outline: 2px solid #1b1f27; outline-offset: 2px; }
 .pb-tiercmp { position: absolute; z-index: 3; width: min(420px, 92%); padding: 16px 18px 18px; border: 1px solid #e3e5e9; border-radius: 14px; background: #fff; box-shadow: 0 10px 30px rgba(27,31,39,.14); text-align: left; color: #1f2328; cursor: default; }
 .pb-tiercmp header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -3956,3 +3956,5 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .pb-tiercmp li b { font-size: 17px; font-weight: 700; white-space: nowrap; }
 .pb-tiercmp li small { font-size: 12px; color: #b0465b; font-weight: 600; white-space: nowrap; }
 .pb-tiercmp li em { margin-top: -2px; font-style: normal; font-size: 12px; font-weight: 600; color: #b0465b; }
+.pb-edit.is-quiet { width: 32px; height: 32px; padding: 0; justify-content: center; border-color: transparent; background: transparent; color: #9aa0a8; }
+.pb-edit.is-quiet:hover { color: #1b1f27; background: #f1f2f4; }

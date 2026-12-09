@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
-import { ChevronLeft, Images, ChevronRight, Eraser, FolderInput, GripVertical, Minus, Pencil, PenLine, Plus, Printer, Trash2, Undo2, X } from 'lucide-react';
+import { Calculator, ChevronLeft, Images, ChevronRight, Eraser, FolderInput, GripVertical, Minus, Pencil, PenLine, Plus, Printer, Trash2, Undo2, X } from 'lucide-react';
 import { INK_COLORS, InkLayer, NOTE_W, type InkTool, type Stroke } from './StudyInk';
 import { createPortal } from 'react-dom';
 import { KittyDialog } from './KittyDialog';
@@ -9,7 +9,7 @@ import { announceTrash, useTrashChange } from '../trash';
 import { ProgramCompare, ProgramEditor, emptyPrograms, loadPrograms, sendPrograms, type ProgramData } from './PriceProgramCompare';
 import { initialPriceFiles, type PriceFiles, type PriceFolder, type PriceImage } from '../priceFiles';
 import { TIERS, tierPrices, spotsFor, type PriceSpot, type SpotSheet } from '../priceTier';
-import { manwon } from '../eventCompare';
+import { manwon, tierExcluded } from '../eventCompare';
 
 // 가격표(2026-11-21 사용자가 다른 앱 화면으로 지정 — 폴더·썸네일을 눌러 여는 방식 대신 '탭에서 바로 넘겨 보기'):
 // 맨 위 카테고리 탭(이름 + 장수) → 고른 탭의 가격표가 화면 가득, 좌우로 밀거나 ‹ › 로 넘김, 아래 점 + 'N / M'.
@@ -139,10 +139,10 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   const weeksNames = mode === 'compare' ? compareNames : images[page] ? [images[page].name] : [];
   const weeksHere = weeksOnly(weeks, weeksCat, weeksNames);
   const pics = picGroups(weeksFor(allPics, weeksCat), weeksCat);
-  const canPics = pics.length > 0 || (files.authenticated && !!weeksCat);
+  const canPics = pics.length > 0; // 빈 '설명 그림' 버튼(추가용)은 환자 화면에 안 보이게 — 추가는 [편집] 안에서
   const go = (n: number) => current && setPages(p => ({ ...p, [pageKey]: Math.max(0, Math.min(images.length - 1, n)) }));
   // 가격 옆 선물 카드 자리(선결제권 적용가 비교)
-  const hereSpots: PriceSpot[] = current && images[page] ? spotsFor(spotSheets, current.name, images[page].name) : [];
+  const hereSpots: PriceSpot[] = current && images[page] ? spotsFor(spotSheets, current.name, images[page].name).filter(sp => !tierExcluded({ category: current.name, name: sp.label })) : []; // 할인 제외 상품(이벤트가·제모 패키지·리프팅 고객가)은 아이콘 없음
 
   const run = async (job: () => Promise<PriceFiles>, done = '') => {
     setPending(true); setError(''); setNotice('');
@@ -307,7 +307,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
         <button type="button" aria-pressed={mode === 'one'} onClick={() => setMode('one')}>한 장</button>
         <button type="button" aria-pressed={mode === 'compare'} onClick={() => setMode('compare')}>프로그램 비교</button>
         <button type="button" aria-pressed={mode === 'print'} onClick={() => setMode('print')}>순서지</button></div>}
-      {mode !== 'one' && !editing ? null : files.authenticated ? <button type="button" className={`pb-edit${editing ? ' is-on' : ''}`} onClick={() => { setEditing(v => !v); setError(''); setNotice(''); }}>{editing ? '완료' : '편집'}</button>
+      {mode !== 'one' && !editing ? null : files.authenticated ? <button type="button" className={`pb-edit${editing ? ' is-on' : ' is-quiet'}`} aria-label={editing ? '완료' : '편집'} title={editing ? undefined : '편집'} onClick={() => { setEditing(v => !v); setError(''); setNotice(''); }}>{editing ? '완료' : <Pencil size={15} />}</button>
         : <a className="pb-edit" href="/signin-with-chatgpt?return_to=%2F" target="_top">로그인</a>}
     </header>
     {(error || notice) && <p className={`pb-msg${error ? ' is-error' : ''}`} role={error ? 'alert' : 'status'}>{error || notice}{pending && <SavingMark />}</p>}
@@ -317,6 +317,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
         <button type="button" disabled={pending} onClick={() => void removeFolder(current)}><Trash2 size={14} />탭 삭제</button>
         <button type="button" disabled={pending} onClick={() => pick('application/json,.json', f => void importBundle(f))}><FolderInput size={14} />묶음 파일로 넣기</button>
         <button type="button" disabled={pending} onClick={() => pick('application/json,.json', f => void importPrograms(f))}><FolderInput size={14} />프로그램 파일로 넣기</button>
+        <button type="button" disabled={pending} onClick={() => setPicsOpen(true)}><Images size={14} />설명 그림</button>
       </div>}
       {ordered.map(image => <div key={image.id} className={`pb-row${drag?.id === image.id ? ' is-drag' : ''}`}>
         <button type="button" className="pb-grip" aria-label={`${image.name} 순서 옮기기`} style={{ touchAction: 'none' }}
@@ -336,7 +337,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
       : images.length ? <Pager key={pageKey} images={images} page={page} tall={tall} onPage={go} label={current?.name ?? ''} spots={hereSpots} onPics={canPics ? () => setPicsOpen(true) : undefined} />
         : <div className="pb-empty">{loading ? <LoadingBox label="가격표 불러오는 중…" /> : '가격표 없음'}</div>}
     {weeksOpen && <WeeksView label={weeksCat} images={weeksFrom ? weeksOnly(weeks, weeksCat, weeksFrom) : weeksHere} tall={tall} canEdit={files.authenticated} pending={pending} onAdd={addWeeks} onRemove={image => void removeWeeks(image)} onClose={() => { setWeeksOpen(false); setWeeksFrom(null); }} />}
-    {picsOpen && <PicsView label={weeksCat} groups={pics} start={picStart(pics, weeksNames)} tall={tall} canEdit={files.authenticated} pending={pending} onAdd={addPics} onRemove={image => void removePics(image)} onClose={() => setPicsOpen(false)} />}
+    {picsOpen && <PicsView label={weeksCat} groups={pics} start={picStart(pics, weeksNames)} tall={tall} canEdit={files.authenticated && editing} pending={pending} onAdd={addPics} onRemove={image => void removePics(image)} onClose={() => setPicsOpen(false)} />}
     <input ref={picker} type="file" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) pickFor.current?.(f); }} />
     {dialog && <KittyDialog title={dialog.type === 'folder' ? (dialog.folder ? '탭 이름' : '새 탭') : dialog.type === 'add' ? (dialog.folderId ? (dialog.folderId === weeksFolder?.id ? '주차 그림 추가' : dialog.folderId === picsFolder?.id ? '설명 그림 추가' : '순서지 추가') : '가격표 추가') : '가격표 이름'} onClose={() => !pending && setDialog(null)} busy={pending}>
       <form onSubmit={e => { e.preventDefault(); void saveDialog(); }}>
@@ -411,7 +412,7 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [] 
         <img key={image.id + String(tall)} src={src} alt={image.name} draggable={false}
           onLoad={e => { const im = e.currentTarget; if (im.naturalWidth) setRatio(im.naturalHeight / im.naturalWidth); }} />
         {!tool && spots.map((sp, i) => <button key={i} type="button" className={`pb-gift${spotOpen === i ? ' is-on' : ''}`} aria-label={`${sp.label} 선결제권 적용가`} aria-expanded={spotOpen === i}
-          style={{ left: `calc(${(sp.x + (sp.dx ?? 0)) * 100}% + 0.4%)`, top: `${(sp.y + (sp.dy ?? 0)) * 100}%` }} onPointerDown={stop} onPointerUp={stop} onClick={() => setSpotOpen(v => v === i ? -1 : i)}><img src="/gift-card.png" alt="" draggable={false} /></button>)}
+          style={{ left: `calc(${(sp.x + (sp.dx ?? 0)) * 100}% + 0.4%)`, top: `${(sp.y + (sp.dy ?? 0)) * 100}%` }} onPointerDown={stop} onPointerUp={stop} onClick={() => setSpotOpen(v => v === i ? -1 : i)}><Calculator size={15} strokeWidth={1.8} /></button>)}
         {!tool && spots[spotOpen] && <TierCompare spot={spots[spotOpen]} onClose={() => setSpotOpen(-1)} />}
         {full && (tool || ink.length > 0) && <InkLayer strokes={ink} tool={tool} onChange={setInk} scroller={() => stage.current} vb={[NOTE_W, Math.round(NOTE_W * ratio)]} />}
       </div>

@@ -5,7 +5,7 @@ import { askConfirm } from './AlertDialog';
 import { SavingMark } from './Feedback';
 import { ListPicker, ProgramPicker } from './ProgramPicker';
 import { LIFT_DEV, boostDesc, compareRows, type Cell, type CompareRow } from '../programCompare';
-import { EVENT_CAT, PREPAID_CAT, HIDDEN, TIERS, eventGroups, includeOnly, liveEvents, manwon, rowDiff, sameAll, tierPrice } from '../eventCompare';
+import { EVENT_CAT, PREPAID_CAT, HIDDEN, TIERS, eventGroups, includeOnly, liveEvents, manwon, rowDiff, sameAll, tierExcluded, tierPriceFor } from '../eventCompare';
 import { prepaidDiscountRates, type PrepaidTier } from '../prepaid';
 import { LENTIGO_ID, PICO_ROW, addonPair, lentigoCount, lentigoProgram, lentigoSizes, lentigoTotal, picoQty, withLentigo, withPicoRow } from '../lentigoCompare';
 
@@ -202,7 +202,8 @@ function EventCompare({ programs, lines, onData, cats, onCat }: { programs: Prog
   const a = o?.program, b0 = others.find(p => p.id === pid) ?? others[0];
   const bx = b0?.category === '리프팅' ? boosters.find(q => q.id === bst) : undefined;
   const b = b0 && bx ? { ...b0, items: [...(b0.items ?? []), ...(bx.items ?? [])] } as Program : b0;
-  const bPrice = b0?.price == null ? null : (tier ? (tierPrice(b0.price, tier) ?? 0) : b0.price) + (bx?.price ?? 0);
+  const bOff = !!tier && tierExcluded(b0);
+  const bPrice = b0?.price == null ? null : (tierPriceFor(b0, tier) ?? 0) + (bx?.price ?? 0);
   const bList = b0?.price == null ? null : b0.price + (bx?.price ?? 0);
   const base0 = g?.options[0]?.program.price ?? null;
   const optText = (x: { label: string; program: Program }, k: number) => `${x.label || '기본'}${k === 0 ? (g!.options.some(y => y.program.price !== base0) ? ' · 기본' : '') : x.program.price != null && base0 != null && x.program.price !== base0 ? ` · ${x.program.price > base0 ? '+' : '−'}${won(Math.abs(x.program.price - base0))}` : ''}`;
@@ -233,7 +234,7 @@ function EventCompare({ programs, lines, onData, cats, onCat }: { programs: Prog
           {docSplit(b0?.name)[1] ? <small className="pcz-doc">{docSplit(b0?.name)[1]}</small> : null}
           {bx ? <small className="pcz-boostname">+ {boostName(bx)}</small> : null}</div>
           <div className="pcz-tiers" role="group" aria-label="선결제권">{([0, ...TIERS] as (PrepaidTier | 0)[]).map(t => <button key={t} type="button" aria-pressed={tier === t} className={tier === t ? 'is-on' : undefined} onClick={() => setTier(t)}>{t ? `${t}만` : '정가'}</button>)}</div>
-          <div className="pcz-price"><strong>{won(bPrice)}</strong><small>{tier && bList != null ? `정가 ${won(bList)} · ` : ''}부가세 포함</small></div>
+          <div className="pcz-price"><strong>{won(bPrice)}</strong><small>{bOff ? '선결제권 할인 제외 · ' : tier && bList != null ? `정가 ${won(bList)} · ` : ''}부가세 포함</small></div>
         </div>
       </div>
       {(a?.items?.length || b?.items?.length) ? <section className="pcz-box">
@@ -276,10 +277,10 @@ function PrepaidCompare({ programs, cats, onCat }: { programs: Program[]; cats: 
           <div className="pcz-namebox"><ProgramPicker label="프로그램 2" value={b?.id ?? ''} onChange={v => setPick(p => [p[0] || (a?.id ?? ''), v])} show={svName} options={popts}><b>{nameView(docSplit(b?.name)[0])}</b></ProgramPicker>
           {docSplit(b?.name)[1] ? <small className="pcz-doc">{docSplit(b?.name)[1]}</small> : null}</div>
           <div className="pcz-tiers" role="group" aria-label="선결제권">{TIERS.map(t => <button key={t} type="button" aria-pressed={tier === t} className={tier === t ? 'is-on' : undefined} onClick={() => setTier(t)}>{t}만</button>)}</div>
-          <div className="pcz-price"><strong>{won(tierPrice(b?.price ?? null, tier))}</strong><small>부가세 포함</small></div>
+          <div className="pcz-price"><strong>{won(tierPriceFor(b, tier))}</strong><small>{tierExcluded(b) ? '선결제권 할인 제외 · ' : ''}부가세 포함</small></div>
         </div>
         <div className="pcz-pre-note" />
-        <div className="pcz-pre-note"><b>{tier}만원 선결제 시</b> : {won(tierPrice(b?.price ?? null, tier))} ({prepaidDiscountRates[tier]}% 할인)</div>
+        <div className="pcz-pre-note"><b>{tier}만원 선결제 시</b> : {won(tierPriceFor(b, tier))} ({tierExcluded(b) ? '할인 제외' : `${prepaidDiscountRates[tier]}% 할인`})</div>
       </div>}
     </div>
   </div>;
