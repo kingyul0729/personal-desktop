@@ -21,9 +21,9 @@ export function tierMatch<T extends Named>(list: T[], cat: string, name: string)
   return best;
 }
 
-// 선결제권 적용가 비교(2026-12-09 사용자 그림): 정가 가격표의 가격 옆 선물 카드 → 300·400·500만원권 금액과 절감액.
+// 선결제권 적용가 비교(2026-12-09 사용자): 정가 가격표의 가격 글자 상자(숫자 + '만원', 그림 비율) 전체가 터치 영역 → 300·400·500만원권 금액과 절감액.
 // 할인은 선결제권과 같은 prepaidDiscountRates(정가에서 한 번, 원 단위 반올림 — 선결제 가격표 PDF 숫자와 같음).
-export type PriceSpot = { x: number; y: number; price: number; label: string; dx?: number; dy?: number };
+export type PriceSpot = { x0: number; y0: number; x1: number; y1: number; price: number; label: string };
 export type SpotSheet = { folder: string; name: string; spots: PriceSpot[] };
 export function tierPrices(price: number) {
   return TIERS.map(t => { const rate = prepaidDiscountRates[Number(t) as PrepaidTier]; const won = Math.round(price * (1 - rate / 100)); return { t, won, save: price - won, rate }; });

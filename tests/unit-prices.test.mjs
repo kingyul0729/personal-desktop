@@ -21,10 +21,12 @@ test('user 11-29 단가표: 파일로 넣으면 통째로 바뀌고 금액순, �
 
 test('user 12-09: 선결제가 위치 파일 — 비율 좌표·정가(원)·이름만, 틀린 줄이 있으면 통째로 거절', async () => {
   const { cleanPriceSpots } = await import('../worker/unitPrices.js');
-  const ok = cleanPriceSpots([{ folder: '색소', name: '스페셜 토닝 01', spots: [{ x: 0.92, y: 0.165, price: 1320000, label: '스페셜 토닝 01' }, { x: 0.49, y: 0.76, price: 220000, label: '양측', dx: -0.03, dy: -0.03 }] }]);
+  const ok = cleanPriceSpots([{ folder: '색소', name: '스페셜 토닝 01', spots: [{ x0: 0.8202, y0: 0.1236, x1: 0.92, y1: 0.1907, price: 1320000, label: '스페셜 토닝 01' }, { x: 0.49, y: 0.76, price: 220000, label: '양측' }] }]);
   assert.equal(ok.length, 1);
-  assert.deepEqual(ok[0].spots[1], { x: 0.49, y: 0.76, price: 220000, label: '양측', dx: -0.03, dy: -0.03 });
+  assert.deepEqual(ok[0].spots[0], { x0: 0.8202, y0: 0.1236, x1: 0.92, y1: 0.1907, price: 1320000, label: '스페셜 토닝 01' });
+  assert.deepEqual(ok[0].spots[1], { x0: 0.4, y0: 0.727, x1: 0.49, y1: 0.793, price: 220000, label: '양측' }); // 예전 점 파일 → 상자
   assert.equal(cleanPriceSpots([{ folder: '색소', name: 'a', spots: [{ x: 1.4, y: 0.1, price: 1, label: 'x' }] }]), null);
+  assert.equal(cleanPriceSpots([{ folder: '색소', name: 'a', spots: [{ x0: 0.5, y0: 0.1, x1: 0.4, y1: 0.2, price: 1, label: 'x' }] }]), null); // 뒤집힌 상자
   assert.equal(cleanPriceSpots([{ folder: '색소', name: 'a', spots: [{ x: 0.4, y: 0.1, price: 99.5, label: 'x' }] }]), null);
   assert.equal(cleanPriceSpots([{ folder: '색소', name: 'a', spots: [] }]), null);
 });

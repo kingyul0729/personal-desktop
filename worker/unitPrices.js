@@ -27,10 +27,22 @@ export function cleanDiscAmounts(raw) {
   for (const v of raw) { const n = num(v); if (n === null) return null; if (!out.includes(n)) out.push(n); }
   return out;
 }
-// 선결제가 위치(2026-12-09 사용자 그림 '할인가 바로 옆 선물 카드 아이콘'): 가격표 그림마다 가격 자리(그림 폭·높이 비율 x = 가격 글자 오른쪽 끝,
-// y = 가운데)와 정가(원)·이름 — 그림이라 위치를 알 수 없어 Claude가 가격표 PDF에서 뽑은 파일을 올림. 같은 표 id 3, 올리면 통째로 바뀜.
+// 선결제가 위치(2026-12-09 사용자): 가격표 그림마다 가격 글자 상자(숫자 + '만원' 전체, 그림 폭·높이 비율 x0·y0·x1·y1)와 정가(원)·이름 —
+// 그림이라 위치를 알 수 없어 Claude가 가격표 PDF에서 뽑은 파일을 올림. 그 상자 전체가 투명한 터치 영역(같은 날 사용자 '가격 숫자와 만원 단위 전체를
+// 하나의 터치 영역으로'). 예전 파일의 점 {x, y}(글자 오른쪽 끝·가운데)는 그 왼쪽 가격 폭만큼의 상자로 바꿔 받음. 같은 표 id 3, 올리면 통째로 바뀜.
 const rel = v => { const n = Number(v); return Number.isFinite(n) && n >= 0 && n <= 1 ? Math.round(n * 10000) / 10000 : null; };
 const text = (v, max) => typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim() : null;
+function spotBox(p) {
+  if (p?.x0 != null || p?.x1 != null) {
+    const x0 = rel(p.x0), y0 = rel(p.y0), x1 = rel(p.x1), y1 = rel(p.y1);
+    if ([x0, y0, x1, y1].includes(null) || x1 - x0 < 0.005 || y1 - y0 < 0.005 || x1 - x0 > 0.5 || y1 - y0 > 0.3) return null;
+    return { x0, y0, x1, y1 };
+  }
+  const x = rel(p?.x), y = rel(p?.y);
+  if (x === null || y === null) return null;
+  const r = n => Math.round(n * 10000) / 10000;
+  return { x0: r(Math.max(0, x - 0.09)), y0: r(Math.max(0, y - 0.033)), x1: x, y1: r(Math.min(1, y + 0.033)) };
+}
 export function cleanPriceSpots(raw) {
   if (!Array.isArray(raw) || raw.length > 300) return null;
   const sheets = [];
@@ -39,13 +51,9 @@ export function cleanPriceSpots(raw) {
     if (!folder || !name || !Array.isArray(s.spots) || !s.spots.length || s.spots.length > 30) return null;
     const spots = [];
     for (const p of s.spots) {
-      const x = rel(p?.x), y = rel(p?.y), price = Number(p?.price), label = text(p?.label, 100);
-      if (x === null || y === null || !label || !Number.isInteger(price) || price <= 0 || price > 100000000) return null;
-      // 줄이 붙어 있어 옆자리가 없는 가격은 아이콘을 위로 비켜 둠(dx·dy = 그림 비율, 선택)
-      const off = v => { const n = Number(v); return v == null ? 0 : Number.isFinite(n) && Math.abs(n) <= 0.2 ? Math.round(n * 10000) / 10000 : null; };
-      const dx = off(p.dx), dy = off(p.dy);
-      if (dx === null || dy === null) return null;
-      spots.push({ x, y, price, label, ...(dx ? { dx } : {}), ...(dy ? { dy } : {}) });
+      const box = spotBox(p), price = Number(p?.price), label = text(p?.label, 100);
+      if (!box || !label || !Number.isInteger(price) || price <= 0 || price > 100000000) return null;
+      spots.push({ ...box, price, label });
     }
     if (sheets.some(o => o.folder === folder && o.name === name)) return null;
     sheets.push({ folder, name, spots });

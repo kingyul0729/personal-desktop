@@ -411,8 +411,8 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [] 
       <div className="pb-inkbox" style={zoom > 1 ? { width: `${zoom * 100}%` } : { transform: dx ? `translateX(${dx}px)` : undefined }}>
         <img key={image.id + String(tall)} src={src} alt={image.name} draggable={false}
           onLoad={e => { const im = e.currentTarget; if (im.naturalWidth) setRatio(im.naturalHeight / im.naturalWidth); }} />
-        {!tool && spots.map((sp, i) => <button key={i} type="button" className={`pb-gift${spotOpen === i ? ' is-on' : ''}`} aria-label={`${sp.label} 선결제권 적용가`} aria-expanded={spotOpen === i}
-          style={{ left: `calc(${(sp.x + (sp.dx ?? 0)) * 100}% + 0.4%)`, top: `${(sp.y + (sp.dy ?? 0)) * 100}%` }} onPointerDown={stop} onPointerUp={stop} onClick={() => setSpotOpen(v => v === i ? -1 : i)}><Calculator size={15} strokeWidth={1.8} /></button>)}
+        {!tool && spots.map((sp, i) => <button key={i} type="button" className={`pb-spot${spotOpen === i ? ' is-on' : ''}`} aria-label={`${sp.label} ${manwon(sp.price)} 선결제권 적용가`} aria-expanded={spotOpen === i}
+          style={{ left: `${sp.x0 * 100}%`, top: `${sp.y0 * 100}%`, width: `${(sp.x1 - sp.x0) * 100}%`, height: `${(sp.y1 - sp.y0) * 100}%` }} onPointerDown={stop} onPointerUp={stop} onClick={() => setSpotOpen(v => v === i ? -1 : i)}><Calculator strokeWidth={1.6} aria-hidden /></button>)}
         {!tool && spots[spotOpen] && <TierCompare spot={spots[spotOpen]} onClose={() => setSpotOpen(-1)} />}
         {full && (tool || ink.length > 0) && <InkLayer strokes={ink} tool={tool} onChange={setInk} scroller={() => stage.current} vb={[NOTE_W, Math.round(NOTE_W * ratio)]} />}
       </div>
@@ -441,10 +441,11 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [] 
 }
 
 const stop = (e: RPointerEvent) => e.stopPropagation();
-// 선결제권 적용가 비교(2026-12-09 사용자 그림): 가격 옆 선물 카드를 누르면 그 자리에 작은 창 — 일반 결제 + 300·400·500만원권 금액과 절감액
+// 선결제권 적용가 비교(2026-12-09 사용자): 가격 글자 상자(숫자 + '만원') 전체를 누르면 그 가격 바로 아래(아래 자리가 모자라면 위)에 작은 창 —
+// 일반 결제 + 300·400·500만원권 금액과 절감액. 상자는 그림 비율이라 확대·회전에도 가격에 붙어 있음.
 function TierCompare({ spot, onClose }: { spot: PriceSpot; onClose: () => void }) {
-  const below = spot.y < 0.62, right = spot.x > 0.5;
-  const style: CSSProperties = { ...(below ? { top: `calc(${spot.y * 100}% + 24px)` } : { bottom: `calc(${(1 - spot.y) * 100}% + 24px)` }), ...(right ? { right: '4%' } : { left: '4%' }) };
+  const below = spot.y1 < 0.62, right = (spot.x0 + spot.x1) / 2 > 0.5;
+  const style: CSSProperties = { ...(below ? { top: `calc(${spot.y1 * 100}% + 6px)` } : { bottom: `calc(${(1 - spot.y0) * 100}% + 6px)` }), ...(right ? { right: `max(2%, ${(1 - spot.x1) * 100}%)` } : { left: `max(2%, ${spot.x0 * 100}%)` }) };
   return <div className="pb-tiercmp" role="dialog" aria-label="선결제권 적용가 비교" style={style} onPointerDown={stop} onPointerUp={stop}>
     <header><b>선결제권 적용가 비교</b><button type="button" aria-label="닫기" onClick={onClose}><X size={18} /></button></header>
     <p className="pb-tiercmp-sub">{spot.label} · 시술 구성 동일</p>
