@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { CalendarDays, ChevronLeft, Images, ChevronRight, Eraser, FolderInput, GripVertical, Minus, Pencil, PenLine, Plus, Printer, Ticket, Trash2, Undo2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
+import { CalendarDays, ChevronDown, ChevronLeft, Images, ChevronRight, Eraser, FolderInput, GripVertical, Minus, Pencil, PenLine, Plus, Printer, Trash2, Undo2, X } from 'lucide-react';
 import { INK_COLORS, InkLayer, NOTE_W, type InkTool, type Stroke } from './StudyInk';
 import { createPortal } from 'react-dom';
 import { KittyDialog } from './KittyDialog';
@@ -8,7 +8,9 @@ import { LoadingBox, SavingMark } from './Feedback';
 import { announceTrash, useTrashChange } from '../trash';
 import { ProgramCompare, ProgramEditor, emptyPrograms, loadPrograms, sendPrograms, type ProgramData } from './PriceProgramCompare';
 import { initialPriceFiles, type PriceFiles, type PriceFolder, type PriceImage } from '../priceFiles';
-import { TIERS, tierMatch, type Tier } from '../priceTier';
+import { TIERS, tierMatch, tierPrices, spotsFor, type Tier, type PriceSpot, type SpotSheet } from '../priceTier';
+import { manwon } from '../eventCompare';
+import { ListPicker } from './ProgramPicker';
 
 // 가격표(2026-11-21 사용자가 다른 앱 화면으로 지정 — 폴더·썸네일을 눌러 여는 방식 대신 '탭에서 바로 넘겨 보기'):
 // 맨 위 카테고리 탭(이름 + 장수) → 고른 탭의 가격표가 화면 가득, 좌우로 밀거나 ‹ › 로 넘김, 아래 점 + 'N / M'.
@@ -124,6 +126,9 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   const shownTier: Tier | '' = tier && tierLists[tier].length ? tier : '';
   const images = shownTier ? tierLists[shownTier] : baseImages;
   const [tierPeek, setTierPeek] = useState(false);
+  // 선결제가 위치(가격 옆 선물 카드) — 그림마다 가격 자리·정가, /api/unit-prices?kind=spots(코드에 금액 없음)
+  const [spotSheets, setSpotSheets] = useState<SpotSheet[]>([]);
+  useEffect(() => { fetch('/api/unit-prices?kind=spots', { cache: 'no-store' }).then(r => r.ok ? r.json() : { sheets: [] }).then(d => setSpotSheets(Array.isArray(d.sheets) ? d.sheets : []), () => undefined); }, []);
   const weeksCat = mode === 'compare' ? compareCat : current?.name ?? '';
   const weeks = weeksFor(allWeeks, weeksCat);
   const pageKey = `${current?.id ?? ''}${shownTier ? `:${shownTier}` : ''}`;
@@ -144,6 +149,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
     setTier(t);
   };
   // 정가 가격표에서 보는 장의 선결제가(300·400·500 중 짝이 있는 것만)
+  const hereSpots: PriceSpot[] = !shownTier && current && images[page] && !(tall && images[page].hasPortrait) ? spotsFor(spotSheets, current.name, images[page].name) : [];
   const peekGroups = !shownTier && current && images[page] ? TIERS.map(t => ({ t, m: tierMatch(tierLists[t], current.name, images[page].name) })).filter(x => x.m).map(x => ({ label: `${x.t} 선결제권`, images: [x.m!] })) : [];
 
   const run = async (job: () => Promise<PriceFiles>, done = '') => {
@@ -210,6 +216,12 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
     const toFile = (name: string, x: { type?: string; data: string }) => { const type = x.type || 'image/webp'; return new File([Uint8Array.from(atob(x.data), c => c.charCodeAt(0))], `${name}.${type.split('/')[1]}`, { type }); };
     try {
       const j = JSON.parse(await file.text());
+      if (j?.format === 'dachaeum-price-spots') { // 선결제가 위치 파일도 같은 버튼으로
+        const r = await fetch('/api/unit-prices?kind=spots', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(j) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || '선결제가 위치를 저장하지 못했습니다.');
+        setSpotSheets(d.sheets); setNotice(`선결제가 위치 ${d.sheets.length}장`); return;
+      }
       if (j?.format !== 'dachaeum-pricelist' || !Array.isArray(j.folders)) throw new Error('가격표 묶음 파일이 아니에요.');
       for (const f of j.folders as { name: string; images: { name: string; type: string; data: string; portrait?: { type: string; data: string } }[] }[]) {
         let folder = now.folders.find(x => x.name === f.name);
@@ -300,9 +312,9 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
       </nav>}
       {!editing && mode !== 'print' && canPics && <button type="button" className={`pb-weeks${pics.length ? '' : ' is-empty'}`} onClick={() => setPicsOpen(true)}><Images size={16} />설명 그림</button>}
       {!editing && mode !== 'print' && canWeeks && <button type="button" className={`pb-weeks${weeksHere.length ? '' : ' is-empty'}`} onClick={() => setWeeksOpen(true)}><CalendarDays size={16} />주차</button>}
-      {!editing && mode === 'one' && tierTabs.length > 0 && <div className="pb-modes pb-tiers" role="group" aria-label="가격 기준">
-        <button type="button" aria-pressed={!shownTier} onClick={() => pickTier('')}>정가</button>
-        {tierTabs.map(t => <button key={t} type="button" aria-pressed={shownTier === t} onClick={() => pickTier(t)}>{t}</button>)}</div>}
+      {!editing && mode === 'one' && tierTabs.length > 0 && <ListPicker className="pb-tier-pick" label="가격 기준" title="가격 기준" value={shownTier}
+        options={[{ value: '', label: '일반 가격표' }, ...tierTabs.map(t => ({ value: t, label: `${t}만원권` }))]} onChange={v => pickTier(v as Tier | '')}>
+        <span>{shownTier ? `${shownTier}만원권` : '일반 가격표'}</span><ChevronDown size={16} /></ListPicker>}
       {!editing && files.authenticated && <div className="pb-modes" role="group" aria-label="보기">
         <button type="button" aria-pressed={mode === 'one'} onClick={() => setMode('one')}>한 장</button>
         <button type="button" aria-pressed={mode === 'compare'} onClick={() => setMode('compare')}>프로그램 비교</button>
@@ -333,7 +345,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
     </div>
       : mode === 'compare' ? <ProgramCompare onCategory={(c, names) => { setCompareCat(c); setCompareNames(names); }} />
       : mode === 'print' ? <SheetPrint sheets={sheets} loading={loading} pending={pending} onAdd={addSheet} onRemove={image => void removeSheet(image)} />
-      : images.length ? <Pager key={pageKey} images={images} page={page} tall={tall} onPage={go} label={shownTier ? `${current?.name ?? ''} · ${shownTier} 선결제권` : current?.name ?? ''} onTier={peekGroups.length ? () => setTierPeek(true) : undefined} onWeeks={canWeeks ? names => { setWeeksFrom(names); setWeeksOpen(true); } : undefined} onPics={canPics ? () => setPicsOpen(true) : undefined} />
+      : images.length ? <Pager key={pageKey} images={images} page={page} tall={tall} onPage={go} label={shownTier ? `${current?.name ?? ''} · ${shownTier} 선결제권` : current?.name ?? ''} spots={hereSpots} onTier={peekGroups.length && !hereSpots.length ? () => setTierPeek(true) : undefined} onWeeks={canWeeks ? names => { setWeeksFrom(names); setWeeksOpen(true); } : undefined} onPics={canPics ? () => setPicsOpen(true) : undefined} />
         : <div className="pb-empty">{loading ? <LoadingBox label="가격표 불러오는 중…" /> : '가격표 없음'}</div>}
     {weeksOpen && <WeeksView label={weeksCat} images={weeksFrom ? weeksOnly(weeks, weeksCat, weeksFrom) : weeksHere} tall={tall} canEdit={files.authenticated} pending={pending} onAdd={addWeeks} onRemove={image => void removeWeeks(image)} onClose={() => { setWeeksOpen(false); setWeeksFrom(null); }} />}
     {tierPeek && peekGroups.length > 0 && <PicsView label="선결제권 가격" groups={peekGroups} start={0} tall={tall} canEdit={false} pending={false} onAdd={() => undefined} onRemove={() => undefined} onClose={() => setTierPeek(false)} />}
@@ -351,7 +363,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
 
 // 넘겨 보기(2026-11-22 사용자 화면대로, 가격표 색은 손대지 않고 틀만): 탭 아래에 한 장씩(비율 유지), 좌우로 밀거나 ‹ › 로 넘김, 아래 점 + 'N / M'.
 // 그림을 한 번 누르면 꽉 찬 화면(왼쪽 메뉴·탭 없이) — 위 오른쪽 '탭 N / M · − · + · 닫기', 양옆 ‹ ›, 한 번 탭 = 버튼 숨기기/보이기, 두 번 탭 = 2.5배.
-function Pager({ images, page, tall, onPage, label, onWeeks, onPics, onTier }: { images: PriceImage[]; page: number; tall: boolean; onPage: (n: number) => void; label: string; onWeeks?: (names: string[]) => void; onPics?: () => void; onTier?: () => void }) {
+function Pager({ images, page, tall, onPage, label, onWeeks, onPics, onTier, spots = [] }: { images: PriceImage[]; page: number; tall: boolean; onPage: (n: number) => void; label: string; onWeeks?: (names: string[]) => void; onPics?: () => void; onTier?: () => void; spots?: PriceSpot[] }) {
   const [full, setFull] = useState(false);
   const [controls, setControls] = useState(true);
   const [zoom, setZoom] = useState(1);
@@ -363,7 +375,8 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, onTier }: {
   const image = images[page];
   // 펜(2026-12-07 사용자 '가격표에 펜기능' — 꽉 찬 화면에서만, 상담 중에만: 저장 안 함, 장을 넘기거나 닫으면 지움)
   const [tool, setTool] = useState<InkTool | null>(null), [ink, setInk] = useState<Stroke[]>([]), [ratio, setRatio] = useState(1.414);
-  useEffect(() => { setZoom(1); setDx(0); setInk([]); }, [page, tall, full]);
+  const [spotOpen, setSpotOpen] = useState(-1);
+  useEffect(() => { setZoom(1); setDx(0); setInk([]); setSpotOpen(-1); }, [page, tall, full]);
   useEffect(() => { if (!full) setTool(null); }, [full]);
   // 꽉 찬 화면 = 기기 전체 화면도 함께(2026-12-07 사용자 '위 시계 줄조차 안 나왔으면' — 브라우저가 허락할 때만, 안 되면 그냥 앱 안 꽉 찬 화면)
   const openFull = () => { setControls(true); setFull(true); const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
@@ -408,6 +421,9 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, onTier }: {
       <div className="pb-inkbox" style={zoom > 1 ? { width: `${zoom * 100}%` } : { transform: dx ? `translateX(${dx}px)` : undefined }}>
         <img key={image.id + String(tall)} src={sideOf(image, tall)} alt={image.name} draggable={false}
           onLoad={e => { const im = e.currentTarget; if (im.naturalWidth) setRatio(im.naturalHeight / im.naturalWidth); }} />
+        {!tool && spots.map((sp, i) => <button key={i} type="button" className={`pb-gift${spotOpen === i ? ' is-on' : ''}`} aria-label={`${sp.label} 선결제권 적용가`} aria-expanded={spotOpen === i}
+          style={{ left: `calc(${(sp.x + (sp.dx ?? 0)) * 100}% + 0.4%)`, top: `${(sp.y + (sp.dy ?? 0)) * 100}%` }} onPointerDown={stop} onPointerUp={stop} onClick={() => setSpotOpen(v => v === i ? -1 : i)}><img src="/gift-card.png" alt="" draggable={false} /></button>)}
+        {!tool && spots[spotOpen] && <TierCompare spot={spots[spotOpen]} onClose={() => setSpotOpen(-1)} />}
         {full && (tool || ink.length > 0) && <InkLayer strokes={ink} tool={tool} onChange={setInk} scroller={() => stage.current} vb={[NOTE_W, Math.round(NOTE_W * ratio)]} />}
       </div>
     </div>
@@ -429,11 +445,24 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, onTier }: {
       {nav}
     </> : <>
       {nav}
-      {onTier && <button type="button" className="pb-tier-chip" onClick={onTier}><Ticket size={14} />선결제가</button>}
+      {onTier && <button type="button" className="pb-tier-chip" aria-label="선결제가" onClick={onTier}><img src="/gift-card.png" alt="" />선결제가</button>}
       <div className="pb-dots" aria-label={`${page + 1} / ${images.length}`}>{images.length <= 12 && images.map((x, i) => <button key={x.id} type="button" aria-label={x.name} className={i === page ? 'is-on' : ''} onClick={() => onPage(i)} />)}<span>{page + 1} / {images.length}</span></div>
     </>}
   </div>;
   return full ? <>{createPortal(body, document.body)}<div className="pb-view" /></> : body;
+}
+
+const stop = (e: RPointerEvent) => e.stopPropagation();
+// 선결제권 적용가 비교(2026-12-09 사용자 그림): 가격 옆 선물 카드를 누르면 그 자리에 작은 창 — 일반 결제 + 300·400·500만원권 금액과 절감액
+function TierCompare({ spot, onClose }: { spot: PriceSpot; onClose: () => void }) {
+  const below = spot.y < 0.62, right = spot.x > 0.5;
+  const style: CSSProperties = { ...(below ? { top: `calc(${spot.y * 100}% + 24px)` } : { bottom: `calc(${(1 - spot.y) * 100}% + 24px)` }), ...(right ? { right: '4%' } : { left: '4%' }) };
+  return <div className="pb-tiercmp" role="dialog" aria-label="선결제권 적용가 비교" style={style} onPointerDown={stop} onPointerUp={stop}>
+    <header><b>선결제권 적용가 비교</b><button type="button" aria-label="닫기" onClick={onClose}><X size={18} /></button></header>
+    <p className="pb-tiercmp-sub">{spot.label} · 시술 구성 동일</p>
+    <div className="pb-tiercmp-base"><span>일반 결제</span><b>{manwon(spot.price)}</b></div>
+    <ul>{tierPrices(spot.price).map(x => <li key={x.t}><span>{x.t}만원권</span><b>{manwon(x.won)}</b><small>{manwon(x.save)} 절감</small></li>)}</ul>
+  </div>;
 }
 
 // 순서지 프린트(2026-11-27 사용자 '순서지 이미지를 프로그램에 맞게 프린트'): 그림을 고르면 그 그림만 A4 한 장 그대로 인쇄(화면의 다른 것은 인쇄 안 함)

@@ -18,3 +18,13 @@ test('user 11-29 단가표: 파일로 넣으면 통째로 바뀌고 금액순, �
   assert.equal((await call(e, 'POST', { format: 'dachaeum-unit-prices', rows: [{ unit: 15.4, p3: 0, p5: 5.5 }] })).status, 400);
   assert.equal((await call(e)).data.rows.length, 2);
 });
+
+test('user 12-09: 선결제가 위치 파일 — 비율 좌표·정가(원)·이름만, 틀린 줄이 있으면 통째로 거절', async () => {
+  const { cleanPriceSpots } = await import('../worker/unitPrices.js');
+  const ok = cleanPriceSpots([{ folder: '색소', name: '스페셜 토닝 01', spots: [{ x: 0.92, y: 0.165, price: 1320000, label: '스페셜 토닝 01' }, { x: 0.49, y: 0.76, price: 220000, label: '양측', dx: -0.03, dy: -0.03 }] }]);
+  assert.equal(ok.length, 1);
+  assert.deepEqual(ok[0].spots[1], { x: 0.49, y: 0.76, price: 220000, label: '양측', dx: -0.03, dy: -0.03 });
+  assert.equal(cleanPriceSpots([{ folder: '색소', name: 'a', spots: [{ x: 1.4, y: 0.1, price: 1, label: 'x' }] }]), null);
+  assert.equal(cleanPriceSpots([{ folder: '색소', name: 'a', spots: [{ x: 0.4, y: 0.1, price: 99.5, label: 'x' }] }]), null);
+  assert.equal(cleanPriceSpots([{ folder: '색소', name: 'a', spots: [] }]), null);
+});

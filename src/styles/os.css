@@ -3937,8 +3937,28 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 /* 카드 무이자 할부(2026-12-09 차트 문구 '카OK 무3') — 결제수단 아래 한 줄 */
 .pp-installments { margin-top: 8px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 
-/* 선결제권 가격표 전환(2026-12-09) — 위 줄 오른쪽 [정가][300][400][500], 정가 가격표 오른쪽 위 작은 '선결제가' 글자 버튼 */
-.pb-tiers { margin-left: auto; }
-.pb-tiers + .pb-modes { margin-left: 0; }
-.pb-tier-chip { position: absolute; z-index: 2; top: 10px; right: 14px; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px; border: 1px solid #e2e4e8; border-radius: 999px; background: rgba(255,255,255,.92); font: inherit; font-size: 13px; font-weight: 600; color: #4a4f57; cursor: pointer; }
+/* 선결제권 가격표 전환(2026-12-09) — 위 줄 오른쪽 '가격 기준' 고르기(일반 가격표 · 300·400·500만원권), 정가 가격표의 가격 옆 선물 카드 → 적용가 비교 창 */
+.pb-tier-pick { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 14px; border: 1px solid #dfe2e7; border-radius: 10px; background: #fff; font: inherit; font-size: 14px; font-weight: 600; color: #1f2328; cursor: pointer; white-space: nowrap; }
+.pb-tier-pick:hover { border-color: #b9bdc4; }
+.pb-tier-pick svg { color: #7d838b; }
+.pb-tier-pick + .pb-modes { margin-left: 0; }
+.pb-tier-chip { position: absolute; z-index: 2; top: 10px; right: 14px; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 8px; border: 1px solid #e2e4e8; border-radius: 999px; background: rgba(255,255,255,.94); font: inherit; font-size: 13px; font-weight: 600; color: #4a4f57; cursor: pointer; }
+.pb-tier-chip img { width: 28px; height: auto; }
 .pb-tier-chip:hover { border-color: #b9bdc4; }
+.pb-inkbox .pb-gift { position: absolute; z-index: 2; transform: translateY(-50%); width: clamp(24px, 3.4%, 40px); padding: 0; border: 0; background: none; cursor: pointer; line-height: 0; border-radius: 4px; transition: transform .12s ease; }
+.pb-inkbox .pb-gift img { width: 100%; height: auto; filter: drop-shadow(0 1px 1.5px rgba(60,40,40,.18)); }
+.pb-inkbox .pb-gift:hover, .pb-inkbox .pb-gift.is-on { transform: translateY(-50%) scale(1.08); }
+.pb-inkbox .pb-gift:focus-visible { outline: 2px solid #1b1f27; outline-offset: 2px; }
+.pb-tiercmp { position: absolute; z-index: 3; width: min(420px, 92%); padding: 16px 18px 18px; border: 1px solid #e3e5e9; border-radius: 14px; background: #fff; box-shadow: 0 10px 30px rgba(27,31,39,.14); text-align: left; color: #1f2328; cursor: default; }
+.pb-tiercmp header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pb-tiercmp header b { font-size: 16px; font-weight: 700; }
+.pb-tiercmp header button { display: grid; place-items: center; width: 32px; height: 32px; margin: -6px -8px -6px 0; border: 0; border-radius: 8px; background: none; color: #7d838b; cursor: pointer; }
+.pb-tiercmp header button:hover { background: #f3f4f6; }
+.pb-tiercmp-sub { margin: 4px 0 12px; font-size: 13px; color: #7d838b; word-break: keep-all; }
+.pb-tiercmp-base { display: flex; align-items: baseline; justify-content: space-between; padding: 10px 12px; border-radius: 10px; background: #f6f7f9; font-size: 14px; color: #4a4f57; }
+.pb-tiercmp-base b { font-size: 17px; color: #1f2328; }
+.pb-tiercmp ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.pb-tiercmp li { display: grid; gap: 4px; justify-items: center; padding: 12px 6px; border: 1px solid #e6e8ec; border-radius: 10px; text-align: center; }
+.pb-tiercmp li span { font-size: 13px; font-weight: 600; color: #4a4f57; }
+.pb-tiercmp li b { font-size: 17px; font-weight: 700; white-space: nowrap; }
+.pb-tiercmp li small { font-size: 12px; color: #b0465b; font-weight: 600; white-space: nowrap; }

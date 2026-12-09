@@ -1,6 +1,7 @@
 // 선결제권 가격표 짝 찾기(2026-12-09 사용자 '모든 카테고리 공통 가격표 전환'):
 // 숨은 탭 '선결제 300'·'선결제 400'·'선결제 500'의 그림 이름 = '탭 가격표 이름'(예 '색소 스페셜 토닝 01', '리프팅 올리지오 리프팅 (대표 원장님)').
 // 정가 가격표와는 이름 낱말이 가장 많이 겹치는 것끼리 짝(원장님이 다르면 짝 아님, '01'과 '1'은 같게, 하나도 안 겹치면 없음).
+import { prepaidDiscountRates, type PrepaidTier } from './prepaid.ts';
 export const TIERS = ['300', '400', '500'] as const;
 export type Tier = typeof TIERS[number];
 type Named = { name: string };
@@ -18,4 +19,17 @@ export function tierMatch<T extends Named>(list: T[], cat: string, name: string)
     if (score > top) { top = score; best = x; }
   }
   return best;
+}
+
+// 선결제권 적용가 비교(2026-12-09 사용자 그림): 정가 가격표의 가격 옆 선물 카드 → 300·400·500만원권 금액과 절감액.
+// 할인은 선결제권과 같은 prepaidDiscountRates(정가에서 한 번, 원 단위 반올림 — 선결제 가격표 PDF 숫자와 같음).
+export type PriceSpot = { x: number; y: number; price: number; label: string; dx?: number; dy?: number };
+export type SpotSheet = { folder: string; name: string; spots: PriceSpot[] };
+export function tierPrices(price: number) {
+  return TIERS.map(t => { const won = Math.round(price * (1 - prepaidDiscountRates[Number(t) as PrepaidTier] / 100)); return { t, won, save: price - won }; });
+}
+const norm = (s: string) => s.replace(/\s+/g, '').replace(/0(\d)/g, '$1');
+// 탭 이름 + 가격표 이름이 같은 그림의 가격 자리(띄어쓰기·'01'/'1' 무시)
+export function spotsFor(sheets: SpotSheet[], folder: string, name: string): PriceSpot[] {
+  return sheets.find(s => norm(s.folder) === norm(folder) && norm(s.name) === norm(name))?.spots ?? [];
 }

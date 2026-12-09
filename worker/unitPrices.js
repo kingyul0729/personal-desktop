@@ -27,10 +27,49 @@ export function cleanDiscAmounts(raw) {
   for (const v of raw) { const n = num(v); if (n === null) return null; if (!out.includes(n)) out.push(n); }
   return out;
 }
+// 선결제가 위치(2026-12-09 사용자 그림 '할인가 바로 옆 선물 카드 아이콘'): 가격표 그림마다 가격 자리(그림 폭·높이 비율 x = 가격 글자 오른쪽 끝,
+// y = 가운데)와 정가(원)·이름 — 그림이라 위치를 알 수 없어 Claude가 가격표 PDF에서 뽑은 파일을 올림. 같은 표 id 3, 올리면 통째로 바뀜.
+const rel = v => { const n = Number(v); return Number.isFinite(n) && n >= 0 && n <= 1 ? Math.round(n * 10000) / 10000 : null; };
+const text = (v, max) => typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim() : null;
+export function cleanPriceSpots(raw) {
+  if (!Array.isArray(raw) || raw.length > 300) return null;
+  const sheets = [];
+  for (const s of raw) {
+    const folder = text(s?.folder, 60), name = text(s?.name, 100);
+    if (!folder || !name || !Array.isArray(s.spots) || !s.spots.length || s.spots.length > 30) return null;
+    const spots = [];
+    for (const p of s.spots) {
+      const x = rel(p?.x), y = rel(p?.y), price = Number(p?.price), label = text(p?.label, 100);
+      if (x === null || y === null || !label || !Number.isInteger(price) || price <= 0 || price > 100000000) return null;
+      // 줄이 붙어 있어 옆자리가 없는 가격은 아이콘을 위로 비켜 둠(dx·dy = 그림 비율, 선택)
+      const off = v => { const n = Number(v); return v == null ? 0 : Number.isFinite(n) && Math.abs(n) <= 0.2 ? Math.round(n * 10000) / 10000 : null; };
+      const dx = off(p.dx), dy = off(p.dy);
+      if (dx === null || dy === null) return null;
+      spots.push({ x, y, price, label, ...(dx ? { dx } : {}), ...(dy ? { dy } : {}) });
+    }
+    if (sheets.some(o => o.folder === folder && o.name === name)) return null;
+    sheets.push({ folder, name, spots });
+  }
+  return sheets;
+}
 export async function handleUnitPrices(request, env, owner) {
   const db = env.INV_DB;
   if (!db) return json({ error: '저장소가 연결되지 않았습니다.' }, 503);
   await ensure(db);
+  if (new URL(request.url).searchParams.get('kind') === 'spots') {
+    if (request.method === 'GET') {
+      const row = await db.prepare('SELECT data FROM calc_unit_prices WHERE id = 3').first();
+      return json({ sheets: row ? JSON.parse(row.data) : [] });
+    }
+    if (request.method !== 'POST') return json({ error: '요청한 기능을 찾을 수 없습니다.' }, 404);
+    const body = await request.json().catch(() => null);
+    if (body?.format !== 'dachaeum-price-spots') return json({ error: '선결제가 위치 파일이 아닙니다.' }, 400);
+    const sheets = cleanPriceSpots(body.sheets);
+    if (!sheets) return json({ error: '가격 위치를 확인할 수 없습니다.' }, 400);
+    await db.prepare('INSERT INTO calc_unit_prices (id, data, updated_by, updated_at) VALUES (3, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_by = excluded.updated_by, updated_at = excluded.updated_at')
+      .bind(JSON.stringify(sheets), owner || null, Date.now()).run();
+    return json({ sheets });
+  }
   // 할인 적용가 탭의 자주 쓰는 금액(2026-11-29 사용자): 같은 표 id 2에 만원 목록 한 줄.
   if (new URL(request.url).searchParams.get('kind') === 'disc') {
     if (request.method === 'GET') {

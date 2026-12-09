@@ -15,3 +15,12 @@ test('user 12-09: 정가 가격표 이름으로 같은 시술의 선결제 가�
   // 반대로(선결제 → 정가)도 같은 규칙
   assert.equal(tierMatch([{ name: '스페셜 토닝 01' }, { name: '스페셜 토닝 02' }], '색소', '색소 스페셜 토닝 02')?.name, '스페셜 토닝 02');
 });
+
+test('user 12-09: 선결제권 적용가 = 정가에서 10·15·20% 한 번, 원 단위', async () => {
+  const { tierPrices, spotsFor } = await import('../src/app/priceTier.ts');
+  assert.deepEqual(tierPrices(1320000).map(x => [x.t, x.won, x.save]), [['300', 1188000, 132000], ['400', 1122000, 198000], ['500', 1056000, 264000]]);
+  assert.deepEqual(tierPrices(165000).map(x => x.won), [148500, 140250, 132000]);
+  const sheets = [{ folder: '색소', name: '스페셜 토닝 01', spots: [{ x: 0.9, y: 0.1, price: 1320000, label: '스페셜 토닝 01' }] }];
+  assert.equal(spotsFor(sheets, '색소', '스페셜 토닝 1').length, 1);
+  assert.equal(spotsFor(sheets, '홍조', '스페셜 토닝 01').length, 0);
+});
