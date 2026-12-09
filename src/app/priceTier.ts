@@ -1,0 +1,21 @@
+// 선결제권 가격표 짝 찾기(2026-12-09 사용자 '모든 카테고리 공통 가격표 전환'):
+// 숨은 탭 '선결제 300'·'선결제 400'·'선결제 500'의 그림 이름 = '탭 가격표 이름'(예 '색소 스페셜 토닝 01', '리프팅 올리지오 리프팅 (대표 원장님)').
+// 정가 가격표와는 이름 낱말이 가장 많이 겹치는 것끼리 짝(원장님이 다르면 짝 아님, '01'과 '1'은 같게, 하나도 안 겹치면 없음).
+export const TIERS = ['300', '400', '500'] as const;
+export type Tier = typeof TIERS[number];
+type Named = { name: string };
+const docOf = (s: string) => /부원장/.test(s) ? 'sub' : /대표/.test(s) ? 'main' : '';
+// 원장님 이름과 탭 이름(예 '리프팅')은 낱말 수에 넣지 않음 — 원장님은 따로 맞춰 봄
+const nameTokens = (s: string, cat: string) => s.split(/[\s·+&()\[\]•,]+/).filter(t => t && !/원장/.test(t) && t !== cat).map(t => t.replace(/^0(\d)/, '$1'));
+const strip = (name: string, cat: string) => name.startsWith(`${cat} `) ? name.slice(cat.length + 1) : name;
+export function tierMatch<T extends Named>(list: T[], cat: string, name: string): T | undefined {
+  const want = nameTokens(strip(name, cat), cat), wd = docOf(name);
+  let best: T | undefined, top = 0;
+  for (const x of list) {
+    const title = strip(x.name, cat), xd = docOf(title);
+    if (wd && xd && wd !== xd) continue;
+    const have = new Set(nameTokens(title, cat)), score = want.filter(t => have.has(t)).length;
+    if (score > top) { top = score; best = x; }
+  }
+  return best;
+}
