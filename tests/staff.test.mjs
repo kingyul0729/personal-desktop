@@ -250,6 +250,9 @@ test('booking sheet: import, mark, cancel, same-day rows and a separate summary 
   await call(e, '/api/staff/attendance', { method: 'POST', body: { staff_id: 3, work_date: '2026-11-10', attendance: '휴무' } });
   day = (await call(e, '/api/staff/book?date=2026-11-10')).data;
   assert.deepEqual(day.working.sort(), [1, 2]);
+  // user 12-10: 상담인 사람도 관리담당으로 고를 수 있음(지정 환자) — 성과 계산은 풀상담 규칙 그대로
+  await call(e, '/api/staff/attendance', { method: 'POST', body: { staff_id: 3, work_date: '2026-11-11', attendance: '상담' } });
+  assert.deepEqual((await call(e, '/api/staff/book?date=2026-11-11')).data.working, [3]);
   const [a, b, c] = day.rows;
   const up = (body) => call(e, '/api/staff/book/update', { method: 'POST', body });
   assert.deepEqual((await up({ id: a.id, staff_id: 2, care: ['히알', 'M'] })).data.row.care, ['M', '히알']); // 여러 개, 정해진 순서로

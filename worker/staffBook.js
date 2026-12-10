@@ -9,7 +9,9 @@ export const BOOK_SCHEMA = [
 ];
 export const BOOK_KINDS = ['book', 'day_book', 'day_care']; // 예약 · 당일예약 · 신환
 export const BOOK_CARE = ['S', '아토S', 'M', '더마', '히알', 'X']; // X = 팩 같은 진료 뒷관리 없음
-const WORKING = `(a.attendance = '정상근무' OR (a.attendance = '기타' AND a.etc_type = 'time'))`;
+// 관리담당 목록 = 그날 나온 사람: 정상근무·출퇴근 기타 + 상담(2026-12-10 사용자 '상담하는 날에도 지정이 있어 내 이름이 있어야' — 고를 수만 있고,
+// 풀상담일 성과 제외 규칙은 bookSync 그대로라 계산에는 안 들어감)
+const WORKING = `(a.attendance IN ('정상근무', '상담') OR (a.attendance = '기타' AND a.etc_type = 'time'))`;
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const bad = msg => json({ error: msg }, 400);
