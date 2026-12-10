@@ -3987,3 +3987,63 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .pcs-grid > .pcs-row.is-none > span { color: #c3c6cc; }
 .pcs-row .pcs-hl, .pcs-row small.pcs-hl, .pcs-row > b.pcs-hl { color: var(--pc-hl); font-weight: 800; }
 @container sfw (max-width: 520px) { .pcs-grid > .pcs-side:nth-child(1) { margin-right: 10px; } .pcs-grid > .pcs-side:nth-child(2) { margin-left: 10px; } .pcs-grid > .pcs-row.pcs-a { padding-right: 10px; } .pcs-grid > .pcs-row.pcs-b { padding-left: 10px; } }
+
+/* 프로그램 비교 색(2026-12-11 사용자 01 — 레이아웃·글자 크기 그대로, 배경과 카드 구분만): 배경 #F6F6F5 · 카드 #FFF + 테두리 #DCE0E5 · 안 선 #EAECF0 ·
+   시술 구성 머리 #F0F1F3 · 제목·가격 #20252D · 보조 #737B87 · 차이·할인 강조 #D63829, 그림자·그라데이션 없음 */
+.pc-wrap:has(> .pcz) { background: #F6F6F5; }
+.pc-wrap .pcz { --pc-hl: #D63829; }
+.pc-wrap .pcz .pcz-card, .pc-wrap .pcz .pcz-box { background: #fff; border-color: #DCE0E5; box-shadow: none; }
+.pc-wrap .pcz .pcz-price, .pc-wrap .pcz .pcz-head { border-color: #EAECF0; }
+.pc-wrap .pcz .pcs-grid > .pcs-row { border-bottom-color: #EAECF0; }
+.pc-wrap .pcz .pcs-grid > .pcs-row.pcs-a, .pc-wrap .pcz .pcz-desc2 > div + div { border-color: #EAECF0; }
+.pc-wrap .pcz .pcs-side { background: #F0F1F3; }
+.pc-wrap .pcz .pcz-title h3, .pc-wrap .pcz .pcz-price strong, .pc-wrap .pcz .pcz-pick b, .pc-wrap .pcz .pcz-head h4 { color: #20252D; }
+.pc-wrap .pcz .pcz-title small, .pc-wrap .pcz .pcz-price small, .pc-wrap .pcz .pcz-kind, .pc-wrap .pcz .pcz-doc, .pc-wrap .pcz .pcz-ab, .pc-wrap .pcz .pc-sub { color: #737B87; }
+.pc-wrap .pcz .pcz-re em { color: #D63829; }
+
+/* 상담 설정 안 '추가 시술'(2026-12-11 사용자 02) */
+.pp-adds { border-top: 1px solid #EAECF0; padding: 10px 14px 12px; display: grid; gap: 8px; }
+.pp-adds-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pp-adds-head b { font-size: 14px; color: #20252D; }
+.pp-adds-head button { display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #DCE0E5; background: #fff; font-size: 14px; font-weight: 600; color: #20252D; cursor: pointer; }
+.pp-adds ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pp-adds li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #EAECF0; border-radius: 10px; font-size: 14px; color: #20252D; }
+.pp-adds li > span { flex: 1; min-width: 0; display: grid; gap: 2px; word-break: keep-all; }
+.pp-adds li em { font-style: normal; font-size: 13px; color: #737B87; white-space: nowrap; }
+.pp-adds li button { border: 0; background: none; color: #737B87; padding: 4px; cursor: pointer; display: flex; }
+.pp-adds .is-warn, .ap-picked small { font-size: 12px; color: #D63829; }
+
+/* 추가 시술 패널(2026-12-11 사용자 03): 오른쪽에서 열림 — 검색 · 카테고리 | 목록 · 고른 것·합계·적용 */
+.ap-scrim { position: fixed; inset: 0; background: rgba(20, 24, 30, .28); z-index: 1000; }
+.ap-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100vw); background: #fff; border-left: 1px solid #DCE0E5; z-index: 1001; display: flex; flex-direction: column; color: #20252D; padding-top: env(safe-area-inset-top); }
+.ap-head { display: flex; align-items: center; gap: 10px; padding: 18px 20px 12px; }
+.ap-head b { font-size: 19px; } .ap-head small { font-size: 13px; color: #737B87; flex: 1; }
+.ap-head button { border: 0; background: none; color: #737B87; padding: 6px; cursor: pointer; display: flex; }
+.ap-search { display: flex; align-items: center; gap: 8px; margin: 0 20px 12px; padding: 0 12px; height: 42px; border: 1px solid #DCE0E5; border-radius: 10px; color: #737B87; }
+.ap-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 15px; color: #20252D; }
+.ap-body { flex: 1; min-height: 0; display: flex; border-top: 1px solid #EAECF0; }
+.ap-cats { width: 132px; flex: none; overflow-y: auto; border-right: 1px solid #EAECF0; padding: 8px 0; background: #F6F6F5; }
+.ap-cats button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 11px 16px; font-size: 15px; color: #737B87; cursor: pointer; word-break: keep-all; }
+.ap-cats button.is-on { background: #fff; color: #20252D; font-weight: 700; }
+.ap-list { flex: 1; min-width: 0; overflow-y: auto; list-style: none; margin: 0; padding: 6px 12px 12px; }
+.ap-list ul { list-style: none; margin: 0; padding: 0; }
+.ap-kind { font-size: 12px; font-weight: 700; color: #737B87; padding: 12px 6px 4px; }
+.ap-list button { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; border: 0; border-bottom: 1px solid #EAECF0; background: none; padding: 12px 6px; font-size: 15px; color: #20252D; cursor: pointer; }
+.ap-list button > span { flex: 1; min-width: 0; display: grid; gap: 2px; word-break: keep-all; }
+.ap-list button small { font-size: 12px; color: #737B87; }
+.ap-list button em { font-style: normal; font-size: 14px; color: #737B87; white-space: nowrap; }
+.ap-list button > i, .ap-list button > svg { width: 17px; flex: none; }
+.ap-list button.is-on { color: #20252D; font-weight: 700; } .ap-list button.is-on svg { color: #20252D; }
+.ap-empty { padding: 20px 6px; color: #737B87; font-size: 14px; }
+.ap-foot { border-top: 1px solid #DCE0E5; padding: 12px 20px calc(14px + env(safe-area-inset-bottom)); display: grid; gap: 10px; }
+.ap-picked { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 168px; overflow-y: auto; }
+.ap-picked li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.ap-picked li > span { flex: 1; min-width: 0; display: grid; gap: 2px; word-break: keep-all; }
+.ap-picked em { font-style: normal; color: #737B87; white-space: nowrap; }
+.ap-picked button { border: 0; background: none; color: #737B87; padding: 4px; cursor: pointer; display: flex; }
+.ap-sum { display: flex; align-items: baseline; justify-content: space-between; font-size: 14px; color: #737B87; }
+.ap-sum b { font-size: 20px; color: #20252D; }
+.ap-btns { display: flex; justify-content: flex-end; gap: 8px; }
+.ap-btns button { min-height: 42px; padding: 0 20px; border-radius: 10px; border: 1px solid #DCE0E5; background: #fff; font-size: 15px; font-weight: 600; color: #20252D; cursor: pointer; }
+.ap-btns button.is-main { background: #20252D; border-color: #20252D; color: #fff; }
+@media (max-width: 520px) { .ap-cats { width: 104px; } .ap-cats button { padding: 10px 12px; font-size: 14px; } }

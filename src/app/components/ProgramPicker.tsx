@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, X } from 'lucide-react';
+import { Check, ChevronDown, Plus, X } from 'lucide-react';
 import { pickItems, uniq, type PickOption } from '../programPick';
 
 // 프로그램 이름을 누르면 뜨는 흰 선택 팝업(2026-11-29 사용자 — 검은 기본 드롭다운 대신): 묶음 → 시술 종류 → 일반/리프팅 고객 → 목록, 고르면 닫힘
@@ -31,7 +31,9 @@ function usePop(btn: RefObject<HTMLButtonElement | null>, open: boolean, setOpen
   return open ? pos : null;
 }
 export type PickExtra = { title: string; none: string; value: string; onChange: (id: string) => void; options: { id: string; label: string; note?: string }[]; when?: (cat: string) => boolean };
-export function ProgramPicker({ options, value, onChange, label, children, show = (n: string) => n, extra }: { options: PickOption[]; value: string; onChange: (id: string) => void; label: string; children: ReactNode; show?: (name: string) => string; extra?: PickExtra }) {
+// 추가 시술(2026-12-11 사용자 02): 프로그램 이름을 누르면 여는 '상담 설정' 아래 '+ 시술 추가'(오른쪽 패널) · 더한 것마다 × 빼기 · 기본에 이미 든 시술은 빨간 작은 글자
+export type PickAdds = { items: { id: string; label: string; note?: string; warn?: string }[]; onOpen: () => void; onRemove: (id: string) => void };
+export function ProgramPicker({ options, value, onChange, label, children, show = (n: string) => n, extra, adds }: { options: PickOption[]; value: string; onChange: (id: string) => void; label: string; children: ReactNode; show?: (name: string) => string; extra?: PickExtra; adds?: PickAdds }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const items = useMemo(() => pickItems(options), [options]);
@@ -57,7 +59,7 @@ export function ProgramPicker({ options, value, onChange, label, children, show 
     {open && pos ? createPortal(<>
       <div className="pp-scrim" onClick={() => setOpen(false)} />
       <div className="pp-pop" role="dialog" aria-label={label} style={{ left: pos.left, top: pos.top, width: pos.width, maxHeight: pos.maxH }}>
-        <div className="pp-head"><b>프로그램 선택</b><button type="button" aria-label="닫기" onClick={() => setOpen(false)}><X size={18} /></button></div>
+        <div className="pp-head"><b>{adds ? '상담 설정' : '프로그램 선택'}</b><button type="button" aria-label="닫기" onClick={() => setOpen(false)}><X size={18} /></button></div>
         {!more && cats.length > 1 ? <div className="pp-row pp-cats">{cats.map(c => <button key={c} type="button" className={c === cat ? 'is-on' : undefined} onClick={() => { setCat(c); setKind(''); }}>{c || ETC}</button>)}</div> : null}
         {!more && kinds.length > 1 ? <div className="pp-row">{kinds.map(x => <button key={x} type="button" className={x === k ? 'is-on' : undefined} onClick={() => setKind(x)}>{x}</button>)}</div> : null}
         {!more && hasLift ? <div className="pp-row pp-two">{[false, true].map(v => <button key={String(v)} type="button" className={v === lift ? 'is-on' : undefined} onClick={() => setLift(v)}>{v ? '리프팅 고객' : '일반'}</button>)}</div> : null}
@@ -67,6 +69,10 @@ export function ProgramPicker({ options, value, onChange, label, children, show 
           <button type="button" className="pp-more-head" aria-expanded={more} onClick={() => setMore(v => !v)}><b>{extra.title}</b><span className={on ? 'is-on' : undefined}>{on ? on.label : extra.none}</span><ChevronDown size={18} /></button>
           {more ? <ul className="pp-list pp-more-list">{[{ id: '', label: extra.none, note: '' }, ...extra.options].map(o => <li key={o.id || '-'}><button type="button" className={o.id === extra.value ? 'is-on' : undefined} onClick={() => { extra.onChange(o.id); setMore(false); }}><span>{o.label}{o.note ? <small> {o.note}</small> : null}</span>{o.id === extra.value ? <Check size={18} /> : null}</button></li>)}</ul> : null}
         </div>; })() : null}
+        {adds && !more ? <div className="pp-adds">
+          <div className="pp-adds-head"><b>추가 시술</b><button type="button" onClick={() => { setOpen(false); adds.onOpen(); }}><Plus size={16} />시술 추가</button></div>
+          {adds.items.length ? <ul>{adds.items.map(x => <li key={x.id}><span>{show(x.label)}{x.warn ? <small className="is-warn">{x.warn}</small> : null}</span>{x.note ? <em>{x.note}</em> : null}<button type="button" aria-label={`${x.label} 빼기`} onClick={() => adds.onRemove(x.id)}><X size={15} /></button></li>)}</ul> : null}
+        </div> : null}
       </div>
     </>, document.body) : null}
   </>;
