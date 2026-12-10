@@ -62,9 +62,12 @@ export function cleanPriceSpots(raw) {
       }
       spots.push({ ...box, price, label, ...(base ? { base } : {}) });
     }
+    // grid = 그림 64×90 회색 칸 값(base64) — 앱 가격표 이름이 달라도 그림으로 짝
+    let grid;
+    if (s.grid != null) { if (typeof s.grid !== 'string' || !/^[A-Za-z0-9+/]{7680}$/.test(s.grid)) return null; grid = s.grid; }
     if (sheets.some(o => o.folder === folder && o.name === name)) return null;
     if (spots.some(p => p.base?.some(b => !spots.some(o => o !== p && o.label === b && !o.base)))) return null;
-    sheets.push({ folder, name, spots });
+    sheets.push({ folder, name, spots, ...(grid ? { grid } : {}) });
   }
   return sheets;
 }

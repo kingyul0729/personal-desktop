@@ -9,6 +9,7 @@ import { announceTrash, useTrashChange } from '../trash';
 import { ProgramCompare, ProgramEditor, emptyPrograms, loadPrograms, sendPrograms, type ProgramData } from './PriceProgramCompare';
 import { initialPriceFiles, type PriceFiles, type PriceFolder, type PriceImage } from '../priceFiles';
 import { TIERS, tierPrices, spotsFor, type PriceSpot, type SpotSheet } from '../priceTier';
+import { loadGrid } from '../priceGrid';
 import { manwon, tierExcluded } from '../eventCompare';
 
 // 가격표(2026-11-21 사용자가 다른 앱 화면으로 지정 — 폴더·썸네일을 눌러 여는 방식 대신 '탭에서 바로 넘겨 보기'):
@@ -142,7 +143,11 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   const canPics = pics.length > 0; // 빈 '설명 그림' 버튼(추가용)은 환자 화면에 안 보이게 — 추가는 [편집] 안에서
   const go = (n: number) => current && setPages(p => ({ ...p, [pageKey]: Math.max(0, Math.min(images.length - 1, n)) }));
   // 가격 옆 선물 카드 자리(선결제권 적용가 비교)
-  const hereSpots: PriceSpot[] = current && images[page] ? spotsFor(spotSheets, current.name, images[page].name).filter(sp => !tierExcluded({ category: current.name, name: sp.label })) : []; // 할인 제외 상품(이벤트가·제모 패키지·리프팅 고객가)은 아이콘 없음
+  // 그림 칸 값(이름이 달라도 그림으로 짝) — 위치 자료가 있을 때만 지금 장의 가로 그림으로 셈
+  const [grids, setGrids] = useState<Record<string, string>>({});
+  const gridSrc = images[page] ? images[page].variants?.landscape || images[page].src : '';
+  useEffect(() => { if (!gridSrc || !spotSheets.some(s => s.grid) || grids[gridSrc]) return; let live = true; void loadGrid(gridSrc).then(g => { if (live && g) setGrids(m => ({ ...m, [gridSrc]: g })); }); return () => { live = false; }; }, [gridSrc, spotSheets]);
+  const hereSpots: PriceSpot[] = current && images[page] ? spotsFor(spotSheets, current.name, images[page].name, grids[gridSrc]).filter(sp => !tierExcluded({ category: current.name, name: sp.label })) : []; // 할인 제외 상품(이벤트가·제모 패키지·리프팅 고객가)은 아이콘 없음
 
   const run = async (job: () => Promise<PriceFiles>, done = '') => {
     setPending(true); setError(''); setNotice('');
@@ -213,7 +218,8 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.error || '선결제가 위치를 저장하지 못했습니다.');
         const sheets = d.sheets as SpotSheet[]; // 앱 가격표 중 짝이 없는 장은 알림(이름이 달라 안 붙는 것을 바로 알게)
-        const miss = sheets.filter(sh => !now.images.some(im => { const fo = now.folders.find(x => x.id === im.folderId); return !!fo && spotsFor([sh], fo.name, im.name).length > 0; }));
+        const appGrids = await Promise.all(now.images.map(im => loadGrid(im.variants?.landscape || im.src)));
+        const miss = sheets.filter(sh => !now.images.some((im, i) => { const fo = now.folders.find(x => x.id === im.folderId); return !!fo && spotsFor(sheets, fo.name, im.name, appGrids[i] ?? undefined) === sh.spots; }));
         setSpotSheets(sheets); setNotice(miss.length ? `선결제가 위치 ${sheets.length - miss.length}장 · 맞는 가격표 없음: ${miss.map(x => `${x.folder} ${x.name}`).join(', ')}` : `선결제가 위치 ${sheets.length}장`); return;
       }
       if (j?.format !== 'dachaeum-pricelist' || !Array.isArray(j.folders)) throw new Error('가격표 묶음 파일이 아니에요.');

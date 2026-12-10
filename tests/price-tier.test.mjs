@@ -44,3 +44,14 @@ test('user 12-09: 선결제권 할인 제외 — 이벤트가 · 제모 부위 �
   assert.equal(tierPriceFor({ category: '색소', name: '스페셜 토닝 01', price: 1320000 }, 300), 1188000);
   assert.equal(tierPriceFor({ category: '색소', name: '스페셜 토닝 01', price: 1320000 }, 0), 1320000);
 });
+
+test('user 12-09: 그림 칸 값으로 짝 — 이름이 달라도 같은 그림이면 그 위치 자료, 비슷한 장끼리 헷갈리면 안 붙음', async () => {
+  const { gridMatch, spotsFor, GRID_W, GRID_H } = await import('../src/app/priceTier.ts');
+  const make = f => btoa(String.fromCharCode(...Array.from({ length: GRID_W * GRID_H }, (_, i) => f(i))));
+  const a = make(i => (i * 7) % 256), b = make(i => (i * 7 + (i < 6 ? 120 : 0)) % 256), c = make(i => (i * 13) % 256);
+  const sheets = [{ folder: '리프팅', name: '세르프 (대표)', grid: a, spots: [{ price: 1 }] }, { folder: '리프팅', name: '세르프 (부)', grid: b, spots: [{ price: 2 }] }];
+  assert.equal(gridMatch(sheets, a)?.name, '세르프 (대표)');
+  assert.equal(gridMatch(sheets, c), undefined);
+  assert.equal(spotsFor(sheets, '리프팅', 'IMG_1234', b)[0].price, 2);
+  assert.deepEqual(spotsFor(sheets, '리프팅', 'IMG_1234'), []);
+});

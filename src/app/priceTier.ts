@@ -25,17 +25,34 @@ export function tierMatch<T extends Named>(list: T[], cat: string, name: string)
 // 할인은 선결제권과 같은 prepaidDiscountRates(정가에서 한 번, 원 단위 반올림 — 선결제 가격표 PDF 숫자와 같음).
 // base = 이 가격이 더해지는 같은 그림의 가격 이름들(흉터 '양볼 시술 시 추가' 코 / 미간 등) — 비교는 그 가격 + 추가 금액으로
 export type PriceSpot = { x0: number; y0: number; x1: number; y1: number; price: number; label: string; base?: string[] };
-export type SpotSheet = { folder: string; name: string; spots: PriceSpot[] };
+// grid = 그 그림을 64×90 회색 칸으로 줄인 값(base64, 5760바이트) — 앱 가격표 이름이 달라도 그림 자체로 짝을 찾음(2026-12-09 사용자 화면 '맞는 가격표 없음')
+export type SpotSheet = { folder: string; name: string; spots: PriceSpot[]; grid?: string };
+export const GRID_W = 64, GRID_H = 90;
+const unb64 = (g: string) => Uint8Array.from(atob(g), c => c.charCodeAt(0));
+// 두 그림 칸 값 중 밝기가 40 넘게 다른 칸 수(같은 그림 ≈ 0, 숫자·원장님 표만 다른 리프팅 가격표끼리도 5칸 넘게 다름)
+export function gridDiff(a: string, b: string): number {
+  const x = unb64(a), y = unb64(b);
+  if (x.length !== y.length || x.length !== GRID_W * GRID_H) return Infinity;
+  let n = 0; for (let i = 0; i < x.length; i++) if (Math.abs(x[i] - y[i]) > 40) n++;
+  return n;
+}
+// 그림으로 짝: 가장 가까운 장이 3칸 이하로 다르고, 다음으로 가까운 장보다 3칸 넘게 가까울 때만
+export function gridMatch(sheets: SpotSheet[], grid: string): SpotSheet | undefined {
+  const ds = sheets.filter(s => s.grid).map(s => ({ s, d: gridDiff(s.grid!, grid) })).sort((a, b) => a.d - b.d);
+  if (!ds.length || ds[0].d > 3 || (ds[1] && ds[1].d - ds[0].d <= 3)) return undefined;
+  return ds[0].s;
+}
 export function tierPrices(price: number) {
   return TIERS.map(t => { const rate = prepaidDiscountRates[Number(t) as PrepaidTier]; const won = Math.round(price * (1 - rate / 100)); return { t, won, save: price - won, rate }; });
 }
 const norm = (s: string) => s.replace(/\s+/g, '').replace(/0(\d)/g, '$1');
-// 탭 이름 + 가격표 이름이 같은 그림의 가격 자리(띄어쓰기·'01'/'1' 무시)
-// — 이름이 조금 달라도(앱에 올린 그림 이름) 같은 탭 안에서 한쪽 이름 낱말이 다른 쪽에 모두 들어 있으면 같은 그림(원장님이 다르면 아님)
-export function spotsFor(sheets: SpotSheet[], folder: string, name: string): PriceSpot[] {
+// 탭 이름 + 가격표 이름이 같은 그림의 가격 자리(띄어쓰기·'01'/'1' 무시) → 없으면 그림 칸 값(grid)으로 → 그래도 없으면
+// 같은 탭 안에서 한쪽 이름 낱말이 다른 쪽에 모두 들어 있으면 같은 그림(원장님이 다르면 아님)
+export function spotsFor(sheets: SpotSheet[], folder: string, name: string, grid?: string): PriceSpot[] {
   const same = sheets.filter(s => norm(s.folder) === norm(folder));
   const exact = same.find(s => norm(s.name) === norm(name));
   if (exact) return exact.spots;
+  if (grid) { const g = gridMatch(sheets, grid); if (g) return g.spots; }
   const want = nameTokens(strip(name, folder), folder), wd = docOf(name);
   if (!want.length) return [];
   let best: SpotSheet | undefined, top = 0;
