@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Minus, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, ChevronDown, Minus, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { KittyDialog } from './KittyDialog';
 import { askConfirm } from './AlertDialog';
 import { SavingMark } from './Feedback';
 import { ListPicker, ProgramPicker } from './ProgramPicker';
 import { LIFT_DEV, boostDesc, compareRows, type Cell, type CompareRow } from '../programCompare';
-import { EVENT_CAT, PREPAID_CAT, HIDDEN, TIERS, eventGroups, includeOnly, liveEvents, manwon, rowDiff, sameAll, tierExcluded, tierPriceFor } from '../eventCompare';
+import { EVENT_CAT, PREPAID_CAT, HIDDEN, TIERS, eventGroups, includeOnly, liveEvents, manwon, tierExcluded, tierPriceFor } from '../eventCompare';
+import { RE_EXCLUDED, RE_RATE, diffRows, marksOf, rePrice, skipComp, type Consult } from '../consultMode';
 import { prepaidDiscountRates, type PrepaidTier } from '../prepaid';
 import { LENTIGO_ID, PICO_ROW, addonPair, lentigoCount, lentigoProgram, lentigoSizes, lentigoTotal, picoQty, withLentigo, withPicoRow } from '../lentigoCompare';
 
@@ -48,7 +49,7 @@ export function ProgramCompare({ onCategory }: { onCategory?: (cat: string, name
   const [error, setError] = useState('');
   const [cat, setCat] = useState(() => { try { return localStorage.getItem('price-compare-cat') || ''; } catch { return ''; } });
   const [pick, setPick] = useState<[string, string]>(['', '']);
-  const [onlyDiff, setOnlyDiff] = useState(false);
+  const [consult, setConsult] = useState<Consult>('first'); // 상담 유형(2026-12-10 사용자): 처음엔 첫 등록, 기기에 기억 안 함
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [setting, setSetting] = useState(false);
   const [boost, setBoost] = useState<[string, string]>(['', '']); // 리프팅 탭: 카드마다 더한 스킨부스터(2026-11-29 사용자 그림 — 리프팅 금액 + 스킨부스터 금액, 구성도 합침)
@@ -109,23 +110,29 @@ export function ProgramCompare({ onCategory }: { onCategory?: (cat: string, name
   };
   const lt = lentigoTotal(sizes, cnt); // 정상 총액 · 할인율 · 할인 금액 · 최종(5개 이상은 null)
   // 총액 차이 = 두 최종 금액(둘 다 부가세 포함 등록 금액 기준), 흑자 할인 기준이 없으면(5개 이상) 숨김
-  const gap = lmode && pair[0]?.price != null && pair[1]?.price != null ? Math.abs(pair[0].price - pair[1].price) : null;
+  // 재등록: 오른쪽(추천) 금액에만 5% — 필러·보톡스·제모는 제외, 더한 스킨부스터(리프팅 고객가)는 등록 금액 그대로
+  const re = consult === 're';
+  const bBoost = boosters.find(q => q.id === boost[1]);
+  const reOn = re && !RE_EXCLUDED.has(category) && pair[1]?.price != null;
+  const shown = [pair[0]?.price ?? null, reOn ? (rePrice((pair[1]!.price as number) - (bBoost?.price ?? 0)) ?? 0) + (bBoost?.price ?? 0) : pair[1]?.price ?? null];
+  const gap = lmode && shown[0] != null && shown[1] != null ? Math.abs(shown[0] - shown[1]) : null;
   // PICO 532 줄: 흑자 쪽 'N개' 아래 'N회', 토닝 쪽 '얼굴 전체' 아래 '추가 금액 반영'
   const pq = picoQty(sizes);
   const fixPico = (c: Cell | null, p?: Program) => (!c ? c : p?.id === LENTIGO_ID ? { count: pq != null ? `${pq}회` : c.count, subs: [`(${lentigoCount(cnt)}개)`] } : { count: `${addN(p) || 1}회`, subs: [`(${c.count})`] });
   const allRows2 = lmode ? allRows.map(r => (r.name === PICO_ROW ? { ...r, a: fixPico(r.a, pair[0]), b: fixPico(r.b, pair[1]) } : r)) : allRows;
   const allRows3 = category === '리프팅' ? includeOnly(allRows2) : allRows2;
-  const rows = onlyDiff ? allRows3.filter(rowDiff) : allRows3;
+  const rows = diffRows(allRows3); // 늘 차이 나는 줄만(2026-12-10 사용자 — '차이만 보기' 없앰)
   const eng = CAT_EN[category];
   return <div className="pc-wrap">
     <div className="pcz pcz-evx">
       <div className="pcz-top">
         <ListPicker className="pc-catbtn" label="탭" title="탭 선택" value={category} onChange={v => { setCat(v); setPick(['', '']); }} options={cats.map(c => ({ value: c, label: c }))}><span>{category}</span><ChevronDown size={16} /></ListPicker>
+        <div className="pcz-consult" role="group" aria-label="상담 유형">{([['first', '첫 등록'], ['re', '재등록']] as const).map(([k, t]) => <button key={k} type="button" aria-pressed={consult === k} className={consult === k ? 'is-on' : undefined} onClick={() => setConsult(k)}>{t}</button>)}</div>
       </div>
-      <header className="pcz-title">{eng && <small>{eng} PROGRAM</small>}<h3><i />{category} 프로그램 비교<i /></h3></header>
-      <div className="pcz-two">
-        {pair.map((p, i) => <div key={i} className={`pcz-card ${i ? "is-b" : "is-a"}`}>
-          <span className="pcz-ab">{i ? 'B' : 'A'}</span>
+      <header className="pcz-title">{eng && <small>{eng} PROGRAM</small>}<h3><i />{category} 프로그램 {re ? '연계' : '비교'}<i /></h3></header>
+      <div className="pcz-two has-arrow">
+        {pair.map((p, i) => <Fragment key={i}>{i ? <span className="pcz-arrow" aria-hidden="true">{re ? <ArrowRight size={30} strokeWidth={2.2} /> : <ArrowLeftRight size={30} strokeWidth={2.2} />}</span> : null}<div className={`pcz-card ${i ? "is-b" : "is-a"}`}>
+          <span className="pcz-ab">{re ? (i ? '추천' : '기존') : i ? 'B' : 'A'}</span>
           {(() => { const plain = p && p.id !== LENTIGO_ID && !(lmode && addN(p)); const [nm, doc] = plain ? docSplit(p!.name) : ['', '']; return <div className="pcz-namebox"><ProgramPicker label={`프로그램 ${i + 1}`} value={sel[i]} onChange={v => choose(i as 0 | 1, v)} show={svName} options={pickOpts(category, i ? listB : listA)} extra={boosters.length ? boostExtra(boosters, boost[i], v => setBoost(o => { const n: [string, string] = [o[0], o[1]]; n[i] = v; return n; })) : undefined}><b>{plain ? nameView(nm) : title(p, true)}</b></ProgramPicker>
           {doc ? <small className="pcz-doc">{doc}</small> : null}
           {(p as (Program & { boost?: string }) | undefined)?.boost ? <small className="pcz-boostname">+ {(p as Program & { boost?: string }).boost}</small> : null}</div>; })()}
@@ -133,8 +140,10 @@ export function ProgramCompare({ onCategory }: { onCategory?: (cat: string, name
             {lt.off ? <span>할인 {Math.round((lt.rate ?? 0) * 100)}% −{won(lt.off)}</span> : null}
             <button type="button" className="pcz-set" aria-expanded={setting} onClick={() => setSetting(v => !v)}>개수·크기 설정</button>
           </div> : null}
-          <div className="pcz-price">{p?.id === LENTIGO_ID && lt.final == null ? <strong className="is-check">할인 기준 확인 필요</strong> : <><strong>{won(p?.price ?? null)}</strong><small>부가세 포함</small></>}</div>
-        </div>)}
+          <div className="pcz-price">{p?.id === LENTIGO_ID && lt.final == null ? <strong className="is-check">할인 기준 확인 필요</strong> : <>
+            {reOn ? <span className={i ? 'pcz-re' : 'pcz-re is-ghost'} aria-hidden={!i}><s>{won(p?.price ?? null)}</s><em>재등록 할인 {RE_RATE}%</em></span> : null}
+            <strong>{won(shown[i])}</strong><small>부가세 포함</small></>}</div>
+        </div></Fragment>)}
       </div>
       {lmode && setting && <section className="pcz-box pcz-cnt">
         <div className="pcz-head"><h4>크기별 흑자 개수</h4><button type="button" className="pcz-done" onClick={() => setSetting(false)}>완료</button></div>
@@ -148,13 +157,13 @@ export function ProgramCompare({ onCategory }: { onCategory?: (cat: string, name
       {gap != null && <p className="pcz-gap">{gap ? <><b>{won(gap)}</b> 추가 수납</> : '추가 수납 없음'}</p>}
       {/* 구성이 없는 프로그램끼리(보톡스: 제품 차이 설명만, 2026-11-27 사용자)는 시술 구성 상자를 안 보임 */}
       {/* 제모 탭도 시술 구성 상자 없음(2026-11-29 사용자 '제모도 구성 안 보여줘도 될 듯' — 카드 이름·가격만) */}
-      {category !== '제모' && (pair[0]?.items?.length || pair[1]?.items?.length) ? <section className="pcz-box">
-        <div className="pcz-head"><h4>시술 구성</h4>
-          <label className="pc-only"><input type="checkbox" checked={onlyDiff} onChange={e => setOnlyDiff(e.target.checked)} /> 차이만 보기</label></div>
-        <SideCols rows={rows} heads={['PROGRAM A', 'PROGRAM B']} nameOf={r => (lmode && r.name === PICO_ROW ? `${r.name} (흑자 제거)` : r.name)} />
+      {/* 구성 생략(보톡스·필러·제모·스킨보톡스)이나 차이가 하나도 없으면 상자 전체를 숨김, 안내 문구 없음(2026-12-10 사용자) */}
+      {category !== '제모' && !skipComp(a) && !skipComp(b) && rows.length && (pair[0]?.items?.length || pair[1]?.items?.length) ? <section className="pcz-box">
+        <div className="pcz-head"><h4>시술 구성</h4></div>
+        <SideCols rows={rows} mode={consult} heads={re ? ['기존 프로그램', '추천 프로그램'] : ['PROGRAM A', 'PROGRAM B']} nameOf={r => (lmode && r.name === PICO_ROW ? `${r.name} (흑자 제거)` : r.name)} />
       </section> : null}
       {pair.some(p => p?.desc) && <section className="pcz-box pcz-desc pcz-desc2">
-        {pair.map((p, i) => <div key={i} className={i ? "is-b" : "is-a"}><h5>PROGRAM {i ? 'B' : 'A'}</h5>{p?.desc ? descView(p.desc, noItems) : <p className="is-empty">—</p>}</div>)}
+        {pair.map((p, i) => <div key={i} className={i ? "is-b" : "is-a"}><h5>{re ? (i ? '추천 프로그램' : '기존 프로그램') : `PROGRAM ${i ? 'B' : 'A'}`}</h5>{p?.desc ? descView(p.desc, noItems) : <p className="is-empty">—</p>}</div>)}
       </section>}
     </div>
   </div>;
@@ -163,13 +172,15 @@ export function ProgramCompare({ onCategory }: { onCategory?: (cat: string, name
 // 줄 순서·관리 맨 아래·차이만 보기(같은 줄 숨김)는 compareRows 결과 그대로
 // 시술 이름 속 '·'가 든 괄호('CO₂ 제거 (점 포함 · 편평사마귀 · 비립종) + 흑자 PICO')는 그 시술 바로 뒤에 작은 회색 글씨(2026-12-02 사용자 '작게, 해당 내용만')
 const smallParen = (n: string) => n.split(/(\([^()]*·[^()]*\))/).map((t, i) => (i % 2 ? <small key={i} className="pcs-note">{t}</small> : t));
-function SideCols({ rows, heads, nameOf = r => r.name }: { rows: CompareRow[]; heads: [string, string]; nameOf?: (r: CompareRow) => string }) {
-  if (!rows.length) return <p className="pcs-empty">구성 같음</p>;
-  return <div className="pcs">{(['a', 'b'] as const).map((k, i) => <div key={k} className="pcs-col">
-    <div className="pcs-side">{heads[i]}</div>
-    {rows.filter(r => r[k]).map((r, j) => <div key={j} className="pcs-row"><span>{smallParen(nameOf(r))}{r[k]!.add ? ` + ${r[k]!.add}` : ''}{r[k]!.subs.map((t, q) => <small key={q}>{t}</small>)}</span><b>{r[k]!.count}</b></div>)}
-    {!rows.some(r => r[k]) ? <div className="pcs-row is-none"><span>—</span></div> : null}
-  </div>)}</div>;
+// 2026-12-10 사용자: 같은 시술·관리는 좌우 같은 줄, 한쪽에만 있으면 반대쪽 '—', 강조색은 모든 비교에서 같은 빨강(marksOf — 재등록은 오른쪽만)
+function SideCols({ rows, heads, nameOf = r => r.name, mode = 'first' }: { rows: CompareRow[]; heads: [string, string]; nameOf?: (r: CompareRow) => string; mode?: Consult }) {
+  const hl = (on: boolean) => (on ? 'pcs-hl' : undefined);
+  return <div className="pcs pcs-grid">
+    <div className="pcs-side">{heads[0]}</div><div className="pcs-side">{heads[1]}</div>
+    {rows.map((r, j) => (['a', 'b'] as const).map(k => { const c = r[k], m = marksOf(r, k, mode); return <div key={`${j}${k}`} className={`pcs-row pcs-${k}${c ? '' : ' is-none'}`}>
+      {c && m ? <><span><span className={hl(m.name)}>{smallParen(nameOf(r))}</span>{c.add ? <span className={hl(m.add)}>{` + ${c.add}`}</span> : null}{c.subs.map((t, q) => <small key={q} className={hl(m.subs[q])}>{t}</small>)}</span><b className={hl(m.count)}>{c.count}</b></> : <span>—</span>}
+    </div>; }))}
+  </div>;
 }
 // 이벤트 비교(2026-11-28 사용자 문서 · 그림): '이벤트' 탭을 고르면 왼쪽 이벤트 상품(등록 가격·구성·옵션 그대로) | 오른쪽 전체 프로그램 + 300·400·500만원권 할인 가격
 // 두 쪽은 따로 — 권종만 바꾸면 가격만, 상품을 바꾸면 구성표도. 할인율·할인 금액·계산식은 화면에 안 보임. 계산은 eventCompare.ts
@@ -193,13 +204,14 @@ function EventCompare({ programs, lines, onData, cats, onCat }: { programs: Prog
   // 오른쪽이 리프팅이면 스킨부스터 더하기(2026-11-29 사용자 '여기에는 어떻게 스킨부스터 추가해') — 권종 할인은 리프팅 금액에만, 스킨부스터는 등록 금액(리프팅 고객가) 그대로 더함
   const boosters = useMemo(() => programs.filter(p => p.category === '리프팅' && BOOST.test(p.name)), [programs]);
   const [bst, setBst] = useState('');
-  const otherCats = Array.from(new Set(others.map(p => p.category)));
+  // 오른쪽에서도 이벤트를 고를 수 있게(2026-12-10 사용자 '이벤트 비교 + 이벤트 비교') — 보이는 달의 이벤트만, 선결제권 할인 제외 그대로
+  const rightList = useMemo(() => [...others, ...live.list.filter(p => live.months.includes(p.line ?? ''))], [others, live]);
+  const otherCats = Array.from(new Set(rightList.map(p => p.category)));
   const [ev, setEv] = useState(''); const [opt, setOpt] = useState(0);
   const [pid, setPid] = useState(''); const [tier, setTier] = useState<PrepaidTier | 0>(300); // 0 = 정가(2026-11-28 사용자 시안 2 — 할인 없는 일반 가격)
-  const [onlyDiff, setOnlyDiff] = useState(false);
   const g = groups.find(x => x.base === ev) ?? groups[0];
   const o = g?.options[opt] ?? g?.options[0];
-  const a = o?.program, b0 = others.find(p => p.id === pid) ?? others[0];
+  const a = o?.program, b0 = rightList.find(p => p.id === pid) ?? others[0];
   const bx = b0?.category === '리프팅' ? boosters.find(q => q.id === bst) : undefined;
   const b = b0 && bx ? { ...b0, items: [...(b0.items ?? []), ...(bx.items ?? [])] } as Program : b0;
   const bOff = !!tier && tierExcluded(b0);
@@ -209,8 +221,7 @@ function EventCompare({ programs, lines, onData, cats, onCat }: { programs: Prog
   const optText = (x: { label: string; program: Program }, k: number) => `${x.label || '기본'}${k === 0 ? (g!.options.some(y => y.program.price !== base0) ? ' · 기본' : '') : x.program.price != null && base0 != null && x.program.price !== base0 ? ` · ${x.program.price > base0 ? '+' : '−'}${won(Math.abs(x.program.price - base0))}` : ''}`;
   const rows0 = compareRows(a?.items, b?.items).map(r => ({ ...r, a: r.a && { ...r.a, subs: r.a.subs.filter(t => t !== '(단독)') }, b: r.b && { ...r.b, subs: r.b.subs.filter(t => t !== '(단독)') } })); // 이벤트 비교는 '단독' 글자 없이(2026-11-28 사용자)
   const allRows = b?.category === '리프팅' ? includeOnly(rows0) : rows0; // 리프팅과 비교할 때 LDM 트리플·스킨보톡스·스킨부스터는 '포함'
-  const same = sameAll(allRows);
-  const rows = onlyDiff ? allRows.filter(rowDiff) : allRows;
+  const rows = diffRows(allRows);
   return <div className="pc-wrap">
     <div className="pcz pcz-ev pcz-evx">
       <div className="pcz-top">
@@ -220,7 +231,7 @@ function EventCompare({ programs, lines, onData, cats, onCat }: { programs: Prog
       </div>
       <header className="pcz-title"><small>EVENT PROGRAM</small><h3><i />이벤트 프로그램 비교<i /></h3></header>
       {!groups.length ? <div className="pb-empty">기록 없음</div> : <>
-      <div className="pcz-two">
+      <div className="pcz-two has-arrow">
         <div className="pcz-card is-a">
           <span className="pcz-kind">{mon || '이벤트'}</span>
           <div className="pcz-namebox"><ProgramPicker label="이벤트" value={g?.base ?? ''} onChange={v => { setEv(v); setOpt(0); }} options={subs.flatMap(sb => groups.filter(x => x.sub === sb).map(x => ({ id: x.base, name: x.base, cat: sb })))}><b>{nameView(docSplit(g?.base)[0])}</b></ProgramPicker>
@@ -228,24 +239,19 @@ function EventCompare({ programs, lines, onData, cats, onCat }: { programs: Prog
           {g && g.options.length > 1 ? <ListPicker className="pcz-opt" anchor=".pcz-card" label="이벤트 옵션" title="옵션 선택" value={String(g.options.indexOf(o!))} onChange={v => setOpt(Number(v))} options={g.options.map((x, k) => ({ value: String(k), label: optText(x, k) }))}><span>{optText(o!, g.options.indexOf(o!))}</span><ChevronDown size={16} /></ListPicker> : null}
           <div className="pcz-price"><strong>{won(a?.price ?? null)}</strong><small>부가세 포함</small></div>
         </div>
+        <span className="pcz-arrow" aria-hidden="true"><ArrowLeftRight size={30} strokeWidth={2.2} /></span>
         <div className="pcz-card is-b">
           <span className="pcz-kind">선결제권 · 전체 프로그램</span>
-          <div className="pcz-namebox"><ProgramPicker label="프로그램" value={b0?.id ?? ''} onChange={setPid} show={svName} options={otherCats.flatMap(c => others.filter(p => p.category === c).map(p => ({ id: p.id, name: p.name, cat: c })))} extra={boosters.length ? boostExtra(boosters, bst, setBst, c => c === '리프팅') : undefined}><b>{nameView(docSplit(b0?.name)[0])}</b></ProgramPicker>
+          <div className="pcz-namebox"><ProgramPicker label="프로그램" value={b0?.id ?? ''} onChange={setPid} show={svName} options={otherCats.flatMap(c => rightList.filter(p => p.category === c).map(p => ({ id: p.id, name: p.name, cat: c })))} extra={boosters.length ? boostExtra(boosters, bst, setBst, c => c === '리프팅') : undefined}><b>{nameView(docSplit(b0?.name)[0])}</b></ProgramPicker>
           {docSplit(b0?.name)[1] ? <small className="pcz-doc">{docSplit(b0?.name)[1]}</small> : null}
           {bx ? <small className="pcz-boostname">+ {boostName(bx)}</small> : null}</div>
           <div className="pcz-tiers" role="group" aria-label="선결제권">{([0, ...TIERS] as (PrepaidTier | 0)[]).map(t => <button key={t} type="button" aria-pressed={tier === t} className={tier === t ? 'is-on' : undefined} onClick={() => setTier(t)}>{t ? `${t}만` : '정가'}</button>)}</div>
           <div className="pcz-price"><strong>{won(bPrice)}</strong><small>{bOff ? '선결제권 할인 제외 · ' : tier && bList != null ? `정가 ${won(bList)} · ` : ''}부가세 포함</small></div>
         </div>
       </div>
-      {(a?.items?.length || b?.items?.length) ? <section className="pcz-box">
-        {same ? <>
-          <div className="pcz-head"><h4>시술 구성 동일</h4></div>
-          <table className="pct pct-one"><tbody>{allRows.map((r, k) => <tr key={k}><th scope="row">{r.name}</th><td><div className="pct-v"><b>{r.a?.count}</b>{r.a?.subs.map((t, j) => <small key={j}>{t}</small>)}</div></td></tr>)}</tbody></table>
-        </> : <>
-          <div className="pcz-head"><h4>시술 구성</h4>
-            <label className="pc-only"><input type="checkbox" checked={onlyDiff} onChange={e => setOnlyDiff(e.target.checked)} /> 차이만 보기</label></div>
-          <SideCols rows={rows} heads={['이벤트', tier ? `${tier}만원권` : '정가']} />
-        </>}
+      {!skipComp(a) && !skipComp(b0) && rows.length && (a?.items?.length || b?.items?.length) ? <section className="pcz-box">
+        <div className="pcz-head"><h4>시술 구성</h4></div>
+        <SideCols rows={rows} heads={['이벤트', tier ? `${tier}만원권` : '정가']} />
       </section> : null}
       </>}
     </div>

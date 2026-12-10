@@ -3965,3 +3965,25 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .pb-tiercmp li em { margin-top: -2px; font-style: normal; font-size: 12px; font-weight: 600; color: #b0465b; }
 .pb-edit.is-quiet { width: 32px; height: 32px; padding: 0; justify-content: center; border-color: transparent; background: transparent; color: #9aa0a8; }
 .pb-edit.is-quiet:hover { color: #1b1f27; background: #f1f2f4; }
+
+/* 프로그램 비교 · 상담 유형(2026-12-10 사용자 01~05): 같은 시술 좌우 같은 줄, 차이만, 강조색 빨강 하나(구성 차이·재등록 할인 같은 색),
+   첫 등록 ↔ / 재등록 → 화살표, 재등록 추천 금액 = 취소선 정가 + '재등록 할인 5%' + 최종가 — 왼쪽 카드엔 같은 높이 빈 줄로 구분선·가격 높이 맞춤 */
+.pcz { --pc-hl: #D23F31; }
+.pcz-consult { margin-left: auto; display: flex; gap: 6px; }
+.pcz-consult button { min-height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid #e2e3e6; background: #fff; font-size: 14px; color: #5f6670; cursor: pointer; }
+.pcz-consult button.is-on { background: #1b1f27; border-color: #1b1f27; color: #fff; font-weight: 700; }
+.pcz-evx .pcz-two.has-arrow { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 10px; }
+.pcz-arrow { align-self: center; display: flex; color: #5f6670; }
+@container pb (max-width: 520px) { .pcz-evx .pcz-two.has-arrow { column-gap: 4px; } .pcz-arrow svg { width: 22px; height: 22px; } }
+.pcz-re { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 15px; margin-bottom: 2px; }
+.pcz-re s { color: #9aa0a8; }
+.pcz-re em { font-style: normal; font-weight: 700; color: var(--pc-hl); }
+.pcz-re.is-ghost { visibility: hidden; }
+.pcs.pcs-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.pcs-grid > .pcs-side:nth-child(1) { margin-right: 20px; } .pcs-grid > .pcs-side:nth-child(2) { margin-left: 20px; }
+.pcs-grid > .pcs-row.pcs-a { padding-right: 20px; border-right: 1px solid #eef0f4; }
+.pcs-grid > .pcs-row.pcs-b { padding-left: 20px; }
+.pcs-grid > .pcs-row:nth-last-child(-n+2) { border-bottom: 0; }
+.pcs-grid > .pcs-row.is-none > span { color: #c3c6cc; }
+.pcs-row .pcs-hl, .pcs-row small.pcs-hl, .pcs-row > b.pcs-hl { color: var(--pc-hl); font-weight: 800; }
+@container sfw (max-width: 520px) { .pcs-grid > .pcs-side:nth-child(1) { margin-right: 10px; } .pcs-grid > .pcs-side:nth-child(2) { margin-left: 10px; } .pcs-grid > .pcs-row.pcs-a { padding-right: 10px; } .pcs-grid > .pcs-row.pcs-b { padding-left: 10px; } }
