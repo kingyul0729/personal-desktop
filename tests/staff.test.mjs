@@ -323,3 +323,21 @@ test('연차 이력: 수동 수정 기록 삭제 — 바꾼 연차는 수정 전
   const first = (await call(e, '/api/staff/leave-log/2')).data.filter(l => l.log_type === 'adjust').pop();
   assert.equal((await call(e, `/api/staff/leave-log-delete/${first.id}`, { method: 'POST', body: {} })).status, 409);
 });
+
+test('user 12-12: 보고서 기록일수 — 관리 수가 집계된 날짜(mg_dates)와 기간 끝(to)', async () => {
+  const e = env(); await call(e, '/api/staff/list');
+  const post = body => call(e, '/api/staff/attendance', { method: 'POST', body });
+  const day = (id, d, n) => post({ staff_id: id, work_date: d, attendance: '정상근무', start_time: '10:00', end_time: '19:00', managed_count: n });
+  await day(1, '2026-11-03', 5); await day(2, '2026-11-03', 4);   // 같은 날 두 명 → 기록일 1일
+  await day(1, '2026-11-04', 0); await day(2, '2026-11-04', 3);   // 한 명 0이어도 그날은 기록일
+  await day(1, '2026-11-05', 0); await day(2, '2026-11-05', 0);   // 모두 0 = 성과 미작성일(기존 규칙) → 기록일 아님
+  await day(1, '2026-11-12', 6);
+  await post({ staff_id: 2, work_date: '2026-11-06', attendance: '휴무' });
+  const perf = (await call(e, '/api/staff/performance?month=2026-11')).data;
+  const days = new Set(perf.flatMap(r => r.mg_dates));
+  assert.deepEqual([...days].sort(), ['2026-11-03', '2026-11-04', '2026-11-12']);
+  assert.equal(perf.reduce((s, r) => s + r.work_days, 0) > days.size, true); // 직원 근무일수 합 ≠ 기록일수
+  const part = (await call(e, '/api/staff/performance?month=2026-11&to=2026-11-04')).data;
+  assert.deepEqual([...new Set(part.flatMap(r => r.mg_dates))].sort(), ['2026-11-03', '2026-11-04']);
+  assert.equal(part.find(r => r.id === 1).total_managed, 5);
+});

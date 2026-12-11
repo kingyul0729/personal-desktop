@@ -1,0 +1,96 @@
+// 월말·연말 보고 집계 상태·마감 확인사항(2026-12-12 사용자 '피부팀 월말·연말 보고서 개선 및 집계 검증' + 시안 승인)
+// 화면 없이 계산만: 기록일수 · 같은 기간 비교 · 마감 상태(중간 집계 / 마감 확인 필요 / 마감 완료 / 재확인 필요) · 자동 확인 · 직접 등록 업무 이월
+
+export const MG_FROM = '2026-11'; // 성과표 기준 시작 달(2026-11-30 사용자) — 그 전 달은 예전 기준 그대로
+
+type Perf = { id: number; name: string; status?: string; mg_dates?: string[]; total_managed?: number | null; total_designated?: number | null; total_hours?: number | null; exclusions?: { date: string; reason: string }[] } ;
+
+// 기록일수: 11월부터 = 관리 수가 집계에 들어간 날(직원 모두의 날짜를 겹치지 않게, 같은 날 여러 명은 1일).
+// 10월까지 = 예전 기준(일일재고 피부관리 인원이 있는 날, 서버 open_days). 성과를 못 받았으면 null(0으로 보이지 않게).
+export function recordDays(month: string, openDays: number, perf: Perf[] | null): number | null {
+  if (month < MG_FROM) return openDays || 0;
+  if (!perf) return null;
+  return new Set(perf.flatMap(r => r.mg_dates || [])).size;
+}
+// 관리 인원: 11월부터 성과표 관리 수 합(관리 수 없는 사람은 뺌), 10월까지는 일일재고 합. 성과를 못 받으면 null.
+export function managedOf(month: string, invPatients: number, perf: Perf[] | null): number | null {
+  if (month < MG_FROM) return invPatients || 0;
+  if (!perf) return null;
+  return perf.reduce((s, r) => s + (Number(r.total_managed) || 0), 0);
+}
+// 지정 환자 수 합: 적힌 값만 더함 — 모두 미입력이면 null(0명으로 바꾸지 않음)
+export function designatedOf(perf: Perf[] | null): number | null {
+  if (!perf) return null;
+  const known = perf.filter(r => r.total_designated != null);
+  return known.length ? known.reduce((s, r) => s + Number(r.total_designated), 0) : null;
+}
+export function hoursOf(perf: Perf[] | null): number | null {
+  if (!perf) return null;
+  const known = perf.filter(r => r.total_hours != null);
+  return known.length ? Math.round(known.reduce((s, r) => s + Number(r.total_hours), 0) * 10) / 10 : null;
+}
+export const perDay = (n: number | null, d: number | null) => (n != null && d ? Math.round((n / d) * 10) / 10 : null);
+
+const lastDay = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
+// 중간 집계 비교 기간: 보고 월이 오늘이 든 달이면 비교 월도 같은 날짜까지(전월에 그 날이 없으면 마지막 날까지)
+export function comparePeriod(month: string, cmp: string, today: string): { mid: boolean; to: string | null; cmpTo: string | null } {
+  const mid = today.slice(0, 7) === month;
+  if (!mid) return { mid, to: null, cmpTo: null };
+  const day = Math.min(Number(today.slice(8, 10)), lastDay(cmp));
+  return { mid, to: today, cmpTo: `${cmp}-${String(day).padStart(2, '0')}` };
+}
+export const periodLabel = (month: string, to: string | null) => `${Number(month.slice(5))}/1 ~ ${Number(month.slice(5))}/${to ? Number(to.slice(8, 10)) : lastDay(month)}`;
+
+// 마감 기록 = inv_meta 'rep:close:…' 목록(덧붙이기만), 마지막 것이 지금 마감. 마감 때 숫자와 지금 숫자가 다르면 '재확인 필요'.
+export type Figures = Record<string, number | null>;
+export type Close = { at: number; by?: string | null; figures: Figures; staff?: { id: number; name: string; remain_leave: number | null }[]; basis?: string };
+export const FIG_LABEL: Record<string, string> = { total_buy: '총 구매금액', done: '결제 완료', due: '결제 예정', general: '일반 구매', prepaid: '선결제 신규 구매', refund: '환급 입금', record_days: '기록일수', patients: '관리 인원', designated: '지정 환자 수', in_count: '입고 건수', no_invoice: '거래명세서 미등록' };
+const UNIT: Record<string, string> = { record_days: '일', patients: '명', designated: '명', in_count: '건', no_invoice: '건' };
+export const figText = (k: string, v: number | null) => (v == null ? '—' : UNIT[k] ? `${v}${UNIT[k]}` : `${Math.round(v).toLocaleString('ko-KR')}원`);
+export type State = '중간 집계' | '마감 확인 필요' | '마감 완료' | '재확인 필요';
+export function reportState(ended: boolean, closes: Close[] | null | undefined, now: Figures): { state: State; last: Close | null; diffs: { key: string; before: number | null; after: number | null }[] } {
+  const last = closes?.length ? closes[closes.length - 1] : null;
+  if (!last) return { state: ended ? '마감 확인 필요' : '중간 집계', last: null, diffs: [] };
+  const diffs = Object.keys(last.figures || {}).filter(k => k in now && (last.figures[k] ?? null) !== (now[k] ?? null)).map(k => ({ key: k, before: last.figures[k] ?? null, after: now[k] ?? null }));
+  return { state: diffs.length ? '재확인 필요' : '마감 완료', last, diffs };
+}
+
+// 마감 확인사항: plan = 정상적인 처리 예정 · check = 실제 미기록·확인 필요 · fail = 조회 실패로 확인 불가 · error = 집계 불일치
+export type Check = { cat: string; text: string; kind: 'plan' | 'check' | 'fail' | 'error' };
+export const KIND_LABEL: Record<Check['kind'], string> = { plan: '처리 예정', check: '확인 필요', fail: '확인 불가', error: '집계 오류' };
+type PayLite = { name: string; amount: number; status?: string; lines?: { date: string; item: string; invoice?: string }[] };
+const mdd = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+const won = (v: number) => `${Math.round(v).toLocaleString('ko-KR')}원`;
+export function monthChecks(o: { payments: PayLite[] | null; totalBuy: number | null; payTableTotal: number | null; noAmount?: number; perf: Perf[] | null; fails: string[]; diffs?: { key: string; before: number | null; after: number | null }[] }): Check[] {
+  const out: Check[] = [];
+  for (const f of o.fails) out.push({ cat: '조회', text: `${f} 자료를 불러오지 못했어요`, kind: 'fail' });
+  for (const p of o.payments || []) {
+    if (p.status === '결제 예정' && p.amount > 0) out.push({ cat: '결제', text: `${p.name} 월말 결제 ${won(p.amount)}`, kind: 'plan' });
+    if (p.status === '—' && p.amount > 0) out.push({ cat: '결제', text: `${p.name} 결제 시점 미정 ${won(p.amount)} — 결제 완료·예정에 안 들어감`, kind: 'check' });
+    for (const l of p.lines || []) if (l.invoice === 'missing') out.push({ cat: '거래명세서', text: `${mdd(l.date)} ${p.name} · ${l.item} 미등록`, kind: 'check' });
+  }
+  if (o.noAmount) out.push({ cat: '입고', text: `금액 미입력 입고 ${o.noAmount}건`, kind: 'check' });
+  const unwritten = new Set<string>();
+  for (const r of o.perf || []) for (const x of r.exclusions || []) {
+    if (x.reason.startsWith('미기록')) out.push({ cat: '근태', text: `${mdd(x.date)} ${r.name} · 근태 미기록`, kind: 'check' });
+    if (x.reason === '성과 미작성일') unwritten.add(x.date);
+  }
+  for (const d of [...unwritten].sort()) out.push({ cat: '성과표', text: `${mdd(d)} 성과 미작성(모두 빈칸·0명) — 집계에서 빠짐`, kind: 'check' });
+  // 요약과 상세 표가 같은 자료인데 합계가 다르면 집계 오류(단위·대상이 다른 지표끼리는 견주지 않음)
+  if (o.totalBuy != null && o.payTableTotal != null && Math.round(o.totalBuy) !== Math.round(o.payTableTotal)) out.push({ cat: '집계', text: `총 구매금액 ${won(o.totalBuy)} ≠ 입고·결제 내역 합계 ${won(o.payTableTotal)}`, kind: 'error' });
+  for (const d of o.diffs || []) out.push({ cat: '마감 후 변경', text: `${FIG_LABEL[d.key] || d.key} ${figText(d.key, d.before)} → ${figText(d.key, d.after)}`, kind: 'error' });
+  return out;
+}
+
+// 직접 등록 업무(inv_meta 'rep:tasks'): 상태 확인 필요 · 처리 예정 · 진행 중 · 완료. 완료 안 된 업무는 다음 달에도 보이고 '이월'.
+export type Task = { id: string; cat: string; text: string; owner?: string; due?: string; status: '확인 필요' | '처리 예정' | '진행 중' | '완료'; month: string; done_month?: string };
+export const TASK_STATES: Task['status'][] = ['확인 필요', '처리 예정', '진행 중', '완료'];
+export function tasksFor(tasks: Task[] | null | undefined, month: string) {
+  const list = (tasks || []).filter(t => t.month <= month && (t.status !== '완료' || t.done_month === month));
+  return { open: list.filter(t => t.status !== '완료').map(t => ({ ...t, carried: t.month < month })), done: list.filter(t => t.status === '완료') };
+}
+// 연말: 그 해까지 만든 업무 중 안 끝난 것(한 번씩만) = 다음 해 이월
+export function tasksForYear(tasks: Task[] | null | undefined, year: string) {
+  const list = (tasks || []).filter(t => t.month.slice(0, 4) <= year);
+  return { open: list.filter(t => t.status !== '완료'), done: list.filter(t => t.status === '완료' && (t.done_month || '').startsWith(year)) };
+}

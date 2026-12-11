@@ -801,7 +801,9 @@ staff.get("/performance", async (c) => {
   const month = c.req.query("month");
   const includeRetired = c.req.query("include_retired") === "1";
   if (!month) return c.json({ error: "\uC6D4\uC744 \uC9C0\uC815\uD558\uC138\uC694" }, 400);
-  const from = month + "-01", to = month + "-31";
+  // 2026-12-12 사용자 '중간 집계는 전월 같은 기간과 비교': to=YYYY-MM-DD(그 달 안)를 주면 그 날까지만
+  const toQ = c.req.query("to") || "";
+  const from = month + "-01", to = /^\d{4}-\d{2}-\d{2}$/.test(toQ) && toQ.startsWith(month) ? toQ : month + "-31";
   await syncBookManaged(c.env.DB, from, to); // 예약표 → 당일 관리 수(2026-12-01)
   const leader = await c.env.DB.prepare(`SELECT * FROM staff WHERE is_leader=1 LIMIT 1`).first();
   const leaderAtt = {};
@@ -866,6 +868,7 @@ staff.get("/performance", async (c) => {
     const att = attByStaff[s.id] || [];
     const isLeaderSelf = s.is_leader === 1;
     let workDays = 0, totalMin = 0, totalMgSum = 0, totalMgCnt = 0, dgSum = 0, dgCnt = 0, leaveUsed = 0;
+    const mgDates = []; // 관리 수가 집계에 들어간 날(보고서 기록일수 = 직원 모두의 이 날짜를 겹치지 않게 센 수, 2026-12-12 사용자)
 
     let consultCount = 0;
     const exclusions = [];
@@ -933,6 +936,7 @@ staff.get("/performance", async (c) => {
       if (eligible && ownWork && !isFullConsultDay(r.work_date) && !unwrittenDays.has(r.work_date) && r.managed_count != null) {
         totalMgSum += r.managed_count;
         totalMgCnt++;
+        mgDates.push(r.work_date);
       }
       // 지정 환자 수 월 합계(원장님 확인용): 본인이 근무(정상근무·출퇴근 기타)했거나 상담한 날의 값. 풀상담일 값도 같은 칸에 합친다(2026-11-10 '풀상담 지정' 열 없앰).
       // 휴무·연차·휴일·병원휴무·미기록·무급 날의 보존된 값은 넣지 않는다
@@ -962,6 +966,7 @@ staff.get("/performance", async (c) => {
       total_designated: dgCnt > 0 ? dgSum : null,
       avg_designated: dgCnt > 0 ? Math.round(dgSum / dgCnt * 10) / 10 : null,
       leave_used: leaveUsed,
+      mg_dates: mgDates,
       remain_leave: remainLeave(s.total_leave, s.used_leave),
       // 지급연차(화면 '지급연차' 표시용)
       total_leave: s.total_leave,

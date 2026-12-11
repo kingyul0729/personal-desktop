@@ -1220,3 +1220,19 @@ test('user 11-29: 2025년 지출 합계(거래명세표, 5~12월)는 /year-total
   assert.equal(r.amount, 6873694); assert.equal(r.range, '5~12월');
   assert.equal((await call(e, '/year-total?year=2026')).data.amount, null);
 });
+
+test('user 12-12: 보고서 기간 끝(to)·최근 재고조사일·마감 기록은 덧붙이기만', async () => {
+  const e = env(); await call(e, '/state');
+  e.inv.prepare(`INSERT INTO inv_daily_log (date, data, created_by, created_at) VALUES ('2026-11-10', '{}', 'u', 1), ('2026-11-20', '{}', 'u', 2)`).run();
+  const full = (await call(e, '/report?month=2026-11')).data, part = (await call(e, '/report?month=2026-11&to=2026-11-12')).data;
+  assert.equal(full.count_date, '2026-11-20'); assert.equal(part.count_date, '2026-11-10'); assert.equal(part.until, '2026-11-12');
+  assert.equal((await call(e, '/report?month=2026-11&to=2026-12-01')).data.until, null); // 그 달 밖 날짜는 무시
+  // 마감 기록: 두 번 저장해도 앞 기록은 남음
+  await call(e, '/report-meta', 'POST', { key: 'close:2026-11', value: { figures: { spend_total: 1 } } });
+  const two = await call(e, '/report-meta', 'POST', { key: 'close:2026-11', value: { figures: { spend_total: 2 } } }); assert.equal(two.status, 200, JSON.stringify(two.data));
+  assert.deepEqual(two.data.value.map(c => c.figures.spend_total), [1, 2]);
+  await call(e, '/report-meta', 'POST', { key: 'tasks', value: [{ id: 'a', text: '반품 확인', status: '진행 중', month: '2026-11' }] });
+  const got = (await call(e, '/report-meta?keys=close:2026-11,tasks,plan:2027,nope')).data;
+  assert.equal(got['close:2026-11'].length, 2); assert.equal(got.tasks[0].text, '반품 확인'); assert.equal(got['plan:2027'], null); assert.equal('nope' in got, false);
+  assert.equal((await call(e, '/report-meta', 'POST', { key: 'paid:1:2026-11', value: 1 })).status, 400); // 정해진 칸만
+});

@@ -888,7 +888,38 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
     // ── 보고서 ──
     if (m === 'GET' && path === '/report') {
       const month = /^\d{4}-\d{2}$/.test(url.searchParams.get('month') || '') ? url.searchParams.get('month') : kstToday().slice(0, 7);
-      return json(await monthReport(db, month));
+      // 2026-12-12 사용자 '중간 집계는 전월 같은 기간과 비교': to=YYYY-MM-DD(그 달 안)를 주면 그 날까지만 센다
+      const until = url.searchParams.get('to') || '';
+      return json(await monthReport(db, month, false, /^\d{4}-\d{2}-\d{2}$/.test(until) && until.startsWith(month) ? until : null));
+    }
+    // 보고서 마감·직접 등록 업무·다음 해 운영 계획(2026-12-12 사용자, 저장은 기존 inv_meta — 새 표 없음)
+    //  close:YYYY-MM · close:YYYY = 마감 기록 목록(덧붙이기만, 지우거나 덮어쓰지 않음) / tasks = 직접 등록 업무 목록 / plan:YYYY = 그 해 운영 계획
+    if (path === '/report-meta') {
+      const okKey = k => /^(close:\d{4}(-\d{2})?|tasks|plan:\d{4})$/.test(k);
+      if (m === 'GET') {
+        const keys = String(url.searchParams.get('keys') || '').split(',').filter(okKey).slice(0, 20), out = {};
+        for (const k of keys) { const r = await db.prepare('SELECT value FROM inv_meta WHERE key = ?').bind(`rep:${k}`).first(); try { out[k] = r ? JSON.parse(r.value) : null; } catch { out[k] = null; } }
+        return json(out);
+      }
+      if (m === 'POST') {
+        const key = String(body.key || '');
+        if (!okKey(key)) return bad('저장할 곳을 확인해 주세요.');
+        const v = body.value;
+        if (JSON.stringify(v ?? null).length > 200000) return bad('내용이 너무 길어요.');
+        if (key.startsWith('close:')) {
+          if (!v || typeof v !== 'object' || Array.isArray(v)) return bad('마감 내용을 확인해 주세요.');
+          const r = await db.prepare('SELECT value FROM inv_meta WHERE key = ?').bind(`rep:${key}`).first();
+          let list = []; try { list = r ? JSON.parse(r.value) : []; } catch { list = []; }
+          if (!Array.isArray(list)) list = [];
+          list.push({ ...v, at: Date.now(), by: user || null });
+          await db.prepare('INSERT OR REPLACE INTO inv_meta (key, value) VALUES (?, ?)').bind(`rep:${key}`, JSON.stringify(list)).run();
+          return json({ ok: true, value: list });
+        }
+        if (key === 'tasks' && !Array.isArray(v)) return bad('업무 목록을 확인해 주세요.');
+        if (key.startsWith('plan:') && (!v || typeof v !== 'object' || Array.isArray(v))) return bad('운영 계획을 확인해 주세요.');
+        await db.prepare('INSERT OR REPLACE INTO inv_meta (key, value) VALUES (?, ?)').bind(`rep:${key}`, JSON.stringify(v)).run();
+        return json({ ok: true, value: v });
+      }
     }
     if (m === 'GET' && path === '/year-total') {
       // 앱 기록이 없는 해의 지출 합계(거래명세표 합계, inv_meta 'year_total:YYYY') — 연말 보고 '작년' 비교
@@ -964,8 +995,8 @@ async function keepTable(db, from, to) {
   return rows.map(r => ({ ...r, bought: round(r.bought), to_hospital: round(r.to_hospital), left_qty: round(r.left_qty) })).filter(r => r.bought || r.to_hospital || r.left_qty);
 }
 const PAID_AT_ORDER = `(coalesce(v.pay_timing, '') = 'order' OR (coalesce(v.pay_timing, '') NOT IN ('order', 'month') AND (coalesce(v.payment_method, '') LIKE '%카드%' OR coalesce(v.payment_method, '') LIKE '%온라인%' OR coalesce(v.payment_method, '') LIKE '%홈페이지%')))`;
-async function monthReport(db, month, brief = false) {
-  const from = `${month}-01`, to = `${month}-31`;
+async function monthReport(db, month, brief = false, until = null) {
+  const from = `${month}-01`, to = until || `${month}-31`;
   // 결제 시점 기준(2026-11-11 사용자): 카드·온라인결제 업체는 주문할 때 결제 → 주문일 달에, 계좌이체·방문결제(그 밖)는 월말 결제 → 입고일 달에.
   // 같은 결제를 두 번 세지 않게 카드·온라인 주문으로 받은 입고 기록의 금액은 빼고 주문 금액으로 한 번만 센다. 선결제는 결제 기록 날짜.
   const pays = [
@@ -1052,6 +1083,9 @@ async function monthReport(db, month, brief = false) {
   const afterV = `round(vendor_stock - coalesce((SELECT sum(t.vendor_delta) FROM inv_tx t WHERE t.item_id = inv_items.id AND t.deleted_at IS NULL AND t.date > ?), 0), 3)`;
   out.as_of = to < kstToday() ? `${month}-${String(new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate()).padStart(2, "0")}` : null; // 그 달 진짜 마지막 날(2026-12-01 11월이 지난달이 되며 11-31로 보이던 것)
   out.prepaid = await all(db, `SELECT id, name, stock_unit, ${afterV} AS vendor_stock, ${after} AS hospital_stock FROM inv_items WHERE active = 1 AND prepaid = 1 ORDER BY sort, id`, to, to);
+  // 최근 재고조사일(2026-12-12 사용자): 그 기간 끝까지 일일재고를 저장한 마지막 날(inv_daily_log, 날짜 색인)
+  out.count_date = (await one(db, `SELECT max(date) AS d FROM inv_daily_log WHERE date <= ?`, to))?.d || null;
+  out.until = until;
   out.stock = await all(db, `SELECT id, name, stock_unit, ${after} AS hospital_stock, min_stock, price, pack_qty, order_unit FROM inv_items WHERE active = 1 AND daily_mode IS NOT NULL AND (price IS NULL OR price <> 0) ORDER BY sort, id`, to); // 샘플(0원) 뺌
   return out;
 }
