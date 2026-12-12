@@ -14,6 +14,7 @@
 // - 단위는 숫자만 비교하지 않고 품목에 등록된 구성수량(pack_qty: 주문단위 1개 = 재고단위 몇 개)으로 환산.
 // - 입고·출고 기록 삭제 = 그 기록이 바꾼 병원재고·업체 보관 잔량를 정확히 되돌림(기록마다 증감값을 저장해 둠).
 // - 단가 미확인 품목은 price=null 그대로(0원으로 바꾸지 않음).
+import { useCheck } from './invUseCheck.js';
 import { isRedDay } from './redDays.js';
 import { dailyPatientsAuto } from './staff.js';
 import { ensureInvSchema, INV_TABLES } from './invSchema.js';
@@ -952,7 +953,15 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
           (SELECT coalesce(sum(t.qty), 0) FROM inv_tx t WHERE t.item_id = i.id AND t.deleted_at IS NULL AND t.kind = 'out' AND t.date BETWEEN ? AND ?) AS used,
           (SELECT count(*) FROM inv_tx t WHERE t.item_id = i.id AND t.deleted_at IS NULL AND t.date < ?) AS before_n
         FROM inv_items i WHERE i.daily_mode IS NOT NULL AND (i.price IS NULL OR i.price <> 0)`, from, from, to, from, to, from);
-      return json({ year, to, items: rows.map(r => ({ id: r.id, opening: round(r.hospital_stock - r.since_start), in_qty: round(r.in_qty), used: round(r.used), has_before: r.before_n > 0 })) });
+      // 사용량 검증(2026-12-13 사용자): 그 해 사용 기록을 한 줄씩 다시 읽어 달별 합계·중복·단위·기간 의심 줄(읽기만) + 집계에서 빠진 출고 건수
+      const outs = await all(db, `SELECT t.item_id, t.date, t.daily_date, t.qty, t.hospital_delta, t.memo FROM inv_tx t JOIN inv_items i ON i.id = t.item_id
+        WHERE t.deleted_at IS NULL AND t.kind = 'out' AND t.date BETWEEN ? AND ? AND i.daily_mode IS NOT NULL AND (i.price IS NULL OR i.price <> 0)`, from, to);
+      const chk = useCheck(outs);
+      const ex = await one(db, `SELECT sum(CASE WHEN i.daily_mode IS NULL THEN 1 ELSE 0 END) AS nondaily, sum(CASE WHEN i.daily_mode IS NOT NULL AND i.price = 0 THEN 1 ELSE 0 END) AS sample
+        FROM inv_tx t JOIN inv_items i ON i.id = t.item_id WHERE t.deleted_at IS NULL AND t.kind = 'out' AND t.date BETWEEN ? AND ?`, from, to);
+      return json({ year, to, excluded: { nondaily: ex?.nondaily || 0, sample: ex?.sample || 0 },
+        items: rows.map(r => { const c = chk.get(r.id); return { id: r.id, opening: round(r.hospital_stock - r.since_start), in_qty: round(r.in_qty), used: round(r.used), has_before: r.before_n > 0,
+          months: c ? c.months : Array(12).fill(0), rows: c ? c.rows : 0, flags: c ? c.flags : [] }; }) });
     }
     if (m === 'GET' && path === '/report-year') {
       const year = /^\d{4}$/.test(url.searchParams.get('year') || '') ? url.searchParams.get('year') : kstToday().slice(0, 4);

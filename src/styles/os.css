@@ -4161,3 +4161,32 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 /* 홈 화면 앱 PDF는 가로 A4 폭으로 그려서(세로로 길게 쌓이지 않게) */
 .sf-wrap.is-pdf-wide { width: 1123px !important; max-width: none !important; }
 .iv-paper.is-capture .rp-fold summary { display: none; }
+
+/* 연말 보고 정돈(2026-12-13 사용자 '7개 영역·순서·그래프·표·집계 항목 그대로, 반복 표기만 정리하고 열·행·카드 여백을 줄여 가로·세로로 길지 않게') */
+.rp-year.iv-paper { gap: 14px; }
+.rp-year .iv-block { padding: 18px 20px; gap: 12px; border-radius: 14px; }
+.rp-year .rp-tight th, .rp-year .rp-tight td { padding: 7px 10px; }
+.rp-year .rp-tight th { font-size: 12.5px; }
+.rp-year .rp-tight th small { display: block; font-size: 11px; font-weight: 400; color: #8a9099; }
+.rp-year .rp-tight td.num, .rp-year .rp-tight th.num { font-variant-numeric: tabular-nums; }
+.rp-year .rp-tight td:first-child { white-space: nowrap; }
+.rp-year .iv-num.is-sub { font-size: 14px; }
+.rp-year .rp-split { gap: 14px; }
+.rp-year .rp-donut { width: 150px; margin-top: 0; }
+.rp-year .rp-share { gap: 10px; }
+.rp-year .rp-share-list li { padding: 5px 0; font-size: 13px; }
+.rp-year .rp-burn-h { min-width: 110px; }
+.rp-cellnote { display: block; font-size: 11px; white-space: nowrap; }
+.is-warn.rp-cellnote, .rp-usecheck .is-warn { color: #c2504a; }
+.rp-usecheck .rp-mlist { white-space: normal; font-size: 12px; color: #4a515c; line-height: 1.6; min-width: 220px; }
+.rp-usecheck .rp-mlist span { display: inline-block; margin-right: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rp-flaglist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12.5px; color: #4a515c; }
+.rp-flaglist li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rp-flaglist b { font-weight: 600; color: #20252d; }
+@container sfw (max-width: 520px) { .rp-year .iv-block { padding: 14px 12px; } .rp-year .rp-tight th, .rp-year .rp-tight td { padding: 6px 8px; } }
+.sf-wrap .rp-year .sf-table th, .sf-wrap .rp-year .sf-table td { padding: 7px 10px; }
+.sf-wrap .rp-year .rp-tiles dd, .rp-year .rp-yoy { margin-top: 0; }
+.rp-year .rp-plan textarea { min-height: 52px; }
+.rp-year .rp-plan label, .rp-year .rp-plan > div { padding: 12px 14px; }
+@container sfw (max-width: 520px) { .sf-wrap .rp-year .sf-table th, .sf-wrap .rp-year .sf-table td { padding: 6px 8px; } }
+.rp-usecheck .rp-chkcell { white-space: nowrap; }

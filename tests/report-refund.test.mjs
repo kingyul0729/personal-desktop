@@ -11,7 +11,7 @@ const bundled = await build({
       export { managedSum, burnOf };
       export const share = (list, total) => renderToStaticMarkup(React.createElement(VendorShare, { list, total }));
       export const month = (a, b, ly) => renderToStaticMarkup(React.createElement(MonthReport, { a, b, ly }));
-      export const year = (months, book, buy, today) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months, book, buy, today }));
+      export const year = (months, book, buy, today, use) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months, book, buy, today, use }));
     `,
     resolveDir: process.cwd(), loader: 'tsx', sourcefile: 'report-entry.tsx',
   },
@@ -91,7 +91,7 @@ test('user 12-12 밤: 연간 입고·결제 — 업체 잔액으로 낸 구매�
   const pay = (bal, refund) => ({ vendor_id: 9, name: '테스트업체', company: null, payment_method: '계좌입금', timing: 'order', when: '', amount: 0, bal_used: bal, bal_reason: '중복 결제', status: '잔액 차감', refunds: refund ? [{ date: '2026-11-19', amount: refund }] : [], lines: [{ date: '2026-11-06', item: '품목', qty: 2, unit: 'ea', note: null }] });
   const y = text(ui.year([{ ...rep('2026-05', 0), payments: [pay(54543, 0)] }, { ...rep('2026-11', 0), payments: [pay(130906, 144001)] }]));
   const row = y.split('연간 입고·결제 내역')[1];
-  assert.match(row, /테스트업체 계좌입금 구매 금액 185,449원 중복 결제 잔액 차감 −185,449원 0원 업체 잔액으로 결제 — 144,001원/);
+  assert.match(row, /테스트업체 계좌입금 구매 금액 185,449 중복 결제 잔액 차감 −185,449 0 업체 잔액으로 결제 — 144,001/); // 2026-12-13: 단위 '원'은 영역 머리에 한 번
 });
 
 test('user 12-12 밤: 연말 월별 운영 비교에 기록일수 칸 없음 · 연간 입고·결제에 명세서 미등록 칸 없음', () => {
@@ -112,4 +112,29 @@ test('user 12-13: 월말 결산 요약 — 두 묶음 소제목, 명세서 미�
   assert.match(m, /거래명세서 미등록 1건/);
   assert.doesNotMatch(m, /기준 다름/);
   assert.doesNotMatch(text(ui.month({ ...a, no_invoice: 0 }, b)), /거래명세서 미등록/);
+});
+
+test('user 12-13: 연말 정돈 — 업체 비중은 2번과 같은 번호를 다시 달지 않음 · 직원 표 단위는 머리에 한 번 · 결제 내역 단위: 원', () => {
+  const pay = { vendor_id: 1, name: '업체', company: null, payment_method: '카드결제', timing: 'order', when: '', amount: 1000, status: '결제 완료', lines: [] };
+  const html = ui.year([{ ...rep('2026-11', 1000), payments: [pay] }]);
+  assert.equal((html.match(/<i>2<\/i>/g) || []).length, 1);
+  const y = text(html);
+  assert.match(y, /연간 입고·결제 내역 거래 업체 1곳 · 단위: 원/);
+  assert.doesNotMatch(y, /잔여연차\(현재 기준\)/);
+});
+
+test('user 12-13: 연말 ⑤ 연간 사용량 = 사용 기록 직접 합 · 월별 합계와 다르면 확인 필요 · 하루 평균은 처음 쓴 달부터 영업일(안 쓴 달 포함) · 사용량 검증 칸', () => {
+  const u = used => [{ id: 7, name: '시트팩', stock_unit: 'ea', used, per_day: null }];
+  const months = Array.from({ length: 12 }, (_, i) => ({ ...rep(`2026-${String(i + 1).padStart(2, '0')}`, 0), open_days: 20, usage: i === 9 ? u(100) : i === 11 ? u(60) : [] }));
+  const ok = text(ui.year(months, null, null, '2026-12-31', [{ id: 7, opening: 0, in_qty: 300, used: 160, has_before: true, months: [0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 60], rows: 30, flags: [] }]));
+  const five = ok.split('연간 재고·사용량')[1];
+  assert.match(five, /시트팩 ea 160 2.7/); // 160 ÷ (10~12월 60일) — 예전엔 쓴 달 40일로 4
+  assert.match(five, /사용량 검증 · 이상 없음/);
+  assert.match(five, /10월 100 · ?11월 0 · ?12월 60|10월 100 11월 0 12월 60/);
+  const bad = text(ui.year(months, null, null, '2026-12-31', [{ id: 7, opening: 0, in_qty: 300, used: 170, has_before: true, months: [0, 0, 0, 0, 0, 0, 0, 0, 0, 110, 0, 60], rows: 31,
+    flags: [{ kind: 'dup', date: '2026-10-05', qty: 20, n: 2, daily: true }] }]));
+  assert.match(bad, /시트팩 ea 170 월별 합계 160 · 확인 필요/);
+  assert.match(bad, /사용량 검증 · 확인 필요 1품목/);
+  assert.match(bad, /합계 차이 · 중복 의심 1/);
+  assert.match(bad, /시트팩 중복 의심 10\/5 · 같은 마감일 사용 기록 2줄 · 합 20/);
 });

@@ -181,3 +181,23 @@ export function yoyLabel(year: number, p: YoyPlan): [string, string] {
   return [months(year - 1, p.prevStart, p.prevEnd), p.endDay != null ? cutCur(year) : months(year, p.start, p.end)];
 }
 
+
+// 연말 ⑤ 연간 사용량·하루 평균(2026-12-13 사용자 '월간 사용량과 연간 합산을 비교해 검증한 뒤 하루 평균 다시 계산'):
+// rep[i] = 그 달 월말 보고의 사용량(그 달을 못 받았으면 null, 아직 안 온 달도 null) · days[i] = 그 달 영업일(못 받았거나 안 온 달 null)
+// rec = 사용 기록에서 바로 센 값(/year-use — 연간 합과 달별 합). 연간 사용량은 rec가 있으면 rec(한 곳에서 센 값), 월별 합계와 다르면 mismatch.
+// 하루 평균 분모 = 처음 쓴 달부터 마지막 집계 달까지의 영업일 합 — 그 사이 안 쓴 달도 넣음(예전엔 쓴 달만 넣어 크게 나왔음).
+export type ItemYearUse = { used: number; repSum: number; mismatch: boolean; badMonths: number[]; days: number | null; perDay: number | null };
+export function yearItemUse(rep: (number | null)[], days: (number | null)[], rec: { used: number; months?: number[] } | null): ItemYearUse {
+  const r1 = (v: number) => Math.round(v * 1000) / 1000;
+  const repSum = r1(rep.reduce<number>((a, v) => a + (v || 0), 0));
+  const badMonths: number[] = [];
+  if (rec?.months) rec.months.forEach((v, i) => { if (days[i] != null && Math.abs((rep[i] || 0) - v) > 0.001) badMonths.push(i); });
+  const mismatch = !!rec && (badMonths.length > 0 || Math.abs(repSum - rec.used) > 0.001);
+  const used = rec ? r1(rec.used) : repSum;
+  const per = (i: number) => (rec?.months ? rec.months[i] : rep[i]) || 0;
+  let first = -1, last = -1;
+  for (let i = 0; i < 12; i++) { if (first < 0 && per(i) > 0) first = i; if (days[i] != null) last = i; }
+  let d: number | null = null;
+  if (first >= 0 && last >= first) for (let i = first; i <= last; i++) if (days[i] != null) d = (d || 0) + (days[i] as number);
+  return { used, repSum, mismatch, badMonths, days: d, perDay: perDay(used, d) };
+}

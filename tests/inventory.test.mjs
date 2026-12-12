@@ -1249,6 +1249,28 @@ test('user 12-12: /year-use 소진율 재료 — 연초 원내 재고·연간 �
   assert.equal((await call(e, '/year-use?year=2026')).data.items.some(x => x.id === 1001), false); // 일일재고 품목만
 });
 
+test('user 12-13: /year-use 사용량 검증 — 달별 합·중복 의심·단위 확인·기간 확인을 읽기만(기록 그대로), 집계 제외 출고 건수', async () => {
+  const e = env(); await call(e, '/state');
+  const ins = (date, qty, h, daily = null, memo = null, item = 1005) => e.inv.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, hospital_delta, vendor_delta, daily_date, memo, created_at) VALUES (?, 'out', ?, ?, ?, 0, ?, ?, 1)`).run(date, item, qty, h, daily, memo);
+  for (let d = 1; d <= 6; d++) ins(`2026-03-0${d}`, 2, -2, `2026-03-0${d}`);
+  ins('2026-03-02', 2, -2, '2026-03-02'); // 같은 마감일 두 줄
+  ins('2026-04-10', 3, -3, null, '간호팀'); ins('2026-04-10', 3, -3, null, '간호팀'); // 같은 날·수량·메모 출고 두 줄
+  ins('2026-05-01', 4, -40); // 수량과 증감이 다름
+  ins('2026-06-01', 50, -50); // 평소의 10배 넘음
+  ins('2026-07-01', 1, -1, '2026-06-30'); // 기록 날짜 ≠ 마감일
+  ins('2026-07-02', 9, -9, null, null, 1001); // 일일재고 품목 아님
+  const before = e.inv.prepare('SELECT count(*) AS n, sum(qty) AS q FROM inv_tx').get();
+  const r = (await call(e, '/year-use?year=2026')).data;
+  const it = r.items.find(x => x.id === 1005);
+  assert.deepEqual(it.months.slice(2, 7), [14, 6, 4, 50, 1]);
+  assert.equal(it.used, 75);
+  const kinds = it.flags.map(f => f.kind).sort();
+  assert.deepEqual(kinds, ['dup', 'dup', 'odd', 'period', 'unit']);
+  assert.ok(it.flags.find(f => f.kind === 'dup' && f.daily && f.date === '2026-03-02' && f.n === 2));
+  assert.ok(r.excluded.nondaily + r.excluded.sample >= 1);
+  assert.deepEqual(e.inv.prepare('SELECT count(*) AS n, sum(qty) AS q FROM inv_tx').get(), before); // 읽기만
+});
+
 test('user 12-12: /buy-year 전년도 비교 재료 — 지난 기록을 더하고 지우면 다시 조회할 때 바뀜 · 선결제 나눠 입고는 금액 한 번 · to면 그 날까지', async () => {
   const e = env(); await call(e, '/state');
   await call(e, '/items', 'POST', { name: '비교품목', stock_unit: 'ea', price: 10000, new_vendor: { name: '비교업체', payment_method: '계좌입금', pay_timing: 'month' } });
