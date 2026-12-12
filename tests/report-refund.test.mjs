@@ -93,3 +93,13 @@ test('user 12-12 밤: 연간 입고·결제 — 업체 잔액으로 낸 구매�
   const row = y.split('연간 입고·결제 내역')[1];
   assert.match(row, /테스트업체 계좌입금 구매 금액 185,449원 중복 결제 잔액 차감 −185,449원 0원 업체 잔액으로 결제 — 144,001원/);
 });
+
+test('user 12-12 밤: 연말 월별 운영 비교에 기록일수 칸 없음 · 연간 입고·결제에 명세서 미등록 칸 없음', () => {
+  const pay = { vendor_id: 1, name: '업체', company: null, payment_method: '카드결제', timing: 'order', when: '', amount: 1000, status: '결제 완료', lines: [{ date: '2026-11-06', item: '품목', qty: 1, unit: 'ea', note: null, invoice: 'missing' }] };
+  const y = text(ui.year([{ ...rep('2026-11', 1000), payments: [pay] }]));
+  const months = y.split('월별 운영 비교')[1].split('업체별 연간 구매 비중')[0];
+  assert.doesNotMatch(months, /기록일수/);
+  assert.match(months, /월 일반 구매 선결제 구매 총 구매금액/);
+  const six = y.split('연간 입고·결제 내역')[1].split('월별·업체별 상세')[0];
+  assert.doesNotMatch(six, /명세서 미등록/);
+});

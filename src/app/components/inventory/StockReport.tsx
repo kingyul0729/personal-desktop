@@ -451,7 +451,6 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
     onClose?.({ figures, basis: '10월까지 일일재고 · 11월부터 성과표', staff: team.map(x => ({ id: x.id, name: x.name, remain_leave: x.remain_leave })) });
   };
   const ny = Number(year) + 1;
-  const showBasis = year === MG_FROM.slice(0, 4);
   let n = 0;
   return <article className="iv-paper">
     <h2>{year}년 피부팀 연말 보고</h2>
@@ -465,16 +464,14 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
     </Block>
     <div className="rp-split">
     <Block n={++n} title="월별 운영 비교" sub="단위: 원">
-      <div className="iv-scroll"><table className="sf-table iv-year rp-months"><thead><tr><th>월</th><th className="num">기록일수</th><th className="num">일반 구매</th><th className="num">선결제 구매</th><th className="num">총 구매금액</th></tr></thead>
+      <div className="iv-scroll"><table className="sf-table iv-year rp-months"><thead><tr><th>월</th><th className="num">일반 구매</th><th className="num">선결제 구매</th><th className="num">총 구매금액</th></tr></thead>
         <tbody>{rowsM.map(x => <tr key={x.m} className={x.mid ? 'rp-mid' : ''}><td><b>{mm(x.m)}</b>{x.tag && x.tag !== '기록 없음' && x.tag !== '아직' && x.tag !== '조회 실패' && <small className="rp-mtag">{x.tag}</small>}</td>
-          {x.future || !x.r || (x.tag === '기록 없음') ? <td className="num" colSpan={4}><small className="iv-muted">{x.tag}</small></td> : <>
-            <td className="num">{x.days == null ? <small>확인 불가</small> : `${x.days}일`}</td>
+          {x.future || !x.r || (x.tag === '기록 없음') ? <td className="num" colSpan={3}><small className="iv-muted">{x.tag}</small></td> : <>
             <td className="num">{n0(x.r.spend_general)}</td><td className="num">{x.r.spend_prepaid ? n0(x.r.spend_prepaid) : '—'}</td><td className="num"><b>{n0(x.r.spend_total)}</b></td></>}</tr>)}
-          <tr className="iv-total-row"><td>합계</td><td className="num">{rec != null ? `${rec}일` : '—'}</td>
+          <tr className="iv-total-row"><td>합계</td>
             <td className="num">{n0(figures.general || 0)}</td><td className="num">{n0(figures.prepaid || 0)}</td><td className="num">{n0(figures.total_buy || 0)}</td></tr>
-          {full.length ? <tr className="iv-total-row rp-avg"><td>월평균<small>{range}</small></td><td className="num">{avg(x => x.days) ?? '—'}일</td>
+          {full.length ? <tr className="iv-total-row rp-avg"><td>월평균<small>{range}</small></td>
             <td className="num">{n0(avg(x => x.r!.spend_general) || 0)}</td><td className="num">{n0(avg(x => x.r!.spend_prepaid) || 0)}</td><td className="num">{n0(avg(x => x.r!.spend_total) || 0)}</td></tr> : null}</tbody></table></div>
-      {showBasis && <p className="rp-note">기록일수: 10월까지 일일재고 기준 · 11월부터 성과표 관리 수 기준</p>}
     </Block>
     <Block n={n} title="업체별 연간 구매 비중"><VendorShare list={vendorList} total={figures.total_buy || 0} /></Block>
     </div>
@@ -491,9 +488,9 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
           return <tr key={id}><td>{it.name} <small>{it.unit}</small></td><td className="num">{fmtQty(Math.round(it.used * 10) / 10)}{it.unit}</td><td className="num">{perDay(it.used, it.days) ?? '—'}</td><td className="num">{s ? `${fmtQty(s.hospital_stock)}${it.unit}` : <small>기록 없음</small>}</td><td className="num">{k ? `${fmtQty(k.vendor_stock)}${k.stock_unit}` : <small>해당 없음</small>}</td><td className="rp-burn">{b == null ? <small>확인 불가</small> : <><span className="rp-burn-bar"><i style={{ width: `${Math.min(b, 100)}%` }} /></span><b>{b}%</b>{b > 100 && <small className="is-warn">기준 확인</small>}</>}</td></tr>; })}</tbody></table></div>}
     </Block>
     <Block n={++n} title="연간 입고·결제 내역" sub={vendorList.length ? `거래 업체 ${vendorList.length}곳` : undefined}>
-      {!vendorList.length ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table iv-year"><thead><tr><th>업체</th><th>결제 방법</th><th className="num">구매금액</th><th className="num">결제 완료</th><th className="num">{`결제 예정${nowTag}`}</th><th className="num">환급 입금</th><th className="num">명세서 미등록</th></tr></thead>
-        <tbody>{vendorList.map(v => <tr key={v.name}><td><b>{v.name}</b>{v.leader && <span className="iv-pstate is-leader iv-inline-tag">팀장 결제</span>}</td><td>{v.method || '—'}</td><td className={`num${v.leader ? ' iv-leader-amt' : ''}`}>{v.bal ? <span className="iv-balcalc"><small>구매 금액 {won(v.amount + v.bal)}</small><small>{v.why} −{won(v.bal)}</small><b className="iv-pamt">{won(v.amount)}</b></span> : <b>{won(v.amount)}</b>}</td><td className="num">{v.done ? won(v.done) : v.bal ? <small>업체 잔액으로 결제</small> : '—'}</td><td className={`num${v.due ? ' is-due' : ''}`}>{v.due ? won(v.due) : '—'}</td><td className="num">{v.refund ? won(v.refund) : '—'}</td><td className="num">{v.missing ? `${v.missing}건` : '—'}</td></tr>)}
-          <tr className="iv-total-row"><td>합계</td><td /><td className="num">{won(vendorList.reduce((t, v) => t + (v.leader ? 0 : v.amount), 0))}</td><td className="num">{won(vendorList.reduce((t, v) => t + v.done, 0))}</td><td className="num">{won(vendorList.reduce((t, v) => t + v.due, 0))}</td><td className="num">{won(vendorList.reduce((t, v) => t + v.refund, 0))}</td><td className="num">{vendorList.reduce((t, v) => t + v.missing, 0)}건</td></tr></tbody></table></div>}
+      {!vendorList.length ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table iv-year"><thead><tr><th>업체</th><th>결제 방법</th><th className="num">구매금액</th><th className="num">결제 완료</th><th className="num">{`결제 예정${nowTag}`}</th><th className="num">환급 입금</th></tr></thead>
+        <tbody>{vendorList.map(v => <tr key={v.name}><td><b>{v.name}</b>{v.leader && <span className="iv-pstate is-leader iv-inline-tag">팀장 결제</span>}</td><td>{v.method || '—'}</td><td className={`num${v.leader ? ' iv-leader-amt' : ''}`}>{v.bal ? <span className="iv-balcalc"><small>구매 금액 {won(v.amount + v.bal)}</small><small>{v.why} −{won(v.bal)}</small><b className="iv-pamt">{won(v.amount)}</b></span> : <b>{won(v.amount)}</b>}</td><td className="num">{v.done ? won(v.done) : v.bal ? <small>업체 잔액으로 결제</small> : '—'}</td><td className={`num${v.due ? ' is-due' : ''}`}>{v.due ? won(v.due) : '—'}</td><td className="num">{v.refund ? won(v.refund) : '—'}</td></tr>)}
+          <tr className="iv-total-row"><td>합계</td><td /><td className="num">{won(vendorList.reduce((t, v) => t + (v.leader ? 0 : v.amount), 0))}</td><td className="num">{won(vendorList.reduce((t, v) => t + v.done, 0))}</td><td className="num">{won(vendorList.reduce((t, v) => t + v.due, 0))}</td><td className="num">{won(vendorList.reduce((t, v) => t + v.refund, 0))}</td></tr></tbody></table></div>}
       {live.some(x => x.r?.payments?.length) && <Fold label="월별·업체별 상세 거래 보기">{live.filter(x => x.r?.payments && traded(x.r.payments).length).map(x => <div key={x.m} className="rp-month-detail"><h4 className="iv-paysub">{mm(x.m)}</h4><PayTable list={traded(x.r!.payments!)} month={x.m} /></div>)}</Fold>}
     </Block>
     <Block n={++n} title={`${ny}년 운영 계획`}>
