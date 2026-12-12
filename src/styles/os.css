@@ -4096,3 +4096,28 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 /* 연말 결산 요약 4칸(2026-12-12 사용자 그림 — 결제 완료·미결제 잔액·기록일수·지정 환자 수·명세서 미등록 삭제) */
 .rp-row.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @container sfw (max-width: 760px) { .rp-row.c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; } .rp-row.c4 > div:nth-child(odd) { border-left: 0; padding-left: 0; } .rp-row.c4 > div:nth-child(even) { border-left: 1px solid var(--ui-line-soft, #EAECF0); padding-left: 14px; } }
+/* 연말 보고 · 월별 운영 비교 | 업체별 구매 비중 · 소진율(2026-12-12 사용자) */
+.iv-report .rp-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: stretch; }
+.iv-report .rp-split > .iv-block { margin: 0; }
+@container sfw (max-width: 760px) { .iv-report .rp-split { grid-template-columns: minmax(0, 1fr); } }
+.iv-report .rp-months th, .iv-report .rp-months td { padding-top: 9px; padding-bottom: 9px; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+.iv-report .rp-months td.num, .iv-report .rp-months th.num { font-variant-numeric: tabular-nums; }
+.rp-share { display: grid; gap: 14px; }
+.rp-donut { position: relative; width: 168px; max-width: 100%; margin: 4px auto 0; }
+.rp-donut svg { display: block; width: 100%; height: auto; }
+.rp-donut-c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; pointer-events: none; }
+.rp-donut-c span { font-size: 11.5px; color: #737b87; } .rp-donut-c b { font-size: 14px; font-weight: 700; color: #20252d; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rp-share-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.rp-share-list li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 52px; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--ui-line-soft, #EAECF0); font-size: 13.5px; }
+.rp-share-list li:first-child { border-top: 0; }
+.rp-share-list i { width: 10px; height: 10px; border-radius: 3px; }
+.rp-share-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #20252d; }
+.rp-share-list b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rp-share-list em { font-style: normal; text-align: right; color: #737b87; font-variant-numeric: tabular-nums; }
+.iv-report .rp-burn-h { text-align: left; min-width: 130px; }
+.iv-report .rp-burn { white-space: nowrap; }
+.iv-report .rp-burn > * { vertical-align: middle; }
+.rp-burn-bar { display: inline-block; width: 64px; height: 6px; border-radius: 3px; background: #eceef1; margin-right: 8px; overflow: hidden; }
+.rp-burn-bar i { display: block; height: 100%; background: #7d8796; border-radius: 3px; }
+.rp-burn b { font-weight: 600; font-variant-numeric: tabular-nums; } .rp-burn small.is-warn { margin-left: 6px; color: #c2504a; }
+@media print { .iv-report .rp-split { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); break-inside: avoid; } .rp-donut svg circle { print-color-adjust: exact; -webkit-print-color-adjust: exact; } .rp-share-list i, .rp-burn-bar, .rp-burn-bar i { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }

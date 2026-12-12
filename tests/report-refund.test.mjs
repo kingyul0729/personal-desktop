@@ -7,8 +7,9 @@ const bundled = await build({
     contents: `
       import React from 'react';
       import { renderToStaticMarkup } from 'react-dom/server.browser';
-      import { MonthReport, YearReport, managedSum } from './src/app/components/inventory/StockReport';
-      export { managedSum };
+      import { MonthReport, YearReport, VendorShare, burnOf, managedSum } from './src/app/components/inventory/StockReport';
+      export { managedSum, burnOf };
+      export const share = (list, total) => renderToStaticMarkup(React.createElement(VendorShare, { list, total }));
       export const month = (a, b, ly) => renderToStaticMarkup(React.createElement(MonthReport, { a, b, ly }));
       export const year = (months, book, prev) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months, book, prev }));
     `,
@@ -52,4 +53,24 @@ test('user 11-29·12-12: 연간 총 구매금액 작년 비교 (2025 5~12월은 
 
 test('user 11-30: 총 피부관리 인원 = 성과표 관리 수 합', async () => {
   assert.equal(ui.managedSum([{ total_managed: 58 }, { total_managed: 45 }, { total_managed: 34 }, { total_managed: 42 }, { total_managed: 35 }, { total_managed: null }]), 214);
+});
+
+test('user 12-12: 업체별 구매 비중 — 금액 큰 업체부터 · 비중 = 업체 ÷ 합계 · 팀장 결제 제외 · 합계가 총 구매금액과 다르면 집계 확인 필요', () => {
+  const list = [{ name: '나', amount: 250000, leader: false }, { name: '가', amount: 750000, leader: false }, { name: '팀', amount: 90000, leader: true }, { name: '영', amount: 0, leader: false }];
+  const t = text(ui.share(list, 1000000));
+  assert.match(t, /총 구매금액 1,000,000원 가 750,000원 75% 나 250,000원 25%/);
+  assert.doesNotMatch(t, /팀|영|집계 확인/);
+  assert.match(text(ui.share(list, 1100000)), /100,000원 차이 · 집계 확인 필요/);
+  const many = Array.from({ length: 8 }, (_, i) => ({ name: `업체${i + 1}`, amount: 800 - i * 50, leader: false }));
+  assert.equal((ui.share(many, many.reduce((a, v) => a + v.amount, 0)).match(/<circle/g) || []).length, 1 + 7); // 바탕 + 6색 + 기타 하나
+});
+
+test('user 12-12: 소진율 = 연간 사용량 ÷ (연초 원내 재고 + 연간 원내 입고량) — 분모 0·연초 재고 마이너스는 확인 불가, 100% 넘어도 그대로', () => {
+  const use = [{ id: 1, opening: 290, in_qty: 900, used: 900 }, { id: 2, opening: 0, in_qty: 0, used: 0 }, { id: 3, opening: -5, in_qty: 400, used: 480 }, { id: 4, opening: 10, in_qty: 10, used: 30 }];
+  assert.equal(ui.burnOf(use, 1), 75.6);
+  assert.equal(ui.burnOf(use, 2), null);
+  assert.equal(ui.burnOf(use, 3), null);
+  assert.equal(ui.burnOf(use, 4), 150);
+  assert.equal(ui.burnOf(use, 9), null);
+  assert.equal(ui.burnOf(null, 1), null);
 });

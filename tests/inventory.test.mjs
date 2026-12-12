@@ -1236,3 +1236,15 @@ test('user 12-12: 보고서 기간 끝(to)·최근 재고조사일·마감 기�
   assert.equal(got['close:2026-11'].length, 2); assert.equal(got.tasks[0].text, '반품 확인'); assert.equal(got['plan:2027'], null); assert.equal('nope' in got, false);
   assert.equal((await call(e, '/report-meta', 'POST', { key: 'paid:1:2026-11', value: 1 })).status, 400); // 정해진 칸만
 });
+
+test('user 12-12: /year-use 소진율 재료 — 연초 원내 재고·연간 원내 입고(입고·업체 보관에서 입고)·연간 사용(출고), 재고 맞추기·업체 보관은 빼고', async () => {
+  const e = env(); await call(e, '/state');
+  const ins = (date, kind, qty, h, v = 0) => e.inv.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, hospital_delta, vendor_delta, created_at) VALUES ('${date}', '${kind}', 1005, ${qty}, ${h}, ${v}, 1)`).run();
+  ins('2025-12-20', 'in', 10, 10); ins('2026-02-01', 'in', 20, 20); ins('2026-03-01', 'prepaid_in', 5, 5, -5); ins('2026-04-01', 'out', 12, -12); ins('2026-05-01', 'adjust', 3, -3); ins('2026-12-20', 'out', 4, -4);
+  e.inv.prepare(`UPDATE inv_items SET hospital_stock = 16 WHERE id = 1005`).run(); // 10 + 20 + 5 − 12 − 3 − 4
+  const it = (await call(e, '/year-use?year=2026')).data.items.find(x => x.id === 1005);
+  assert.deepEqual([it.opening, it.in_qty, it.used], [10, 25, 16]);
+  const mid = (await call(e, '/year-use?year=2026&to=2026-12-12')).data.items.find(x => x.id === 1005);
+  assert.equal(mid.used, 12); // 12/20 출고는 아직 아님
+  assert.equal((await call(e, '/year-use?year=2026')).data.items.some(x => x.id === 1001), false); // 일일재고 품목만
+});

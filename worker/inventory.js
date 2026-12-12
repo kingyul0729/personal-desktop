@@ -928,6 +928,18 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
       let v = null; try { v = row ? JSON.parse(row.value) : null; } catch { v = null; }
       return json(v && Number.isFinite(Number(v.amount)) ? { year, amount: Math.round(Number(v.amount)), range: v.range || null } : { year, amount: null });
     }
+    if (m === 'GET' && path === '/year-use') {
+      // 연말 재고·사용량 소진율(2026-12-12 사용자): 소진율 = 연간 사용량(출고) ÷ (연초 원내 재고 + 연간 원내 입고량) — 업체 보관(미입고)·재고 맞추기(조정)는 넣지 않음, 계산만(새 표 없음)
+      const year = /^\d{4}$/.test(url.searchParams.get('year') || '') ? url.searchParams.get('year') : kstToday().slice(0, 4);
+      const from = `${year}-01-01`, to = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('to') || '') && url.searchParams.get('to').startsWith(year) ? url.searchParams.get('to') : `${year}-12-31`;
+      const rows = await all(db, `SELECT i.id, i.hospital_stock,
+          (SELECT coalesce(sum(t.hospital_delta), 0) FROM inv_tx t WHERE t.item_id = i.id AND t.deleted_at IS NULL AND t.date >= ?) AS since_start,
+          (SELECT coalesce(sum(t.hospital_delta), 0) FROM inv_tx t WHERE t.item_id = i.id AND t.deleted_at IS NULL AND t.kind IN ('in','prepaid_in') AND t.date BETWEEN ? AND ?) AS in_qty,
+          (SELECT coalesce(sum(t.qty), 0) FROM inv_tx t WHERE t.item_id = i.id AND t.deleted_at IS NULL AND t.kind = 'out' AND t.date BETWEEN ? AND ?) AS used,
+          (SELECT count(*) FROM inv_tx t WHERE t.item_id = i.id AND t.deleted_at IS NULL AND t.date < ?) AS before_n
+        FROM inv_items i WHERE i.daily_mode IS NOT NULL AND (i.price IS NULL OR i.price <> 0)`, from, from, to, from, to, from);
+      return json({ year, to, items: rows.map(r => ({ id: r.id, opening: round(r.hospital_stock - r.since_start), in_qty: round(r.in_qty), used: round(r.used), has_before: r.before_n > 0 })) });
+    }
     if (m === 'GET' && path === '/report-year') {
       const year = /^\d{4}$/.test(url.searchParams.get('year') || '') ? url.searchParams.get('year') : kstToday().slice(0, 4);
       if (url.searchParams.get('tables')) return json({ year, vendor_bal: await balTable(db, `${year}-01-01`, `${year}-12-31`), keep: await keepTable(db, `${year}-01-01`, `${year}-12-31`) }); // 연말 보고 화면은 표 두 개만

@@ -17,6 +17,7 @@ export type MonthRep = { month: string; spend_total: number; spend_general: numb
   spend_buy?: number; bal_used?: number; bal_refund?: number };
 // 2026-11-29 사용자: 지출 합계 = 실제로 나간 돈 — 그 달 업체 잔액 환급 입금(환급일 달)을 뺀다
 export type PrevYear = { year: string; amount: number; range: string | null };
+export type YearUse = { id: number; opening: number; in_qty: number; used: number; has_before: boolean };
 export const netSpend = (m: MonthRep) => (m.spend_total || 0) - (m.bal_refund || 0);
 // 5번 결제 내역에서 업체 잔액으로 낸 금액만 표기(2026-11-19 사용자 '따로 블록 없이 결제됐다는 것만')
 export type Pay = { bal_used?: number; bal_reason?: string | null; refunds?: { date: string; amount: number }[]; vendor_id: number; name: string; company: string | null; payment_method: string | null; timing?: 'order' | 'month' | 'leader' | null; when: string; can_mark?: boolean; paid_mark?: boolean; amount: number; pay_dates?: string[]; in_dates?: string[]; in_items?: number; status?: string; lines?: { date: string; item: string; qty: number; unit: string; note: string | null; invoice?: 'done' | 'missing' | 'none'; invoice_ids?: string | null }[]; holder?: string | null; bank?: string | null; account?: string | null };
@@ -92,7 +93,7 @@ export function StockReport() {
   const [year, setYear] = useState(() => todayLocal().slice(0, 4));
   // 2026-12-12 사용자 '조회 기간을 바꿀 때 이전 결과가 섞이지 않게': 받은 자료에 그 기간 이름표(key)를 붙여, 지금 기간과 같을 때만 보여 줌
   const [rep, setRep] = useState<{ key: string; a: MonthRep | null; b: MonthRep | null; ly?: MonthRep | null; perfA: MonthStaff[] | null; perfB: MonthStaff[] | null; book: BookSum | null; bookFail: boolean; meta: Meta | null; at: string } | null>(null);
-  const [yr, setYr] = useState<{ key: string; months: (MonthRep | null)[]; perf: (MonthStaff[] | null)[]; list: { id: number; name: string; status?: string; remain_leave?: number | null }[] | null; book: BookSum | null; bookFail: boolean; prev: PrevYear | null; meta: Meta | null; at: string } | null>(null);
+  const [yr, setYr] = useState<{ key: string; months: (MonthRep | null)[]; perf: (MonthStaff[] | null)[]; list: { id: number; name: string; status?: string; remain_leave?: number | null }[] | null; book: BookSum | null; bookFail: boolean; prev: PrevYear | null; meta: Meta | null; at: string; use: YearUse[] | null } | null>(null);
   const [error, setError] = useState('');
   const [tick, setTick] = useState(0);
   useEffect(() => subscribeInventory(() => setTick(t => t + 1)), []);
@@ -133,7 +134,8 @@ export function StockReport() {
       Promise.all(ms.map(m => (m > cur ? Promise.resolve(null) : soft(staffGet('/performance', { month: m, include_retired: 1 }))))),
       soft(staffGet('/list')), staffGet('/book/summary', { period: year }).then(r => ({ v: r.kinds as BookSum, fail: false }), () => ({ v: null, fail: true })), prevP,
       soft(invGet('/report-meta', { keys: `close:${year},tasks,plan:${Number(year) + 1}` })),
-    ]).then(([months, perf, list, bk, prev, meta]) => setYr({ key: year, months, perf: perf.map(p => (Array.isArray(p) ? p : null)), list: Array.isArray(list) ? list : null, book: bk.v, bookFail: bk.fail, prev,
+      soft(invGet('/year-use', year === today.slice(0, 4) ? { year, to: today } : { year })),
+    ]).then(([months, perf, list, bk, prev, meta, use]) => setYr({ use: use && Array.isArray(use.items) ? use.items : null, key: year, months, perf: perf.map(p => (Array.isArray(p) ? p : null)), list: Array.isArray(list) ? list : null, book: bk.v, bookFail: bk.fail, prev,
       meta: meta ? { closes: meta[`close:${year}`] || [], tasks: meta.tasks || [], plan: meta[`plan:${Number(year) + 1}`] || null } : null, at: now() }));
   }, [tab, year, tick]);
   const saveMeta = async (key: string, value: unknown) => { await invSend('POST', '/report-meta', { key, value }); setTick(t => t + 1); };
@@ -157,7 +159,7 @@ export function StockReport() {
     {tab === 'month' ? (mr ? (mr.a ? <MonthReport a={mr.a} b={mr.b} ly={mr.ly} book={mr.book} team={mr.perfA} bTeam={mr.perfB} mid={per.mid} cmpTo={per.cmpTo} at={mr.at} today={today}
       fails={[...(mr.b ? [] : ['비교 월 재고']), ...(mr.perfA ? [] : ['성과표']), ...(mr.bookFail ? ['예약표'] : []), ...(mr.meta ? [] : ['마감 기록'])]} meta={mr.meta}
       onClose={c => saveMeta(`close:${month}`, c)} onTasks={list => saveMeta('tasks', list)} /> : <p className="sf-hint is-warn">재고·결제 자료를 불러오지 못했어요.</p>) : <LoadingBox />)
-      : (y ? <YearReport year={year} months={y.months} perf={y.perf} list={y.list} book={y.book} bookFail={y.bookFail} prev={y.prev} meta={y.meta} at={y.at} today={today}
+      : (y ? <YearReport year={year} months={y.months} perf={y.perf} list={y.list} book={y.book} bookFail={y.bookFail} prev={y.prev} meta={y.meta} at={y.at} today={today} use={y.use}
         onClose={c => saveMeta(`close:${year}`, c)} onPlan={v => saveMeta(`plan:${Number(year) + 1}`, v)} /> : <LoadingBox />)}
   </div>;
 }
@@ -317,10 +319,39 @@ export function yearStaff(list: StaffRow[], perf: (PerfMonth | null)[]): YearSta
   });
 }
 
+const n0 = (v: number) => Math.round(v).toLocaleString('ko-KR');
+// 소진율 = 연간 사용량 ÷ (연초 원내 재고 + 연간 원내 입고량) × 100 — 분모 0·연초 재고가 마이너스(기록 부족)면 확인 불가, 100% 넘어도 보정하지 않음
+export function burnOf(use: YearUse[] | null | undefined, id: number): number | null {
+  const u = use?.find(x => x.id === id); if (!u) return null;
+  const base = u.opening + u.in_qty; if (u.opening < 0 || !(base > 0)) return null;
+  return Math.round((u.used / base) * 1000) / 10;
+}
+// 업체별 연간 구매 비중(2026-12-12 사용자: 브랜드 칸이 없으니 업체별로) — 도넛 + 아래 목록, 금액 = 6번 표와 같은 업체 구매금액(업체 잔액 차감 뺀 값, 팀장 결제 제외)
+const SHARE_HUES = ['#4a78b8', '#d27c48', '#2a9e86', '#c99a2e', '#cf6c98', '#6a5ec8']; // dataviz validate_palette 통과(밝은 바탕) — 7번째부터는 '기타' 회색
+const SHARE_REST = '#b7bcc4';
+export function VendorShare({ list, total }: { list: { name: string; amount: number; leader: boolean }[]; total: number }) {
+  const rows = list.filter(v => !v.leader && v.amount > 0).sort((a, b) => b.amount - a.amount);
+  const sum = rows.reduce((t, v) => t + v.amount, 0);
+  if (!rows.length || sum <= 0) return <p className="sf-hint">기록 없음</p>;
+  const pct = (a: number) => Math.round((a / sum) * 1000) / 10;
+  const top = rows.slice(0, SHARE_HUES.length), rest = rows.slice(SHARE_HUES.length).reduce((t, v) => t + v.amount, 0);
+  const slices = [...top.map((v, i) => ({ name: v.name, amount: v.amount, color: SHARE_HUES[i] })), ...(rest > 0 ? [{ name: '기타', amount: rest, color: SHARE_REST }] : [])];
+  const R0 = 58, W = 16, C = 2 * Math.PI * R0, gap = slices.length > 1 ? 2 : 0;
+  let off = 0;
+  return <div className="rp-share">
+    <div className="rp-donut"><svg viewBox="0 0 150 150" role="img" aria-label="업체별 연간 구매 비중">
+      <circle cx="75" cy="75" r={R0} fill="none" stroke="#eef0f3" strokeWidth={W} />
+      {slices.map(sl => { const len = (sl.amount / sum) * C, el = <circle key={sl.name} cx="75" cy="75" r={R0} fill="none" stroke={sl.color} strokeWidth={W}
+        strokeDasharray={`${Math.max(len - gap, 0.5)} ${C}`} strokeDashoffset={-off} transform="rotate(-90 75 75)"><title>{`${sl.name} ${n0(sl.amount)}원 · ${pct(sl.amount)}%`}</title></circle>; off += len; return el; })}
+    </svg><div className="rp-donut-c"><span>총 구매금액</span><b>{n0(total)}원</b></div></div>
+    <ul className="rp-share-list">{rows.map((v, i) => <li key={v.name}><i style={{ background: SHARE_HUES[i] || SHARE_REST }} /><span>{v.name}</span><b>{n0(v.amount)}원</b><em>{pct(v.amount)}%</em></li>)}</ul>
+    {sum !== Math.round(total) && <p className="sf-hint is-warn">업체 합계 {n0(sum)}원 · 총 구매금액과 {n0(Math.abs(total - sum))}원 차이 · 집계 확인 필요</p>}
+  </div>;
+}
 // 연말 보고(2026-12-12 사용자 승인 시안 → 같은 날 사용자 그림: 결제 완료·미결제 잔액·기록일수·지정 환자 수·명세서 미등록 칸과 '연말 미처리 업무' 삭제, 재고·사용량은 직원 아래로): ① 연간 결산 요약 ② 월별 운영 비교 ③ 연간 예약표 ④ 직원별 ⑤ 연간 재고·사용량 ⑥ 연간 입고·결제 ⑦ 다음 해 운영 계획
 // months[i] = null: 아직 안 온 달이거나 조회 실패(today로 구분), perf[i] = null: 성과 조회 실패·아직 안 온 달
-export function YearReport({ year, months, perf, list, book, bookFail, prev, meta, at, today, onClose, onPlan }: {
-  year: string; months: (MonthRep | null)[]; perf?: (MonthStaff[] | null)[]; list?: StaffRow[] | null; book?: BookSum | null; bookFail?: boolean; prev?: PrevYear | null; meta?: Meta | null; at?: string; today?: string;
+export function YearReport({ year, months, perf, list, book, bookFail, prev, meta, at, today, use, onClose, onPlan }: {
+  year: string; months: (MonthRep | null)[]; perf?: (MonthStaff[] | null)[]; list?: StaffRow[] | null; book?: BookSum | null; bookFail?: boolean; prev?: PrevYear | null; meta?: Meta | null; at?: string; today?: string; use?: YearUse[] | null;
   onClose?: (c: Omit<Close, 'at'>) => void; onPlan?: (v: Record<string, string>) => void }) {
   const cur = (today || `${year}-12-31`).slice(0, 7);
   const ms = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
@@ -390,18 +421,21 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
         <SumRow cls="r3 c4" cells={[['피부관리 인원', mg == null ? '확인 불가' : `${mg.toLocaleString('ko-KR')}명`, perDay(mg, rec) != null ? <i>일평균 {perDay(mg, rec)}명</i> : null], ['입고 건수', `${figures.in_count}건`]]} />
       </div>
     </Block>
-    <Block n={++n} title="월별 운영 비교">
+    <div className="rp-split">
+    <Block n={++n} title="월별 운영 비교" sub="단위: 원">
       <div className="iv-scroll"><table className="sf-table iv-year rp-months"><thead><tr><th>월</th><th className="num">기록일수</th><th className="num">일반 구매</th><th className="num">선결제 구매</th><th className="num">총 구매금액</th></tr></thead>
         <tbody>{rowsM.map(x => <tr key={x.m} className={x.mid ? 'rp-mid' : ''}><td><b>{mm(x.m)}</b>{x.tag && x.tag !== '기록 없음' && x.tag !== '아직' && x.tag !== '조회 실패' && <small className="rp-mtag">{x.tag}</small>}</td>
           {x.future || !x.r || (x.tag === '기록 없음') ? <td className="num" colSpan={4}><small className="iv-muted">{x.tag}</small></td> : <>
             <td className="num">{x.days == null ? <small>확인 불가</small> : `${x.days}일`}</td>
-            <td className="num">{won(x.r.spend_general)}</td><td className="num">{x.r.spend_prepaid ? won(x.r.spend_prepaid) : '—'}</td><td className="num"><b>{won(x.r.spend_total)}</b></td></>}</tr>)}
+            <td className="num">{n0(x.r.spend_general)}</td><td className="num">{x.r.spend_prepaid ? n0(x.r.spend_prepaid) : '—'}</td><td className="num"><b>{n0(x.r.spend_total)}</b></td></>}</tr>)}
           <tr className="iv-total-row"><td>합계</td><td className="num">{rec != null ? `${rec}일` : '—'}</td>
-            <td className="num">{won(figures.general || 0)}</td><td className="num">{won(figures.prepaid || 0)}</td><td className="num">{won(figures.total_buy || 0)}</td></tr>
+            <td className="num">{n0(figures.general || 0)}</td><td className="num">{n0(figures.prepaid || 0)}</td><td className="num">{n0(figures.total_buy || 0)}</td></tr>
           {full.length ? <tr className="iv-total-row rp-avg"><td>월평균<small>{range}</small></td><td className="num">{avg(x => x.days) ?? '—'}일</td>
-            <td className="num">{won(avg(x => x.r!.spend_general) || 0)}</td><td className="num">{won(avg(x => x.r!.spend_prepaid) || 0)}</td><td className="num">{won(avg(x => x.r!.spend_total) || 0)}</td></tr> : null}</tbody></table></div>
+            <td className="num">{n0(avg(x => x.r!.spend_general) || 0)}</td><td className="num">{n0(avg(x => x.r!.spend_prepaid) || 0)}</td><td className="num">{n0(avg(x => x.r!.spend_total) || 0)}</td></tr> : null}</tbody></table></div>
       {showBasis && <p className="rp-note">기록일수: 10월까지 일일재고 기준 · 11월부터 성과표 관리 수 기준</p>}
     </Block>
+    <Block n={n} title="업체별 연간 구매 비중"><VendorShare list={vendorList} total={figures.total_buy || 0} /></Block>
+    </div>
     {bookHasAny(book) && <div className="iv-duo"><Block n={++n} title="연간 예약표 집계"><BookSummary sum={book!} /></Block></div>}
     <Block n={++n} title="직원별 연간 근태·관리 실적" sub={snap ? '잔여연차는 마감 당시' : `잔여연차는 현재 기준(${today ? md(today) : '오늘'} 조회)`}>
       {!team.length ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table iv-year"><thead><tr><th>직원</th><th className="num">근무일수</th><th className="num">실근무시간</th><th className="num">관리 수</th><th className="num">시간당 관리 수</th><th className="num">지정 환자 수</th><th className="num">사용연차</th><th className="num">{snap ? '잔여연차(마감 당시)' : '잔여연차(현재 기준)'}</th></tr></thead>
@@ -410,9 +444,9 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
           {(() => { const h = tsum('hours'), g = tsum('managed'); return <tr className="iv-total-row"><td>직원 합계</td><td className="num">{tsum('work_days') ? `${tsum('work_days')}일` : '—'}</td><td className="num">{h != null ? `${h}시간` : '—'}</td><td className="num">{g != null ? `${g}명` : '—'}</td><td className="num">{g != null && h ? `${Math.round((g / h) * 10) / 10}명` : '—'}</td><td className="num">{tsum('designated') != null ? `${tsum('designated')}명` : '—'}</td><td className="num">{tsum('leave_used') ? `${tsum('leave_used')}일` : '—'}</td><td className="num">—</td></tr>; })()}</tbody></table></div>}
     </Block>
     <Block n={++n} title="연간 재고·사용량" sub={lastRep ? (lastRep.as_of && yearEnded ? `원내·업체 보관 ${md(lastRep.as_of)} 기준` : `원내·업체 보관 현재 기준${lastRep.count_date ? ` · 재고조사 ${md(lastRep.count_date)}` : ''}`) : undefined}>
-      {!items.size ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table"><thead><tr><th>품목</th><th className="num">연간 사용량</th><th className="num">하루 평균</th><th className="num">원내</th><th className="num">업체 보관</th></tr></thead>
-        <tbody>{[...items.entries()].map(([id, it]) => { const s = lastRep?.stock?.find(q => q.id === id), k = lastRep?.prepaid?.find(q => q.id === id);
-          return <tr key={id}><td>{it.name} <small>{it.unit}</small></td><td className="num">{fmtQty(Math.round(it.used * 10) / 10)}{it.unit}</td><td className="num">{perDay(it.used, it.days) ?? '—'}</td><td className="num">{s ? `${fmtQty(s.hospital_stock)}${it.unit}` : <small>기록 없음</small>}</td><td className="num">{k ? `${fmtQty(k.vendor_stock)}${k.stock_unit}` : <small>해당 없음</small>}</td></tr>; })}</tbody></table></div>}
+      {!items.size ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table"><thead><tr><th>품목</th><th className="num">연간 사용량</th><th className="num">하루 평균</th><th className="num">원내</th><th className="num">업체 보관</th><th className="rp-burn-h">소진율</th></tr></thead>
+        <tbody>{[...items.entries()].map(([id, it]) => { const s = lastRep?.stock?.find(q => q.id === id), k = lastRep?.prepaid?.find(q => q.id === id), b = burnOf(use, id);
+          return <tr key={id}><td>{it.name} <small>{it.unit}</small></td><td className="num">{fmtQty(Math.round(it.used * 10) / 10)}{it.unit}</td><td className="num">{perDay(it.used, it.days) ?? '—'}</td><td className="num">{s ? `${fmtQty(s.hospital_stock)}${it.unit}` : <small>기록 없음</small>}</td><td className="num">{k ? `${fmtQty(k.vendor_stock)}${k.stock_unit}` : <small>해당 없음</small>}</td><td className="rp-burn">{b == null ? <small>확인 불가</small> : <><span className="rp-burn-bar"><i style={{ width: `${Math.min(b, 100)}%` }} /></span><b>{b}%</b>{b > 100 && <small className="is-warn">기준 확인</small>}</>}</td></tr>; })}</tbody></table></div>}
     </Block>
     <Block n={++n} title="연간 입고·결제 내역" sub={vendorList.length ? `거래 업체 ${vendorList.length}곳` : undefined}>
       {!vendorList.length ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table iv-year"><thead><tr><th>업체</th><th>결제 방법</th><th className="num">구매금액</th><th className="num">결제 완료</th><th className="num">{`결제 예정${nowTag}`}</th><th className="num">환급 입금</th><th className="num">명세서 미등록</th></tr></thead>
