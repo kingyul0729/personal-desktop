@@ -44,7 +44,7 @@ export const periodLabel = (month: string, to: string | null) => `${Number(month
 // 마감 기록 = inv_meta 'rep:close:…' 목록(덧붙이기만), 마지막 것이 지금 마감. 마감 때 숫자와 지금 숫자가 다르면 '재확인 필요'.
 export type Figures = Record<string, number | null>;
 export type Close = { at: number; by?: string | null; figures: Figures; staff?: { id: number; name: string; remain_leave: number | null }[]; basis?: string };
-export const FIG_LABEL: Record<string, string> = { total_buy: '총 구매금액', done: '결제 완료', due: '결제 예정', general: '일반 구매', prepaid: '선결제 신규 구매', refund: '환급 입금', record_days: '기록일수', patients: '관리 인원', designated: '지정 환자 수', in_count: '입고 건수', no_invoice: '거래명세서 미등록' };
+export const FIG_LABEL: Record<string, string> = { prev_total: '전년도 비교 · 전년도 총 구매금액', prev_general: '전년도 비교 · 전년도 일반 구매', prev_prepaid: '전년도 비교 · 전년도 선결제 신규 구매', cmp_total: '전년도 비교 · 당해 연도 총 구매금액', total_buy: '총 구매금액', done: '결제 완료', due: '결제 예정', general: '일반 구매', prepaid: '선결제 신규 구매', refund: '환급 입금', record_days: '기록일수', patients: '관리 인원', designated: '지정 환자 수', in_count: '입고 건수', no_invoice: '거래명세서 미등록' };
 const UNIT: Record<string, string> = { record_days: '일', patients: '명', designated: '명', in_count: '건', no_invoice: '건' };
 export const figText = (k: string, v: number | null) => (v == null ? '—' : UNIT[k] ? `${v}${UNIT[k]}` : `${Math.round(v).toLocaleString('ko-KR')}원`);
 export type State = '중간 집계' | '마감 확인 필요' | '마감 완료' | '재확인 필요';
@@ -93,4 +93,46 @@ export function tasksFor(tasks: Task[] | null | undefined, month: string) {
 export function tasksForYear(tasks: Task[] | null | undefined, year: string) {
   const list = (tasks || []).filter(t => t.month.slice(0, 4) <= year);
   return { open: list.filter(t => t.status !== '완료'), done: list.filter(t => t.status === '완료' && (t.done_month || '').startsWith(year)) };
+}
+
+// 전년도 대비 구매 현황(2026-12-12 사용자): 등록된 구매 기록만 기준 — 마감·완전성 확인 조건 없음(사용자 '확인 절차 추가하지 마').
+// 비교 기간 = 두 해 모두 구매 기록이 있는 달부터(늦게 시작한 쪽의 첫 기록 달 1일) ~ 전년도 마지막 기록 달 끝 · 당해 연도 집계 기준일 중 이른 날(같은 월·일).
+// 과거 기록을 더하거나 고치면 다시 조회할 때 그대로 다시 계산된다(저장하지 않음).
+export type BuyMonth = { month: string; general: number; prepaid: number; total: number } | null;
+export type BuyRange = { start: number; end: number; endDay: number | null }; // 달 번호 0~11, endDay = 끝 달의 마지막 날(그 달 전체면 null)
+const hasBuy = (m: BuyMonth) => !!m && (m.total !== 0 || m.general !== 0 || m.prepaid !== 0);
+export function buyRange(prev: BuyMonth[] | null, cur: BuyMonth[], asOf: string | null): BuyRange | null {
+  if (!prev) return null;
+  const pf = prev.findIndex(hasBuy), cf = cur.findIndex(hasBuy);
+  if (pf < 0 || cf < 0) return null;
+  let pl = -1; prev.forEach((m, i) => { if (hasBuy(m)) pl = i; });
+  const curEnd = asOf ? Number(asOf.slice(5, 7)) - 1 : 11;
+  const start = Math.max(pf, cf), end = Math.min(pl, curEnd);
+  if (end < start) return null;
+  const endDay = asOf && end === curEnd ? Number(asOf.slice(8, 10)) : null;
+  return { start, end, endDay };
+}
+export type BuyRow = { key: 'total' | 'general' | 'prepaid'; label: string; prev: number; cur: number; diff: number; rate: number | null };
+// prevCut = 끝 달을 endDay까지만 센 전년도 값(endDay가 있을 때) · 당해 연도 끝 달은 이미 집계 기준일까지라 그대로
+export function buyCompare(prev: BuyMonth[], cur: BuyMonth[], r: BuyRange, prevCut: BuyMonth): BuyRow[] {
+  const sum = (arr: BuyMonth[], k: 'total' | 'general' | 'prepaid', cutLast: BuyMonth | undefined) => {
+    let t = 0;
+    for (let i = r.start; i <= r.end; i++) t += ((i === r.end && cutLast !== undefined ? cutLast : arr[i])?.[k]) || 0;
+    return Math.round(t);
+  };
+  const rows: [BuyRow['key'], string][] = [['total', '총 구매금액'], ['general', '일반 구매'], ['prepaid', '선결제 신규 구매']];
+  return rows.map(([key, label]) => {
+    const p = sum(prev, key, r.endDay != null ? prevCut : undefined), c = sum(cur, key, undefined);
+    return { key, label, prev: p, cur: c, diff: c - p, rate: p !== 0 ? Math.round(((c - p) / p) * 1000) / 10 : null };
+  });
+}
+const lastDayOf = (y: number, mi: number) => new Date(Date.UTC(y, mi + 1, 0)).getUTCDate();
+export function buyPeriodLabel(year: number, r: BuyRange): [string, string] {
+  const one = (y: number) => {
+    const day = r.endDay != null ? Math.min(r.endDay, lastDayOf(y, r.end)) : null;
+    if (day == null) return `${y}년 ${r.start + 1}~${r.end + 1}월`;
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${y}.${p(r.start + 1)}.01~${y}.${p(r.end + 1)}.${p(day)}`;
+  };
+  return [one(year - 1), one(year)];
 }

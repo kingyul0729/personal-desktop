@@ -928,6 +928,20 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
       let v = null; try { v = row ? JSON.parse(row.value) : null; } catch { v = null; }
       return json(v && Number.isFinite(Number(v.amount)) ? { year, amount: Math.round(Number(v.amount)), range: v.range || null } : { year, amount: null });
     }
+    if (m === 'GET' && path === '/buy-year') {
+      // 전년도 대비 구매 현황(2026-12-12 사용자): 그 해 달마다 일반·선결제·총 구매금액(월말 보고와 같은 계산 monthReport) — to=YYYY-MM-DD면 그 날까지만(뒤 달은 null)
+      const year = /^\d{4}$/.test(url.searchParams.get('year') || '') ? url.searchParams.get('year') : '';
+      if (!year) return bad('연도를 확인해 주세요.');
+      const to = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('to') || '') && url.searchParams.get('to').startsWith(year) ? url.searchParams.get('to') : null;
+      const months = [];
+      for (let i = 1; i <= 12; i++) {
+        const mo = `${year}-${String(i).padStart(2, '0')}`;
+        if (to && mo > to.slice(0, 7)) { months.push(null); continue; }
+        const r = await monthReport(db, mo, true, to && to.startsWith(mo) ? to : null);
+        months.push({ month: mo, general: r.spend_general, prepaid: r.spend_prepaid, total: r.spend_total });
+      }
+      return json({ year, to, months });
+    }
     if (m === 'GET' && path === '/year-use') {
       // 연말 재고·사용량 소진율(2026-12-12 사용자): 소진율 = 연간 사용량(출고) ÷ (연초 원내 재고 + 연간 원내 입고량) — 업체 보관(미입고)·재고 맞추기(조정)는 넣지 않음, 계산만(새 표 없음)
       const year = /^\d{4}$/.test(url.searchParams.get('year') || '') ? url.searchParams.get('year') : kstToday().slice(0, 4);

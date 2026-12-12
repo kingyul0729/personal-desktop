@@ -1248,3 +1248,23 @@ test('user 12-12: /year-use 소진율 재료 — 연초 원내 재고·연간 �
   assert.equal(mid.used, 12); // 12/20 출고는 아직 아님
   assert.equal((await call(e, '/year-use?year=2026')).data.items.some(x => x.id === 1001), false); // 일일재고 품목만
 });
+
+test('user 12-12: /buy-year 전년도 비교 재료 — 지난 기록을 더하고 지우면 다시 조회할 때 바뀜 · 선결제 나눠 입고는 금액 한 번 · to면 그 날까지', async () => {
+  const e = env(); await call(e, '/state');
+  await call(e, '/items', 'POST', { name: '비교품목', stock_unit: 'ea', price: 10000, new_vendor: { name: '비교업체', payment_method: '계좌입금', pay_timing: 'month' } });
+  const put = rows => call(e, '/past-records', 'POST', { format: 'dachaeum-past-receipts', rows: rows.map(r => ({ vendor: '비교업체', item: '비교품목', qty: 1, ...r })) });
+  await put([{ date: '2025-05-03', amount: 50000 }, { date: '2025-12-20', amount: 7000 }]);
+  let y = (await call(e, '/buy-year?year=2025')).data.months;
+  assert.equal(y[4].total, 50000); assert.equal(y[3].total, 0); assert.equal(y[11].total, 7000);
+  await put([{ date: '2025-03-10', amount: 30000 }]); // 3월 추가 → 다시 조회하면 3월에 잡힘
+  y = (await call(e, '/buy-year?year=2025')).data.months; assert.equal(y[2].total, 30000);
+  const cut = (await call(e, '/buy-year?year=2025&to=2025-12-12')).data.months; assert.equal(cut[11].total, 0); // 12/20은 기준일 뒤
+  const tx = e.inv.prepare(`SELECT id FROM inv_tx WHERE date = '2025-05-03'`).get();
+  await call(e, `/tx/${tx.id}`, 'DELETE');
+  assert.equal((await call(e, '/buy-year?year=2025')).data.months[4].total, 0);
+  // 선결제: 결제 한 번(prepaid_buy) + 업체 보관에서 두 번 나눠 입고(0원) → 선결제 금액은 결제 한 번만
+  e.inv.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, amount, hospital_delta, vendor_delta, created_at) VALUES ('2025-06-01', 'prepaid_buy', 1010, 300, 450000, 0, 300, 1), ('2025-06-05', 'prepaid_in', 1010, 100, 0, 100, -100, 1), ('2025-06-20', 'prepaid_in', 1010, 100, 0, 100, -100, 1)`).run();
+  const jun = (await call(e, '/buy-year?year=2025')).data.months[5];
+  assert.deepEqual([jun.prepaid, jun.total], [450000, 450000]);
+  assert.equal((await call(e, '/buy-year?year=x')).status, 400);
+});
