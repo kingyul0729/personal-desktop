@@ -4150,3 +4150,5 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 @container sfw (max-width: 520px) { .rp-m3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rp-m4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .rp-mnote { display: flex; align-items: center; gap: 8px; color: #3a404b; }
 .rp-mnote::before { content: '!'; display: inline-grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid #d27c48; border-radius: 50%; color: #d27c48; font-size: 11px; font-weight: 700; line-height: 1; flex: none; }
+/* 홈 화면 앱 PDF 만들 때(2026-12-13): 인쇄용 규칙과 같게 — 운영 계획은 입력 칸 대신 글자 */
+.iv-paper.is-capture .rp-plan textarea { display: none; } .iv-paper.is-capture .rp-plan-print { display: block; }

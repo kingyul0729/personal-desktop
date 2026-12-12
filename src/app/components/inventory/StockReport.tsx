@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { LoadingBox } from '../Feedback';
 import { announceInventory, fmtQty, invGet, invSend, shiftMonth, subscribeInventory, todayLocal } from '../../inventoryApi';
 import { askConfirm } from '../AlertDialog';
+import { isHomeScreenApp, paperToPdf, sharePdf } from '../../reportPdf';
 import { InvThumb, Seg, errText } from './shared';
 import { invoiceSrc } from '../../inventoryApi';
 import { staffGet } from '../../staffApi';
@@ -98,6 +99,20 @@ export function StockReport() {
   const [error, setError] = useState('');
   const [tick, setTick] = useState(0);
   useEffect(() => subscribeInventory(() => setTick(t => t + 1)), []);
+  // 홈 화면 앱은 아이패드가 인쇄 창을 막아(2026-12-13) PDF를 직접 만들고, 다 되면 [PDF 공유·저장]을 한 번 더 눌러 공유 창(파일에 저장 · 프린트)
+  const [pdf, setPdf] = useState<{ st: 'make' } | { st: 'ready'; blob: Blob; name: string } | { st: 'fail' } | null>(null);
+  useEffect(() => setPdf(null), [tab, month, cmp, year, tick]);
+  const printNow = async () => {
+    if (!isHomeScreenApp()) { window.print(); return; }
+    const paper = document.querySelector<HTMLElement>('.iv-report .iv-paper');
+    if (!paper) return;
+    setPdf({ st: 'make' });
+    try {
+      const blob = await paperToPdf(paper);
+      const name = `${(paper.querySelector('h2')?.textContent || '피부팀 보고').trim()}.pdf`;
+      setPdf({ st: 'ready', blob, name });
+    } catch { setPdf({ st: 'fail' }); }
+  };
   const now = () => new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
   const today = todayLocal();
   const per = comparePeriod(month, cmp, today);
@@ -167,7 +182,9 @@ export function StockReport() {
         <label className="sf-input"><span>보고 월</span><input type="month" value={month} onChange={e => { const v = e.target.value; if (!v) return; setMonth(v); setCmp(shiftMonth(v, -1)); }} /></label>
         <label className="sf-input"><span>비교 월</span><input type="month" value={cmp} onChange={e => e.target.value && setCmp(e.target.value)} /></label></>
         : <label className="sf-input"><span>연도</span><input type="number" value={year} onChange={e => setYear(e.target.value)} /></label>}
-        <button type="button" className="sf-btn is-primary" onClick={() => window.print()}>PDF로 저장·인쇄</button></div></div>
+        {pdf?.st === 'ready' ? <button type="button" className="sf-btn is-primary" onClick={() => sharePdf(pdf.blob, pdf.name)}>PDF 공유·저장</button>
+          : <button type="button" className="sf-btn is-primary" disabled={pdf?.st === 'make'} onClick={printNow}>{pdf?.st === 'make' ? 'PDF 만드는 중…' : 'PDF로 저장·인쇄'}</button>}</div></div>
+    {pdf?.st === 'fail' && <p className="sf-hint is-warn iv-noprint">PDF를 만들지 못했어요. 사파리에서 열어 인쇄해 주세요.</p>}
     {error && <p className="sf-hint is-warn">{error}</p>}
     {tab === 'month' ? (mr ? (mr.a ? <MonthReport a={mr.a} b={mr.b} ly={mr.ly} book={mr.book} team={mr.perfA} bTeam={mr.perfB} mid={per.mid} cmpTo={per.cmpTo} at={mr.at} today={today}
       fails={[...(mr.b ? [] : ['비교 월 재고']), ...(mr.perfA ? [] : ['성과표']), ...(mr.bookFail ? ['예약표'] : []), ...(mr.meta ? [] : ['마감 기록'])]} meta={mr.meta}
