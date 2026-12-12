@@ -4093,3 +4093,6 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
   .rp-fold summary { display: none; } .rp-row b { white-space: nowrap; }
   .iv-report thead { display: table-header-group; } .iv-report tr { break-inside: avoid; }
 }
+/* 연말 결산 요약 4칸(2026-12-12 사용자 그림 — 결제 완료·미결제 잔액·기록일수·지정 환자 수·명세서 미등록 삭제) */
+.rp-row.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container sfw (max-width: 760px) { .rp-row.c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; } .rp-row.c4 > div:nth-child(odd) { border-left: 0; padding-left: 0; } .rp-row.c4 > div:nth-child(even) { border-left: 1px solid var(--ui-line-soft, #EAECF0); padding-left: 14px; } }
