@@ -6,7 +6,7 @@ import { InvThumb, Seg, errText } from './shared';
 import { invoiceSrc } from '../../inventoryApi';
 import { staffGet } from '../../staffApi';
 import { BookSummary, bookHasAny, type BookSum } from '../StaffBook';
-import { MG_FROM, comparePeriod, designatedOf, hoursOf, managedOf, monthChecks, perDay, periodLabel, recordDays, reportState, tasksFor, tasksForYear, KIND_LABEL, TASK_STATES, FIG_LABEL, figText, type Check, type Close, type Figures, type Task, buyRange, buyCompare, buyPeriodLabel, type BuyMonth } from '../../reportCheck';
+import { MG_FROM, comparePeriod, designatedOf, hoursOf, managedOf, monthChecks, perDay, periodLabel, recordDays, reportState, tasksFor, tasksForYear, KIND_LABEL, TASK_STATES, FIG_LABEL, figText, type Check, type Close, type Figures, type Task, summaryOf, yoyPlan, yoyTotal, yoyLabel, type BuyMonth, type YearSummary, type YoyPlan, type YoyTotal } from '../../reportCheck';
 
 export type MonthRep = { month: string; spend_total: number; spend_general: number; spend_prepaid: number; in_count: number; no_invoice: number; no_amount: number; patients: number; open_days: number;
   usage: { id: number; name: string; stock_unit: string; used: number; per_day: number | null }[];
@@ -17,7 +17,7 @@ export type MonthRep = { month: string; spend_total: number; spend_general: numb
   spend_buy?: number; bal_used?: number; bal_refund?: number };
 // 2026-11-29 사용자: 지출 합계 = 실제로 나간 돈 — 그 달 업체 잔액 환급 입금(환급일 달)을 뺀다
 export type PrevYear = { year: string; amount: number; range: string | null };
-export type YearBuy = { prev: BuyMonth[] | null; cut: BuyMonth } | 'fail' | null;
+export type YearBuy = { prev: BuyMonth[] | null; cut: BuyMonth; sum: YearSummary } | 'fail' | null;
 export type YearUse = { id: number; opening: number; in_qty: number; used: number; has_before: boolean };
 export const netSpend = (m: MonthRep) => (m.spend_total || 0) - (m.bal_refund || 0);
 // 5번 결제 내역에서 업체 잔액으로 낸 금액만 표기(2026-11-19 사용자 '따로 블록 없이 결제됐다는 것만')
@@ -122,12 +122,8 @@ export function StockReport() {
     const ms = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
     const soft = <T,>(p: Promise<T>) => p.then(v => v, () => null);
     const py = String(Number(year) - 1);
-    const prevP: Promise<PrevYear | null> = invGet('/year-total', { year: py }).then(async (t: { amount: number | null; range?: string | null }) => {
-      if (t?.amount != null) return { year: py, amount: t.amount, range: t.range || null };
-      const pm = await Promise.all(Array.from({ length: 12 }, (_, i) => invGet('/report', { month: `${py}-${String(i + 1).padStart(2, '0')}` })));
-      const amt = pm.reduce((x: number, r: MonthRep) => x + (r.spend_total || 0), 0);
-      return amt > 0 ? { year: py, amount: amt, range: null } : null;
-    }).catch(() => null);
+    // 전년도에 등록된 합계(inv_meta year_total, 'M~N월') — 전년도 비교에만(연간 총 구매금액 아래 작은 줄은 2026-12-12 밤 사용자 요청으로 뺌)
+    const prevP: Promise<YearSummary | 'fail'> = invGet('/year-total', { year: py }).then((t: { amount: number | null; range?: string | null }) => summaryOf(t), () => 'fail' as const);
     // 아직 안 온 달은 받지 않음(조회 실패와 구분)
     const cur = today.slice(0, 7);
     Promise.all([
@@ -139,19 +135,19 @@ export function StockReport() {
       invGet('/buy-year', { year: py }).then((r: { months: BuyMonth[] }) => r.months, () => 'fail' as const),
     ]).then(async ([months, perf, list, bk, prev, meta, use, pb]) => {
       // 전년도 대비: 같은 기간 끝 달이 집계 기준일 중간이면 전년도 그 달을 같은 날까지만 다시 받음
-      let buy: YearBuy = pb === 'fail' ? 'fail' : null;
-      if (pb !== 'fail') {
+      let buy: YearBuy = pb === 'fail' || prev === 'fail' ? 'fail' : null;
+      if (pb !== 'fail' && prev !== 'fail') {
         const curBuy = yearBuyMonths(months, cur, year);
-        const rg = curBuy ? buyRange(pb, curBuy, year === today.slice(0, 4) ? today : null) : null;
+        const rg = curBuy ? yoyPlan(pb, prev, curBuy, year === today.slice(0, 4) ? today : null) : null;
         let cut: BuyMonth = null;
-        if (rg && rg.endDay != null) {
+        if (rg && !rg.summary && rg.endDay != null) {
           const mo = `${py}-${String(rg.end + 1).padStart(2, '0')}`, last = new Date(Date.UTC(Number(py), rg.end + 1, 0)).getUTCDate();
           cut = rg.endDay >= last ? pb[rg.end] : await invGet('/report', { month: mo, to: `${mo}-${String(rg.endDay).padStart(2, '0')}` }).then((r: MonthRep) => ({ month: mo, general: r.spend_general, prepaid: r.spend_prepaid, total: r.spend_total }), () => null);
           if (cut === null && rg.endDay < last) buy = 'fail';
         }
-        if (buy !== 'fail') buy = curBuy ? { prev: pb, cut } : 'fail';
+        if (buy !== 'fail') buy = curBuy ? { prev: pb, cut, sum: prev } : 'fail';
       }
-      setYr({ buy, use: use && Array.isArray(use.items) ? use.items : null, key: year, months, perf: perf.map(p => (Array.isArray(p) ? p : null)), list: Array.isArray(list) ? list : null, book: bk.v, bookFail: bk.fail, prev,
+      setYr({ buy, use: use && Array.isArray(use.items) ? use.items : null, key: year, months, perf: perf.map(p => (Array.isArray(p) ? p : null)), list: Array.isArray(list) ? list : null, book: bk.v, bookFail: bk.fail, prev: null,
       meta: meta ? { closes: meta[`close:${year}`] || [], tasks: meta.tasks || [], plan: meta[`plan:${Number(year) + 1}`] || null } : null, at: now() });
     });
   }, [tab, year, tick]);
@@ -176,7 +172,7 @@ export function StockReport() {
     {tab === 'month' ? (mr ? (mr.a ? <MonthReport a={mr.a} b={mr.b} ly={mr.ly} book={mr.book} team={mr.perfA} bTeam={mr.perfB} mid={per.mid} cmpTo={per.cmpTo} at={mr.at} today={today}
       fails={[...(mr.b ? [] : ['비교 월 재고']), ...(mr.perfA ? [] : ['성과표']), ...(mr.bookFail ? ['예약표'] : []), ...(mr.meta ? [] : ['마감 기록'])]} meta={mr.meta}
       onClose={c => saveMeta(`close:${month}`, c)} onTasks={list => saveMeta('tasks', list)} /> : <p className="sf-hint is-warn">재고·결제 자료를 불러오지 못했어요.</p>) : <LoadingBox />)
-      : (y ? <YearReport year={year} months={y.months} perf={y.perf} list={y.list} book={y.book} bookFail={y.bookFail} prev={y.prev} meta={y.meta} at={y.at} today={today} use={y.use} buy={y.buy}
+      : (y ? <YearReport year={year} months={y.months} perf={y.perf} list={y.list} book={y.book} bookFail={y.bookFail} meta={y.meta} at={y.at} today={today} use={y.use} buy={y.buy}
         onClose={c => saveMeta(`close:${year}`, c)} onPlan={v => saveMeta(`plan:${Number(year) + 1}`, v)} /> : <LoadingBox />)}
   </div>;
 }
@@ -349,19 +345,16 @@ export function yearBuyMonths(months: (MonthRep | null)[], cur: string, year: st
 }
 const sgn = (v: number, f: (n: number) => string) => (v > 0 ? `+${f(v)}` : v < 0 ? `−${f(-v)}` : f(0));
 const wonS = (v: number) => sgn(v, x => `${n0(x)}원`), rateS = (v: number | null) => (v == null ? '—' : sgn(v, x => `${x.toFixed(1)}%`));
-// 전년도 대비 구매 현황(2026-12-12 사용자): 비교 기간 → 총 구매금액 증감 먼저 → 일반·선결제 작은 표. 증가·감소에 좋고 나쁨 색 없음.
-export function YoyBuy({ year, buy, range, rows }: { year: number; buy?: YearBuy; range: ReturnType<typeof buyRange>; rows: ReturnType<typeof buyCompare> | null }) {
-  const head = <h4 className="iv-paysub rp-yoy-h">전년도 대비 구매 현황</h4>;
-  if (buy === 'fail') return <div className="rp-yoy">{head}<p className="sf-hint is-warn">조회 실패</p></div>;
-  if (!rows || !range) return <div className="rp-yoy">{head}<p className="sf-hint">비교 자료 없음</p></div>;
-  const [pl, cl] = buyPeriodLabel(year, range), t = rows[0], bal = rows[1].cur + rows[2].cur - t.cur, balP = rows[1].prev + rows[2].prev - t.prev;
-  return <div className="rp-yoy">{head}
-    <p className="rp-note rp-yoy-period">비교 기간 {pl} · {cl} · 등록된 구매 기록 기준</p>
-    <div className="rp-row r2 rp-yoy-total"><div><dt>총 구매금액 증감</dt><dd><b>{wonS(t.diff)}</b></dd><dd className="iv-tile-cmp"><span>{rateS(t.rate)}</span></dd></div>
-      <div><dt>{year - 1}년</dt><dd><b>{n0(t.prev)}원</b></dd></div><div><dt>{year}년</dt><dd><b>{n0(t.cur)}원</b></dd></div></div>
-    <div className="iv-scroll"><table className="sf-table rp-yoy-tbl"><thead><tr><th>구분</th><th className="num">{year - 1}년</th><th className="num">{year}년</th><th className="num">증감액</th><th className="num">증감률</th></tr></thead>
-      <tbody>{rows.slice(1).map(r => <tr key={r.key}><td>{r.label}</td><td className="num">{n0(r.prev)}원</td><td className="num">{n0(r.cur)}원</td><td className="num">{wonS(r.diff)}</td><td className="num">{rateS(r.rate)}</td></tr>)}</tbody></table></div>
-    {bal || balP ? <p className="rp-note">총 구매금액 = 일반 + 선결제 − 업체 잔액 차감({year - 1}년 {n0(balP)}원 · {year}년 {n0(bal)}원)</p> : null}
+// 전년도 대비 구매 현황 v2(2026-12-12 밤 사용자): 같은 카드 아래 얇은 선 + 소제목(오른쪽 비교 기간) → 전년도 총 구매금액 · 당해 연도 비교 기간 구매금액 · 전년 대비 증감률(아래 증감액) 3칸. 유형별 표 없음, 좋고 나쁨 색 없음.
+export function YoyBuy({ year, buy, plan, total }: { year: number; buy?: YearBuy; plan: YoyPlan | null; total: YoyTotal | null }) {
+  const head = (side?: React.ReactNode) => <div className="rp-yoy-h"><h4 className="iv-paysub">전년도 대비 구매 현황</h4>{side}</div>;
+  if (buy === 'fail') return <div className="rp-yoy">{head()}<p className="sf-hint is-warn">조회 실패</p></div>;
+  if (!plan || !total) return <div className="rp-yoy">{head()}<p className="sf-hint">비교 자료 없음</p></div>;
+  const [pl, cl] = yoyLabel(year, plan);
+  return <div className="rp-yoy">{head(<small className="rp-yoy-period">비교 기간 {pl} · {cl}{plan.differ ? ' · 비교 기간 상이 · 참고용 중간 집계' : ''}</small>)}
+    <div className="rp-row r1 c3"><div><dt>{year - 1}년 총 구매금액</dt><dd><b>{n0(total.prev)}원</b></dd></div>
+      <div><dt>{year}년 비교 금액</dt><dd><b>{n0(total.cur)}원</b></dd></div>
+      <div><dt>전년 대비 증감</dt><dd><b>{rateS(total.rate)}</b></dd><dd className="iv-tile-cmp"><span>{wonS(total.diff)}</span></dd></div></div>
   </div>;
 }
 // 소진율 = 연간 사용량 ÷ (연초 원내 재고 + 연간 원내 입고량) × 100 — 분모 0·연초 재고가 마이너스(기록 부족)면 확인 불가, 100% 넘어도 보정하지 않음
@@ -416,9 +409,9 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
   const figures: Figures = { total_buy: sumR('spend_total'), done: sumR('pay_done'), due: sumR('pay_due'), general: sumR('spend_general'), prepaid: sumR('spend_prepaid'), refund: sumR('bal_refund'), record_days: rec, patients: mg, designated: dg, in_count: sumR('in_count'), no_invoice: sumR('no_invoice') };
   // 전년도 대비 구매 현황 — 연간 결산(1~12월 전체)과 따로, 같은 기간만
   const curBuy = yearBuyMonths(months, cur, year);
-  const brg = buy && buy !== 'fail' && curBuy ? buyRange(buy.prev, curBuy, yearEnded ? null : (today || null)) : null;
-  const yoy = brg && buy && buy !== 'fail' && buy.prev && curBuy ? buyCompare(buy.prev, curBuy, brg, buy.cut) : null;
-  if (yoy) { figures.prev_total = yoy[0].prev; figures.prev_general = yoy[1].prev; figures.prev_prepaid = yoy[2].prev; figures.cmp_total = yoy[0].cur; }
+  const yplan = buy && buy !== 'fail' && curBuy ? yoyPlan(buy.prev, buy.sum, curBuy, yearEnded ? null : (today || null)) : null;
+  const yoy = yplan && buy && buy !== 'fail' && curBuy ? yoyTotal(yplan, buy.prev, curBuy, buy.cut) : null;
+  if (yoy) { figures.prev_total = yoy.prev; figures.cmp_total = yoy.cur; }
   const st = reportState(yearEnded, meta?.closes, figures);
   const nowTag = yearEnded ? '' : '(현재 기준)';
   // 월평균 = 집계가 끝난 달(지난 달 · 기록 있음 · 조회 성공)만
@@ -465,11 +458,9 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
     <StateLine state={st.state === '중간 집계' ? '연간 중간 집계' : st.state} period={`1/1 ~ ${yearEnded ? '12/31' : today ? md(today) : '12/31'}`} at={at} last={st.last} />
     <Block n={++n} title="연간 결산 요약">
       <div className="rp-sum">
-        <SumRow cls="r1 c4" cells={[['연간 총 구매금액', won(figures.total_buy || 0), prev ? <><i>{prev.year}년{prev.range ? ` ${prev.range}` : ''} {won(prev.amount)}</i>{prev.range ? null : <> <span>{diff(figures.total_buy || 0, prev.amount, won)}</span></>}</> : null],
-          ['일반 구매', won(figures.general || 0)], ['선결제 신규 구매', won(figures.prepaid || 0)], ['환급 입금', won(figures.refund || 0)]]} />
-        <SumRow cls="r3 c4" cells={[['피부관리 인원', mg == null ? '확인 불가' : `${mg.toLocaleString('ko-KR')}명`, perDay(mg, rec) != null ? <i>일평균 {perDay(mg, rec)}명</i> : null], ['입고 건수', `${figures.in_count}건`]]} />
+        <SumRow cls="r1 c3" cells={[['연간 총 구매금액', won(figures.total_buy || 0)], ['피부관리 인원', mg == null ? '확인 불가' : `${mg.toLocaleString('ko-KR')}명`], ['입고 건수', `${figures.in_count}건`]]} />
       </div>
-      <YoyBuy year={Number(year)} buy={buy} range={brg} rows={yoy} />
+      <YoyBuy year={Number(year)} buy={buy} plan={yplan} total={yoy} />
       {st.diffs.length ? <ul className="rp-diffs">{st.diffs.map(d => <li key={d.key}>마감 후 변경 · {FIG_LABEL[d.key] || d.key} {figText(d.key, d.before)} → {figText(d.key, d.after)}</li>)}</ul> : null}
     </Block>
     <div className="rp-split">

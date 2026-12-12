@@ -136,3 +136,48 @@ export function buyPeriodLabel(year: number, r: BuyRange): [string, string] {
   };
   return [one(year - 1), one(year)];
 }
+
+// 연간 결산 요약 안 전년도 비교 v2(2026-12-12 밤 사용자): 총 구매금액만 · 전년도에 등록된 합계(inv_meta year_total — 'M~N월' 기간 한 줄)도 쓴다.
+// 합계 기간 안의 달은 합계만 쓰고(그 달의 상세 기록은 더하지 않음 — 중복 방지, 합계를 상세로 바꾸지도 않음), 합계 기간 밖 달의 상세 기록만 더해 기간을 넓힌다.
+export type YearSummary = { amount: number; from: number; to: number } | null; // 달 번호 0~11
+export function summaryOf(t: { amount: number | null; range?: string | null } | null | undefined): YearSummary {
+  if (!t || t.amount == null || !Number.isFinite(Number(t.amount))) return null;
+  const m = /(\d{1,2})\s*~\s*(\d{1,2})\s*월/.exec(t.range || '');
+  const from = m ? Number(m[1]) - 1 : 0, to = m ? Number(m[2]) - 1 : 11;
+  return from >= 0 && to <= 11 && from <= to ? { amount: Math.round(Number(t.amount)), from, to } : null;
+}
+export type YoyPlan = { start: number; end: number; endDay: number | null; prevStart: number; prevEnd: number; summary: YearSummary; differ: boolean };
+export function yoyPlan(prev: BuyMonth[] | null, sum: YearSummary, cur: BuyMonth[], asOf: string | null): YoyPlan | null {
+  if (!cur.some(hasBuy)) return null;
+  if (!sum) {
+    const r = buyRange(prev, cur, asOf);
+    return r ? { ...r, prevStart: r.start, prevEnd: r.end, summary: null, differ: false } : null;
+  }
+  const extra = (prev || []).map((m, i) => (i < sum.from || i > sum.to) && hasBuy(m) ? i : -1).filter(i => i >= 0);
+  const prevStart = Math.min(sum.from, ...extra), prevEnd = Math.max(sum.to, ...extra);
+  const curEnd = asOf ? Number(asOf.slice(5, 7)) - 1 : 11, end = Math.min(prevEnd, curEnd);
+  if (end < prevStart) return null;
+  const endDay = asOf && end === curEnd ? Number(asOf.slice(8, 10)) : null;
+  return { start: prevStart, end, endDay, prevStart, prevEnd, summary: sum, differ: endDay != null || end < prevEnd };
+}
+export type YoyTotal = { prev: number; cur: number; diff: number; rate: number | null };
+export function yoyTotal(p: YoyPlan, prev: BuyMonth[] | null, cur: BuyMonth[], prevCut: BuyMonth): YoyTotal {
+  let pv = 0, cv = 0;
+  if (p.summary) {
+    pv = p.summary.amount;
+    for (let i = p.prevStart; i <= p.prevEnd; i++) if (i < p.summary.from || i > p.summary.to) pv += prev?.[i]?.total || 0;
+    for (let i = p.start; i <= p.end; i++) cv += cur[i]?.total || 0;
+  } else {
+    const t = buyCompare(prev || [], cur, p, prevCut)[0]; pv = t.prev; cv = t.cur;
+  }
+  pv = Math.round(pv); cv = Math.round(cv);
+  return { prev: pv, cur: cv, diff: cv - pv, rate: pv !== 0 ? Math.round(((cv - pv) / pv) * 1000) / 10 : null };
+}
+export function yoyLabel(year: number, p: YoyPlan): [string, string] {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const months = (y: number, a: number, b: number) => (a === b ? `${y}년 ${a + 1}월` : `${y}년 ${a + 1}~${b + 1}월`);
+  const cutCur = (y: number) => `${y}.${pad(p.start + 1)}.01~${y}.${pad(p.end + 1)}.${pad(Math.min(p.endDay!, lastDayOf(y, p.end)))}`;
+  if (!p.summary) return buyPeriodLabel(year, p);
+  return [months(year - 1, p.prevStart, p.prevEnd), p.endDay != null ? cutCur(year) : months(year, p.start, p.end)];
+}
+

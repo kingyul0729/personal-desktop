@@ -11,7 +11,7 @@ const bundled = await build({
       export { managedSum, burnOf };
       export const share = (list, total) => renderToStaticMarkup(React.createElement(VendorShare, { list, total }));
       export const month = (a, b, ly) => renderToStaticMarkup(React.createElement(MonthReport, { a, b, ly }));
-      export const year = (months, book, prev) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months, book, prev }));
+      export const year = (months, book, buy, today) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months, book, buy, today }));
     `,
     resolveDir: process.cwd(), loader: 'tsx', sourcefile: 'report-entry.tsx',
   },
@@ -28,7 +28,7 @@ test('user 12-12: 총 구매금액 = 산 금액(환급 입금은 빼지 않고 �
   assert.match(text(ui.month(rep('2026-10', 1620000), rep('2026-09', 1000000))), /환급 입금 0원/);
   const y = text(ui.year([rep('2026-10', 1620000), rep('2026-11', 1850000, 144001)]));
   assert.match(y, /연간 총 구매금액 3,470,000원/);
-  assert.match(y, /환급 입금 144,001원/);
+  assert.doesNotMatch(y.split('전년도 대비')[0], /환급 입금|일반 구매|선결제 신규 구매/); // 2026-12-12 밤: 결산 요약은 3칸만(세부는 다른 영역)
 });
 
 test('user 12-12: 연말 피부관리 인원은 결산 요약 운영 현황에 (예약표 집계는 예약 유형만)', () => {
@@ -38,13 +38,25 @@ test('user 12-12: 연말 피부관리 인원은 결산 요약 운영 현황에 (
   assert.match(withBook, /예약취소 17명/);
 });
 
-test('user 11-29·12-12: 연간 총 구매금액 작년 비교 (2025 5~12월은 금액만), 월말은 작년 같은 달 기록이 있을 때만', () => {
-  const m = [rep('2026-10', 1000000), rep('2026-11', 2000000)];
-  const part = text(ui.year(m, null, { year: '2025', amount: 6873694, range: '5~12월' }));
-  assert.match(part, /연간 총 구매금액 3,000,000원 2025년 5~12월 6,873,694원/);
-  assert.doesNotMatch(part, /−3,873,694원/);
-  assert.match(text(ui.year(m, null, { year: '2025', amount: 2500000, range: null })), /2025년 2,500,000원 \+500,000원/);
-  assert.doesNotMatch(text(ui.year(m)), /2025년/);
+test('user 12-12 밤: 결산 요약 안 전년도 대비 — 등록된 2025 합계(5~12월)를 쓰고 2026은 같은 5~12월, 연말 전이면 기간 상이 · 참고용 중간 집계', () => {
+  const m = [rep('2026-04', 900000), rep('2026-05', 1000000), rep('2026-11', 2000000)].map(r => r); // 4월은 비교 기간 밖
+  const mm = Array.from({ length: 12 }, (_, i) => m.find(r => r.month === `2026-${String(i + 1).padStart(2, '0')}`) || rep(`2026-${String(i + 1).padStart(2, '0')}`, 0));
+  const empty = Array.from({ length: 12 }, (_, i) => ({ month: `2025-${String(i + 1).padStart(2, '0')}`, general: 0, prepaid: 0, total: 0 }));
+  const sum = { amount: 6873694, from: 4, to: 11 };
+  const done = text(ui.year(mm, null, { prev: empty, cut: null, sum }, '2027-01-05'));
+  assert.match(done, /전년도 대비 구매 현황 비교 기간 2025년 5~12월 · 2026년 5~12월 2025년 총 구매금액 6,873,694원 2026년 비교 금액 3,000,000원 전년 대비 증감 −56\.4% −3,873,694원/);
+  assert.doesNotMatch(done, /상이/);
+  assert.doesNotMatch(done.split('전년도 대비')[0], /6,873,694/); // 연간 총 구매금액 아래 중복 표시 없음
+  const mid = text(ui.year(mm, null, { prev: empty, cut: null, sum }, '2026-12-12'));
+  assert.match(mid, /비교 기간 2025년 5~12월 · 2026\.05\.01~2026\.12\.12 · 비교 기간 상이 · 참고용 중간 집계/);
+  // 2025 1~4월 상세 기록을 더하면 기간이 1월부터, 5~12월 합계에 같은 기간 상세가 들어와도 두 번 안 더함
+  const more = empty.map((r, i) => (i === 1 ? { ...r, general: 200000, total: 200000 } : i === 6 ? { ...r, general: 999, total: 999 } : r));
+  assert.match(text(ui.year(mm, null, { prev: more, cut: null, sum }, '2027-01-05')), /2025년 2~12월 · 2026년 2~12월 2025년 총 구매금액 7,073,694원 2026년 비교 금액 3,900,000원/);
+  assert.match(text(ui.year(mm, null, null, '2027-01-05')), /전년도 대비 구매 현황 비교 자료 없음/);
+  assert.match(text(ui.year(mm, null, 'fail', '2027-01-05')), /전년도 대비 구매 현황 조회 실패/);
+});
+
+test('user 11-29: 월말은 작년 같은 달 기록이 있을 때만 비교', () => {
   const a = { ...rep('2027-11', 1800000), as_of: '2027-11-30' }, b = rep('2027-10', 1500000);
   assert.match(text(ui.month(a, b, rep('2026-11', 2000000))), /총 구매금액 1,800,000원 작년 11월 2,000,000원 −200,000원/);
   assert.doesNotMatch(text(ui.month(a, b, rep('2026-11', 0))), /작년/); // 작년 같은 달 0원이면 안 보임

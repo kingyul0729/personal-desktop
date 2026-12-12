@@ -92,3 +92,22 @@ test('user 12-12 전년도 비교: 마감 뒤 과거 기록이 바뀌면 재확�
   assert.equal(s.state, '재확인 필요'); assert.deepEqual(s.diffs.map(d => d.key), ['prev_total']);
   assert.equal(reportState(true, [{ at: 1, figures: { total_buy: 1000 } }], { total_buy: 1000, prev_total: 600 }).state, '마감 완료');
 });
+
+import { summaryOf, yoyPlan, yoyTotal, yoyLabel } from '../src/app/reportCheck.ts';
+test('user 12-12 밤 전년도 비교 v2: 등록된 합계 기간 + 그 밖 상세만 더함 · 합계가 없으면 상세 같은 기간(같은 날까지)', () => {
+  assert.deepEqual(summaryOf({ amount: 6873694, range: '5~12월' }), { amount: 6873694, from: 4, to: 11 });
+  assert.deepEqual(summaryOf({ amount: 100, range: null }), { amount: 100, from: 0, to: 11 });
+  assert.equal(summaryOf({ amount: null }), null);
+  const cur = full(2026, 100, 0), emptyP = full(2025, 0, 0), sum = summaryOf({ amount: 1000, range: '5~12월' });
+  const p = yoyPlan(emptyP, sum, cur, null); assert.deepEqual([p.start, p.end, p.differ], [4, 11, false]);
+  assert.deepEqual(yoyTotal(p, emptyP, cur, null), { prev: 1000, cur: 800, diff: -200, rate: -20 });
+  const withJan = emptyP.map((m, i) => (i === 0 ? { ...m, general: 50, total: 50 } : i === 5 ? { ...m, general: 7, total: 7 } : m)); // 1월 상세 추가 · 6월 상세는 합계 기간 안이라 안 더함
+  const p2 = yoyPlan(withJan, sum, cur, null); assert.deepEqual([p2.start, p2.prevStart], [0, 0]);
+  assert.deepEqual(yoyTotal(p2, withJan, cur, null), { prev: 1050, cur: 1200, diff: 150, rate: 14.3 });
+  const mid = yoyPlan(emptyP, sum, cur, '2026-12-12'); assert.equal(mid.differ, true);
+  assert.deepEqual(yoyLabel(2026, mid), ['2025년 5~12월', '2026.05.01~2026.12.12']);
+  assert.equal(yoyPlan(emptyP, sum, full(2026, 0, 0), null), null); // 당해 연도 기록 없음
+  const noSum = yoyPlan(full(2025, 10, 0), null, cur, '2026-12-12'); assert.deepEqual([noSum.endDay, noSum.differ], [12, false]);
+  assert.equal(yoyTotal(noSum, full(2025, 10, 0), cur, { month: '2025-12', general: 4, prepaid: 0, total: 4 }).prev, 10 * 11 + 4);
+  assert.equal(yoyTotal(yoyPlan(full(2025, 0, 0).map((m, i) => (i === 3 ? { ...m, prepaid: 5, total: 0 } : m)), null, cur, null), full(2025, 0, 0), cur, null).rate, null); // 전년도 0원 → 증감률 —
+});

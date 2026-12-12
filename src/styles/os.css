@@ -4121,10 +4121,13 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .rp-burn-bar i { display: block; height: 100%; background: #7d8796; border-radius: 3px; }
 .rp-burn b { font-weight: 600; font-variant-numeric: tabular-nums; } .rp-burn small.is-warn { margin-left: 6px; color: #c2504a; }
 @media print { .iv-report .rp-split { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); break-inside: avoid; } .rp-donut svg circle { print-color-adjust: exact; -webkit-print-color-adjust: exact; } .rp-share-list i, .rp-burn-bar, .rp-burn-bar i { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
-/* 연말 결산 요약 안 '전년도 대비 구매 현황'(2026-12-12 사용자, 새 카드 없이 같은 카드 안) */
+/* 연말 결산 요약 안 '전년도 대비 구매 현황' v2(2026-12-12 밤 사용자: 위 3칸 | 얇은 선 + 소제목 | 아래 3칸, 같은 열 간격) */
+.rp-row.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .rp-yoy { border-top: 1px solid var(--ui-line-soft, #EAECF0); margin-top: 6px; padding-top: 14px; }
-.rp-yoy .rp-yoy-h { margin: 0 0 4px; }
-.rp-yoy .rp-yoy-period { margin: 0 0 10px; }
-.rp-yoy .rp-yoy-total { border-top: 0; padding-top: 2px; }
-.rp-yoy-tbl th, .rp-yoy-tbl td { padding-top: 8px; padding-bottom: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rp-yoy-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 10px; }
+.rp-yoy-h .iv-paysub { margin: 0; }
+.rp-yoy-period { font-size: 12.5px; color: #737b87; }
+.rp-yoy .rp-row { border-top: 0; padding-top: 2px; }
+.rp-yoy .rp-row.r1 b { font-size: 20px; }
+@container sfw (max-width: 520px) { .rp-row.c3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .rp-diffs { margin: 10px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: #c2504a; }
