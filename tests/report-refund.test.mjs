@@ -86,3 +86,10 @@ test('user 12-12: 소진율 = 연간 사용량 ÷ (연초 원내 재고 + 연간
   assert.equal(ui.burnOf(use, 9), null);
   assert.equal(ui.burnOf(null, 1), null);
 });
+
+test('user 12-12 밤: 연간 입고·결제 — 업체 잔액으로 낸 구매는 구매 금액 · 잔액 차감 · 결제금액으로 보임(환급만 보이지 않게)', () => {
+  const pay = (bal, refund) => ({ vendor_id: 9, name: '테스트업체', company: null, payment_method: '계좌입금', timing: 'order', when: '', amount: 0, bal_used: bal, bal_reason: '중복 결제', status: '잔액 차감', refunds: refund ? [{ date: '2026-11-19', amount: refund }] : [], lines: [{ date: '2026-11-06', item: '품목', qty: 2, unit: 'ea', note: null }] });
+  const y = text(ui.year([{ ...rep('2026-05', 0), payments: [pay(54543, 0)] }, { ...rep('2026-11', 0), payments: [pay(130906, 144001)] }]));
+  const row = y.split('연간 입고·결제 내역')[1];
+  assert.match(row, /테스트업체 계좌입금 구매 금액 185,449원 중복 결제 잔액 차감 −185,449원 0원 업체 잔액으로 결제 — 144,001원/);
+});

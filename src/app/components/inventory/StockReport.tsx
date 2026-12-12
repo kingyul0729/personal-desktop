@@ -423,11 +423,11 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
   for (const x of live) for (const u of x.r!.usage) { const it = items.get(u.id) || { name: u.name, unit: u.stock_unit, used: 0, days: 0 }; it.used += u.used; it.days += x.r!.open_days || 0; items.set(u.id, it); }
   const lastRep = [...live].reverse().find(x => x.r?.stock)?.r || null;
   // 업체별 연간 입고·결제
-  const vendors = new Map<string, { name: string; method: string | null; amount: number; done: number; due: number; refund: number; missing: number; leader: boolean }>();
+  const vendors = new Map<string, { name: string; method: string | null; amount: number; bal: number; why: string; done: number; due: number; refund: number; missing: number; leader: boolean }>();
   for (const x of live) for (const p of traded(x.r!.payments || [])) {
-    const v = vendors.get(p.name) || { name: p.name, method: p.payment_method, amount: 0, done: 0, due: 0, refund: 0, missing: 0, leader: false };
+    const v = vendors.get(p.name) || { name: p.name, method: p.payment_method, amount: 0, bal: 0, why: '', done: 0, due: 0, refund: 0, missing: 0, leader: false };
     if (isLeader(p)) v.leader = true;
-    v.refund += refundSum(p); v.amount += p.amount; v.missing += (p.lines || []).filter(l => l.invoice === 'missing').length;
+    v.refund += refundSum(p); v.amount += p.amount; if (p.bal_used) { v.bal += p.bal_used; v.why ||= balLabel(p); } v.missing += (p.lines || []).filter(l => l.invoice === 'missing').length;
     if (!isLeader(p)) { if (p.status === '결제 예정') v.due += p.amount; else if (p.status === '결제 완료' || p.status === '잔액 차감') v.done += p.amount; }
     vendors.set(p.name, v);
   }
@@ -492,7 +492,7 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
     </Block>
     <Block n={++n} title="연간 입고·결제 내역" sub={vendorList.length ? `거래 업체 ${vendorList.length}곳` : undefined}>
       {!vendorList.length ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table iv-year"><thead><tr><th>업체</th><th>결제 방법</th><th className="num">구매금액</th><th className="num">결제 완료</th><th className="num">{`결제 예정${nowTag}`}</th><th className="num">환급 입금</th><th className="num">명세서 미등록</th></tr></thead>
-        <tbody>{vendorList.map(v => <tr key={v.name}><td><b>{v.name}</b>{v.leader && <span className="iv-pstate is-leader iv-inline-tag">팀장 결제</span>}</td><td>{v.method || '—'}</td><td className={`num${v.leader ? ' iv-leader-amt' : ''}`}><b>{won(v.amount)}</b></td><td className="num">{v.done ? won(v.done) : '—'}</td><td className={`num${v.due ? ' is-due' : ''}`}>{v.due ? won(v.due) : '—'}</td><td className="num">{v.refund ? won(v.refund) : '—'}</td><td className="num">{v.missing ? `${v.missing}건` : '—'}</td></tr>)}
+        <tbody>{vendorList.map(v => <tr key={v.name}><td><b>{v.name}</b>{v.leader && <span className="iv-pstate is-leader iv-inline-tag">팀장 결제</span>}</td><td>{v.method || '—'}</td><td className={`num${v.leader ? ' iv-leader-amt' : ''}`}>{v.bal ? <span className="iv-balcalc"><small>구매 금액 {won(v.amount + v.bal)}</small><small>{v.why} −{won(v.bal)}</small><b className="iv-pamt">{won(v.amount)}</b></span> : <b>{won(v.amount)}</b>}</td><td className="num">{v.done ? won(v.done) : v.bal ? <small>업체 잔액으로 결제</small> : '—'}</td><td className={`num${v.due ? ' is-due' : ''}`}>{v.due ? won(v.due) : '—'}</td><td className="num">{v.refund ? won(v.refund) : '—'}</td><td className="num">{v.missing ? `${v.missing}건` : '—'}</td></tr>)}
           <tr className="iv-total-row"><td>합계</td><td /><td className="num">{won(vendorList.reduce((t, v) => t + (v.leader ? 0 : v.amount), 0))}</td><td className="num">{won(vendorList.reduce((t, v) => t + v.done, 0))}</td><td className="num">{won(vendorList.reduce((t, v) => t + v.due, 0))}</td><td className="num">{won(vendorList.reduce((t, v) => t + v.refund, 0))}</td><td className="num">{vendorList.reduce((t, v) => t + v.missing, 0)}건</td></tr></tbody></table></div>}
       {live.some(x => x.r?.payments?.length) && <Fold label="월별·업체별 상세 거래 보기">{live.filter(x => x.r?.payments && traded(x.r.payments).length).map(x => <div key={x.m} className="rp-month-detail"><h4 className="iv-paysub">{mm(x.m)}</h4><PayTable list={traded(x.r!.payments!)} month={x.m} /></div>)}</Fold>}
     </Block>
