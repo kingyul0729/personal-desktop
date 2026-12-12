@@ -4131,3 +4131,22 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .rp-yoy .rp-row.r1 b { font-size: 20px; }
 @container sfw (max-width: 520px) { .rp-row.c3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .rp-diffs { margin: 10px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: #c2504a; }
+
+/* 월말 결산 요약·예약표 집계 간결하게(2026-12-13 사용자): 소제목 + 얇은 선 한 줄, 캡슐 라벨·세로선 없음, 총 구매금액만 크게, 보조 구매 줄은 작게, 예약표는 가로 4칸 */
+.rp-msum { display: grid; }
+.rp-msub { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: #737b87; }
+.rp-msub.is-line { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--ui-line-soft, #EAECF0); }
+.rp-m3, .rp-m4 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 20px; row-gap: 12px; }
+.rp-m4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.rp-m3 > div, .rp-m4 > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rp-m3 span, .rp-m4 span { font-size: 13px; color: #737b87; white-space: nowrap; }
+.rp-m3 b, .rp-m4 b { font-size: 20px; line-height: 28px; font-weight: 700; color: #20252d; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rp-m3 .is-main b { font-size: 28px; line-height: 34px; font-weight: 800; }
+.rp-m3 b.is-due { color: #c2504a; }
+.rp-m3 small { font-size: 12px; line-height: 17px; color: #8a909a; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rp-mminor { margin-top: 14px; padding: 12px 16px; border-radius: 10px; background: #f6f7f9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.rp-mminor span { font-size: 12px; } .rp-mminor b { font-size: 15px; line-height: 22px; font-weight: 600; }
+.rp-mnote { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--ui-line-soft, #EAECF0); font-size: 13px; color: #c2504a; }
+@container sfw (max-width: 520px) { .rp-m3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rp-m4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rp-mnote { display: flex; align-items: center; gap: 8px; color: #3a404b; }
+.rp-mnote::before { content: '!'; display: inline-grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid #d27c48; border-radius: 50%; color: #d27c48; font-size: 11px; font-weight: 700; line-height: 1; flex: none; }

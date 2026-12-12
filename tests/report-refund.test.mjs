@@ -58,9 +58,9 @@ test('user 12-12 밤: 결산 요약 안 전년도 대비 — 등록된 2025 합�
 
 test('user 11-29: 월말은 작년 같은 달 기록이 있을 때만 비교', () => {
   const a = { ...rep('2027-11', 1800000), as_of: '2027-11-30' }, b = rep('2027-10', 1500000);
-  assert.match(text(ui.month(a, b, rep('2026-11', 2000000))), /총 구매금액 1,800,000원 작년 11월 2,000,000원 −200,000원/);
+  assert.match(text(ui.month(a, b, rep('2026-11', 2000000))), /총 구매금액 1,800,000원 작년 11월 대비 −200,000원/);
   assert.doesNotMatch(text(ui.month(a, b, rep('2026-11', 0))), /작년/); // 작년 같은 달 0원이면 안 보임
-  assert.match(text(ui.month(a, b)), /일반 구매 1,800,000원 10월 1,500,000원 \+300,000원/); // 일반 구매 전월 비교는 그대로
+  assert.match(text(ui.month(a, b)), /일반 구매 1,800,000원 10월 대비 \+300,000원/); // 일반 구매 전월 비교는 그대로
 });
 
 test('user 11-30: 총 피부관리 인원 = 성과표 관리 수 합', async () => {
@@ -102,4 +102,14 @@ test('user 12-12 밤: 연말 월별 운영 비교에 기록일수 칸 없음 · 
   assert.match(months, /월 일반 구매 선결제 구매 총 구매금액/);
   const six = y.split('연간 입고·결제 내역')[1].split('월별·업체별 상세')[0];
   assert.doesNotMatch(six, /명세서 미등록/);
+});
+
+test('user 12-13: 월말 결산 요약 — 두 묶음 소제목, 명세서 미등록은 있을 때만 아래 한 줄, 기준이 다르면 관리 인원 비교 없음', () => {
+  const a = { ...rep('2026-11', 615000), no_invoice: 1 }, b = rep('2026-10', 598000);
+  const m = text(ui.month(a, b));
+  assert.match(m, /구매 및 결제 현황 총 구매금액 615,000원/);
+  assert.match(m, /피부팀 운영 실적 관리 인원/);
+  assert.match(m, /거래명세서 미등록 1건/);
+  assert.doesNotMatch(m, /기준 다름/);
+  assert.doesNotMatch(text(ui.month({ ...a, no_invoice: 0 }, b)), /거래명세서 미등록/);
 });

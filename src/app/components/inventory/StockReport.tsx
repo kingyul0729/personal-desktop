@@ -244,7 +244,6 @@ export function MonthReport({ a, b, ly, book, team, bTeam, mid = false, cmpTo = 
   const st = reportState(ended, meta?.closes, figures);
   const cmpName = b ? (mid && cmpTo ? periodLabel(b.month, cmpTo) : mm(b.month)) : '';
   const sameBasis = b ? (a.month >= MG_FROM) === (b.month >= MG_FROM) : false; // 11월 전후는 관리 인원 기준이 달라 증감을 내지 않음
-  const cmpWon = (now: number, prev: number | undefined) => (b && prev != null ? <><i>{cmpName} {won(prev)}</i> <span>{diff(now, prev, won)}</span></> : null);
   const lyOn = !!ly && (ly.spend_total || 0) > 0;
   const checks = monthChecks({ payments: list, totalBuy, payTableTotal: list ? hospitalSum(list) : null, noAmount: a.no_amount, perf: team ?? null, fails, diffs: st.diffs });
   const blocking = checks.some(c => c.kind === 'fail' || (c.kind === 'error' && c.cat !== '마감 후 변경'));
@@ -265,17 +264,30 @@ export function MonthReport({ a, b, ly, book, team, bTeam, mid = false, cmpTo = 
     <h2>{ml(a.month)} 피부팀 월말 보고</h2>
     <StateLine state={st.state} period={periodLabel(a.month, mid ? today || null : null)} at={at} cmp={b ? (mid && cmpTo ? periodLabel(b.month, cmpTo) : ml(b.month)) : undefined} last={st.last} />
     <Block n={++n} title="월간 결산 요약">
-      <div className="rp-sum">
-        <SumRow cls="r1" cells={[['총 구매금액', won(totalBuy), lyOn && !mid ? <><i>작년 {mm(ly!.month)} {won(ly!.spend_total)}</i> <span>{diff(totalBuy, ly!.spend_total, won)}</span></> : null],
-          ['결제 완료', wonOr(a.pay_done), null, 'is-done'], ['결제 예정', wonOr(a.pay_due), null, 'is-due']]} />
-        <SumRow cls="r2" cells={[['일반 구매', won(a.spend_general), cmpWon(a.spend_general, b?.spend_general)], ['선결제 신규 구매', won(a.spend_prepaid), cmpWon(a.spend_prepaid, b?.spend_prepaid)], ['환급 입금', won(a.bal_refund || 0)]]} />
-        <SumRow cls="r3" cells={[['기록일수', pa.days == null ? '확인 불가' : `${pa.days}일`],
-          ['이달 관리 인원', pa.mg == null ? '확인 불가' : `${pa.mg}명`, <>{perDay(pa.mg, pa.days) != null && <i>일평균 {perDay(pa.mg, pa.days)}명</i>}{pb && pb.mg != null && pa.mg != null && <><br /><i>{cmpName} {pb.mg}명</i> {sameBasis ? <span>{diff(pa.mg, pb.mg, v => `${v}명`)}</span> : <i>· 기준 다름</i>}</>}</>],
-          ['입고 건수', `${a.in_count}건`], ['거래명세서 미등록', `${a.no_invoice}건`]]} />
+      {/* 2026-12-13 사용자: 소제목 + 얇은 선으로 두 묶음, 캡슐 라벨·세로선 없음, 총 구매금액만 크게, 보조 구매 줄은 작게, 명세서 미등록은 아래 한 줄 */}
+      <div className="rp-msum">
+        <h4 className="rp-msub">구매 및 결제 현황</h4>
+        <div className="rp-m3">
+          <div className="is-main"><span>총 구매금액</span><b>{won(totalBuy)}</b>{lyOn && !mid && <small>작년 {mm(ly!.month)} 대비 {diff(totalBuy, ly!.spend_total, won)}</small>}</div>
+          <div><span>결제 완료</span><b>{wonOr(a.pay_done)}</b></div>
+          <div><span>결제 예정</span><b className={(a.pay_due || 0) > 0 ? 'is-due' : undefined}>{wonOr(a.pay_due)}</b></div>
+        </div>
+        <div className="rp-m3 rp-mminor">
+          <div><span>일반 구매</span><b>{won(a.spend_general)}</b>{b && <small>{cmpName} 대비 {diff(a.spend_general, b.spend_general, won)}</small>}</div>
+          <div><span>선결제 신규 구매</span><b>{won(a.spend_prepaid)}</b>{b && <small>{cmpName} 대비 {diff(a.spend_prepaid, b.spend_prepaid, won)}</small>}</div>
+          <div><span>환급 입금</span><b>{won(a.bal_refund || 0)}</b></div>
+        </div>
+        <h4 className="rp-msub is-line">피부팀 운영 실적</h4>
+        <div className="rp-m3">
+          <div><span>관리 인원</span><b>{pa.mg == null ? '확인 불가' : `${pa.mg}명`}</b>{perDay(pa.mg, pa.days) != null && <small>일평균 {perDay(pa.mg, pa.days)}명</small>}{sameBasis && pb && pb.mg != null && pa.mg != null && <small>{cmpName} 대비 {diff(pa.mg, pb.mg, v => `${v}명`)}</small>}</div>
+          <div><span>기록일수</span><b>{pa.days == null ? '확인 불가' : `${pa.days}일`}</b></div>
+          <div><span>입고 건수</span><b>{a.in_count}건</b></div>
+        </div>
+        {a.no_invoice > 0 && <p className="rp-mnote">거래명세서 미등록 {a.no_invoice}건</p>}
       </div>
       <Fold label="집계 기준">총 구매금액 = 이달에 구매가 잡힌 금액(카드·온라인 = 주문일, 월말 결제 = 입고일, 선결제 = 결제일), 환급 입금은 따로 · 결제 완료·결제 예정 = 이달 구매 건의 지금 결제 상태 · 기록일수 = {a.month >= MG_FROM ? '성과 관리 수가 집계에 들어간 날(같은 날 여러 명은 1일, 모두 0·빈칸인 날 제외)' : '일일재고에 피부관리 인원이 있는 날'} · 관리 인원 = {a.month >= MG_FROM ? '성과표 관리 수 합' : '일일재고 피부관리 인원 합'}{mid ? ` · 비교 = ${cmpName}` : ''}</Fold>
     </Block>
-    {bookHasAny(book) && <div className="iv-duo"><Block n={++n} title="예약표 집계"><BookSummary sum={book!} /></Block></div>}
+    {bookHasAny(book) && <Block n={++n} title="예약표 집계"><BookSummary sum={book!} wide /></Block>}
     <Block n={++n} title="직원 근태·관리 실적" sub={`${mid ? periodLabel(a.month, today || null) : mm(a.month)} · ${snap ? '잔여연차는 마감 당시' : `잔여연차는 현재 기준(${today ? md(today) : '오늘'} 조회)`}`}>
       {team === null ? <p className="sf-hint is-warn">성과표를 불러오지 못했어요.</p> : !rows.length ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table iv-year"><thead><tr><th>직원</th><th className="num">근무일수</th><th className="num">실근무시간</th><th className="num">관리 수</th><th className="num">시간당 관리 수</th><th className="num">지정 환자 수</th><th className="num">이달 사용연차</th><th className="num">{snap ? '잔여연차(마감 당시)' : '잔여연차(현재 기준)'}</th></tr></thead>
         <tbody>{rows.map(x => { const rl = snap ? snap.get(x.id) : x.remain_leave; return <tr key={x.id}><td><b>{x.name}</b></td><td className="num">{x.work_days ? `${x.work_days}일` : '—'}</td><td className="num">{x.total_hours != null ? `${x.total_hours}시간` : '—'}</td><td className="num">{x.total_managed != null ? `${x.total_managed}명` : '—'}</td><td className="num">{x.avg_managed != null ? `${x.avg_managed}명` : '—'}</td><td className="num">{x.total_designated != null ? `${x.total_designated}명` : '—'}</td><td className="num">{x.leave_used ? `${x.leave_used}일` : '—'}</td><td className="num"><b>{rl != null ? `${rl}일` : '—'}</b></td></tr>; })}
