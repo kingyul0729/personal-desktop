@@ -4152,3 +4152,12 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .rp-mnote::before { content: '!'; display: inline-grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid #d27c48; border-radius: 50%; color: #d27c48; font-size: 11px; font-weight: 700; line-height: 1; flex: none; }
 /* 홈 화면 앱 PDF 만들 때(2026-12-13): 인쇄용 규칙과 같게 — 운영 계획은 입력 칸 대신 글자 */
 .iv-paper.is-capture .rp-plan textarea { display: none; } .iv-paper.is-capture .rp-plan-print { display: block; }
+/* 연말 ②·③ 자리(2026-12-13 사용자 그림 '2번 | 3번'): 예약표를 업체별 구매 비중 옆으로 — 가로 = 왼쪽 월별 표 | 오른쪽 업체 비중 위·예약표 아래, 세로(내용 760 이하) = 월별 표 전체 폭 → 업체 비중 | 예약표 */
+.iv-report .rp-split.has-book { grid-template-areas: "m s" "m b"; grid-template-rows: auto 1fr; }
+.iv-report .rp-split.has-book > :nth-child(1) { grid-area: m; } .iv-report .rp-split.has-book > :nth-child(2) { grid-area: s; } .iv-report .rp-split.has-book > :nth-child(3) { grid-area: b; align-self: start; }
+@container sfw (max-width: 760px) { .iv-report .rp-split.has-book { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "m m" "s b"; grid-template-rows: auto auto; align-items: start; } }
+@container sfw (max-width: 520px) { .iv-report .rp-split.has-book { grid-template-columns: minmax(0, 1fr); grid-template-areas: "m" "s" "b"; } }
+@media print { .iv-report .rp-split.has-book { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-areas: "m s" "m b"; } }
+/* 홈 화면 앱 PDF는 가로 A4 폭으로 그려서(세로로 길게 쌓이지 않게) */
+.sf-wrap.is-pdf-wide { width: 1123px !important; max-width: none !important; }
+.iv-paper.is-capture .rp-fold summary { display: none; }

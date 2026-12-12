@@ -167,10 +167,10 @@ export function StockReport() {
     });
   }, [tab, year, tick]);
   const saveMeta = async (key: string, value: unknown) => { await invSend('POST', '/report-meta', { key, value }); setTick(t => t + 1); };
-  // 출력할 때는 접어 둔 상세도 펼쳐서 같이 나오게(2026-12-12 사용자 '출력 시 필요한 상세 데이터와 미처리 업무 포함')
+  // 출력할 때는 접어 둔 상세도 펼쳐서 같이 나오게(2026-12-12 사용자 '출력 시 필요한 상세 데이터와 미처리 업무 포함') — 연말의 '월별·업체별 상세 거래 보기'만 접힌 그대로(2026-12-13 사용자 '11페이지 너무한 거 아니냐', 달마다 표가 붙어 장이 늘어남)
   useEffect(() => {
     const opened: HTMLDetailsElement[] = [];
-    const before = () => document.querySelectorAll<HTMLDetailsElement>('.iv-report details:not([open])').forEach(d => { d.open = true; opened.push(d); });
+    const before = () => document.querySelectorAll<HTMLDetailsElement>('.iv-report details:not([open]):not(.rp-fold-keep)').forEach(d => { d.open = true; opened.push(d); });
     const after = () => { opened.splice(0).forEach(d => { d.open = false; }); };
     window.addEventListener('beforeprint', before); window.addEventListener('afterprint', after);
     return () => { window.removeEventListener('beforeprint', before); window.removeEventListener('afterprint', after); };
@@ -216,8 +216,8 @@ function SumRow({ cells, cls }: { cells: Cell[]; cls: string }) {
   return <div className={`rp-row ${cls}`}>{cells.map(([label, value, cmpNode, tone], i) => <div key={label} className={i === 0 && cls === 'r1' ? 'is-main' : undefined}>
     <dt>{label}</dt><dd><b className={tone}>{value}</b></dd>{cmpNode ? <dd className="iv-tile-cmp">{cmpNode}</dd> : null}</div>)}</div>;
 }
-function Fold({ label, children }: { label: string; children: React.ReactNode }) {
-  return <details className="rp-fold"><summary>{label}</summary><div>{children}</div></details>;
+function Fold({ label, children, keep }: { label: string; children: React.ReactNode; keep?: boolean }) {
+  return <details className={`rp-fold${keep ? ' rp-fold-keep' : ''}`}><summary>{label}</summary><div>{children}</div></details>;
 }
 const KIND_CLS: Record<Check['kind'], string> = { plan: 'is-plan', check: 'is-chk', fail: 'is-fail', error: 'is-chk' };
 // 마감 확인사항 표(자동) + 직접 등록 업무 + 마감 버튼
@@ -491,7 +491,7 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
       <YoyBuy year={Number(year)} buy={buy} plan={yplan} total={yoy} />
       {st.diffs.length ? <ul className="rp-diffs">{st.diffs.map(d => <li key={d.key}>마감 후 변경 · {FIG_LABEL[d.key] || d.key} {figText(d.key, d.before)} → {figText(d.key, d.after)}</li>)}</ul> : null}
     </Block>
-    <div className="rp-split">
+    <div className={`rp-split${bookHasAny(book) ? ' has-book' : ''}`}>
     <Block n={++n} title="월별 운영 비교" sub="단위: 원">
       <div className="iv-scroll"><table className="sf-table iv-year rp-months"><thead><tr><th>월</th><th className="num">일반 구매</th><th className="num">선결제 구매</th><th className="num">총 구매금액</th></tr></thead>
         <tbody>{rowsM.map(x => <tr key={x.m} className={x.mid ? 'rp-mid' : ''}><td><b>{mm(x.m)}</b>{x.tag && x.tag !== '기록 없음' && x.tag !== '아직' && x.tag !== '조회 실패' && <small className="rp-mtag">{x.tag}</small>}</td>
@@ -503,8 +503,8 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
             <td className="num">{n0(avg(x => x.r!.spend_general) || 0)}</td><td className="num">{n0(avg(x => x.r!.spend_prepaid) || 0)}</td><td className="num">{n0(avg(x => x.r!.spend_total) || 0)}</td></tr> : null}</tbody></table></div>
     </Block>
     <Block n={n} title="업체별 연간 구매 비중"><VendorShare list={vendorList} total={figures.total_buy || 0} /></Block>
+    {bookHasAny(book) && <Block n={++n} title="연간 예약표 집계"><BookSummary sum={book!} /></Block>}
     </div>
-    {bookHasAny(book) && <div className="iv-duo"><Block n={++n} title="연간 예약표 집계"><BookSummary sum={book!} /></Block></div>}
     <Block n={++n} title="직원별 연간 근태·관리 실적" sub={snap ? '잔여연차는 마감 당시' : `잔여연차는 현재 기준(${today ? md(today) : '오늘'} 조회)`}>
       {!team.length ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table iv-year"><thead><tr><th>직원</th><th className="num">근무일수</th><th className="num">실근무시간</th><th className="num">관리 수</th><th className="num">시간당 관리 수</th><th className="num">지정 환자 수</th><th className="num">사용연차</th><th className="num">{snap ? '잔여연차(마감 당시)' : '잔여연차(현재 기준)'}</th></tr></thead>
         <tbody>{team.map(x => { const rl = snap ? snap.get(x.id) : x.remain_leave; return <tr key={x.id}><td><b>{x.name}</b></td><td className="num">{x.work_days ? `${x.work_days}일` : '—'}</td><td className="num">{x.hours != null ? `${x.hours}시간` : '—'}</td><td className="num">{x.managed != null ? `${x.managed}명` : '—'}</td>
@@ -520,7 +520,7 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
       {!vendorList.length ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table iv-year"><thead><tr><th>업체</th><th>결제 방법</th><th className="num">구매금액</th><th className="num">결제 완료</th><th className="num">{`결제 예정${nowTag}`}</th><th className="num">환급 입금</th></tr></thead>
         <tbody>{vendorList.map(v => <tr key={v.name}><td><b>{v.name}</b>{v.leader && <span className="iv-pstate is-leader iv-inline-tag">팀장 결제</span>}</td><td>{v.method || '—'}</td><td className={`num${v.leader ? ' iv-leader-amt' : ''}`}>{v.bal ? <span className="iv-balcalc"><small>구매 금액 {won(v.amount + v.bal)}</small><small>{v.why} −{won(v.bal)}</small><b className="iv-pamt">{won(v.amount)}</b></span> : <b>{won(v.amount)}</b>}</td><td className="num">{v.done ? won(v.done) : v.bal ? <small>업체 잔액으로 결제</small> : '—'}</td><td className={`num${v.due ? ' is-due' : ''}`}>{v.due ? won(v.due) : '—'}</td><td className="num">{v.refund ? won(v.refund) : '—'}</td></tr>)}
           <tr className="iv-total-row"><td>합계</td><td /><td className="num">{won(vendorList.reduce((t, v) => t + (v.leader ? 0 : v.amount), 0))}</td><td className="num">{won(vendorList.reduce((t, v) => t + v.done, 0))}</td><td className="num">{won(vendorList.reduce((t, v) => t + v.due, 0))}</td><td className="num">{won(vendorList.reduce((t, v) => t + v.refund, 0))}</td></tr></tbody></table></div>}
-      {live.some(x => x.r?.payments?.length) && <Fold label="월별·업체별 상세 거래 보기">{live.filter(x => x.r?.payments && traded(x.r.payments).length).map(x => <div key={x.m} className="rp-month-detail"><h4 className="iv-paysub">{mm(x.m)}</h4><PayTable list={traded(x.r!.payments!)} month={x.m} /></div>)}</Fold>}
+      {live.some(x => x.r?.payments?.length) && <Fold keep label="월별·업체별 상세 거래 보기">{live.filter(x => x.r?.payments && traded(x.r.payments).length).map(x => <div key={x.m} className="rp-month-detail"><h4 className="iv-paysub">{mm(x.m)}</h4><PayTable list={traded(x.r!.payments!)} month={x.m} /></div>)}</Fold>}
     </Block>
     <Block n={++n} title={`${ny}년 운영 계획`}>
       <div className="rp-plan">{PLAN.map(t => <label key={t}><b>{t}</b>{onPlan ? <textarea className="iv-noprint-edit" value={plan[t] || ''} placeholder="미작성" onChange={e => setPlan({ ...plan, [t]: e.target.value })} onBlur={() => (plan[t] || '') !== (meta?.plan?.[t] || '') && onPlan({ ...(meta?.plan || {}), ...plan })} /> : null}

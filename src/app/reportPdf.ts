@@ -4,28 +4,45 @@
 
 export const isHomeScreenApp = () => typeof navigator !== 'undefined' && (navigator as unknown as { standalone?: boolean }).standalone === true;
 
-const A4 = { w: 595.28, h: 841.89 }, MARGIN = 28; // pt
+const A4 = { w: 841.89, h: 595.28 }, MARGIN = 24; // pt, 가로 A4(2026-12-13 사용자 '11페이지 너무한 거 아니냐' — 세로로 쌓지 않고 넓게)
 
-export type Piece = { h: number }; // 칸 높이(px, 같은 폭 기준)
+export type Piece = { h: number; breaks?: number[] }; // 칸 높이(px, 같은 폭 기준), 잘라도 되는 자리(줄·칸 사이, 칸 위에서부터 px)
 export type Slot = { piece: number; y: number; from: number; to: number }; // 장 안 y, 그 칸에서 그릴 범위(px)
 
-// 칸들을 장에 나눔: 남은 자리에 안 들어가면 다음 장, 한 장보다 긴 칸만 잘라서
+// 칸들을 장에 나눔: 남은 자리에 다 들어가면 그대로, 아니면 줄·칸 사이(breaks)에서 잘라 남은 자리를 채움
+// (남은 자리의 40%도 못 채우는 자리뿐이면 다음 장으로), 새 장에서도 맞는 자리가 없으면 장 높이에서 자름
 export function paginate(pieces: Piece[], pageH: number, gap: number): Slot[][] {
   const pages: Slot[][] = [[]];
   let y = 0;
+  const next = () => { pages.push([]); y = 0; };
   pieces.forEach((p, i) => {
     if (p.h <= 0) return;
-    if (y > 0 && y + p.h > pageH) { pages.push([]); y = 0; }
+    if (y > 0 && y + gap >= pageH) next();
     let from = 0;
     while (from < p.h) {
-      const room = pageH - y, take = Math.min(room, p.h - from);
-      pages[pages.length - 1].push({ piece: i, y, from, to: from + take });
-      from += take; y += take;
-      if (from < p.h) { pages.push([]); y = 0; }
+      const room = pageH - y;
+      if (p.h - from <= room) { pages[pages.length - 1].push({ piece: i, y, from, to: p.h }); y += p.h - from; break; }
+      const cut = Math.max(-1, ...(p.breaks || []).filter(b => b > from && b - from <= room));
+      if (cut > from && (y === 0 || cut - from >= room * 0.4)) { pages[pages.length - 1].push({ piece: i, y, from, to: cut }); from = cut; next(); continue; }
+      if (y > 0) { next(); continue; }
+      pages[pages.length - 1].push({ piece: i, y: 0, from, to: from + room }); from += room; next();
     }
     y += gap;
   });
   return pages.filter(pg => pg.length);
+}
+
+const ATOM = 'tr, li, h2, h3, h4, p, summary, .rp-row, .rp-m3 > div, .rp-m4 > div, .rp-donut, .rp-meta, .rp-yoy-h, .rp-plan label, .iv-tiles > div';
+// 한 칸 안에서 잘라도 되는 자리: 줄·작은 칸의 아래 끝 중 다른 줄을 가로지르지 않는 곳(px, 칸 위 기준)
+export function breaksOf(el: HTMLElement, scale: number): number[] {
+  const top = el.getBoundingClientRect().top;
+  const atoms = Array.from(el.querySelectorAll<HTMLElement>(ATOM)).map(a => { const r = a.getBoundingClientRect(); return [r.top - top, r.bottom - top] as const; }).filter(([t, b]) => b > t);
+  const ys = new Set<number>();
+  [...atoms.map(([, b]) => b), ...Array.from(el.querySelectorAll<HTMLElement>('.iv-block')).map(b => b.getBoundingClientRect().bottom - top)].forEach(y => {
+    if (atoms.some(([t, b]) => t < y - 1 && b > y + 1)) return;
+    ys.add(Math.round((y + 1) * scale));
+  });
+  return [...ys].sort((a, b) => a - b);
 }
 
 // JPEG 장 그림들로 PDF 바이트 만들기(장마다 그림 하나, 여백 안에 폭을 맞춤)
@@ -60,8 +77,16 @@ const b64bytes = (dataUrl: string) => { const s = atob(dataUrl.slice(dataUrl.ind
 export async function paperToPdf(paper: HTMLElement): Promise<Blob> {
   const { toCanvas } = await import('./vendor/htmlToImage.js');
   const opened: HTMLDetailsElement[] = [];
-  paper.querySelectorAll<HTMLDetailsElement>('details:not([open])').forEach(d => { d.open = true; opened.push(d); });
+  paper.querySelectorAll<HTMLDetailsElement>('details:not([open]):not(.rp-fold-keep)').forEach(d => { d.open = true; opened.push(d); });
   paper.classList.add('is-capture');
+  // 가로 A4 폭으로 다시 배치해서 그림(세로 아이패드에서도 좌우 칸이 그대로) — 그동안은 흰 가림막
+  const wrap = paper.closest<HTMLElement>('.sf-wrap');
+  const cover = document.createElement('div');
+  cover.textContent = 'PDF 만드는 중…';
+  cover.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;background:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;color:#737b87');
+  document.body.appendChild(cover);
+  wrap?.classList.add('is-pdf-wide');
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   try {
     const ratio = 2, W = paper.clientWidth;
     const opts = { pixelRatio: ratio, backgroundColor: '#ffffff', skipFonts: true, width: W, filter: (n: HTMLElement) => !(n.classList && (n.classList.contains('iv-noprint') || n.classList.contains('iv-noprint-edit'))) };
@@ -71,7 +96,7 @@ export async function paperToPdf(paper: HTMLElement): Promise<Blob> {
     for (const k of kids) shots.push(await toCanvas(k, { ...opts, width: k.offsetWidth, height: k.offsetHeight }));
     const pageW = W * ratio, pageH = Math.round(pageW * (A4.h - MARGIN * 2) / (A4.w - MARGIN * 2));
     // 칸 폭이 보고서 폭과 다르면 같은 폭으로 맞춤
-    const pieces = shots.map(c => ({ h: Math.round(c.height * (pageW / c.width)) }));
+    const pieces = shots.map((c, i) => ({ h: Math.round(c.height * (pageW / c.width)), breaks: breaksOf(kids[i], ratio * (pageW / c.width)) }));
     const pages = paginate(pieces, pageH, 18 * ratio);
     const out: { jpeg: Uint8Array; w: number; h: number }[] = [];
     for (const pg of pages) {
@@ -85,6 +110,7 @@ export async function paperToPdf(paper: HTMLElement): Promise<Blob> {
     }
     return new Blob([jpegPdf(out)], { type: 'application/pdf' });
   } finally {
+    wrap?.classList.remove('is-pdf-wide'); cover.remove();
     paper.classList.remove('is-capture');
     opened.forEach(d => { d.open = false; });
   }
