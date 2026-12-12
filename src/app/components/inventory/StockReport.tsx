@@ -337,7 +337,7 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
   const S = (f: (x: typeof rowsM[number]) => number | null | undefined) => { const v = live.map(f).filter((n): n is number => n != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) * 10) / 10 : null; };
   const yearEnded = cur > `${year}-12`;
   const sumR = (k: 'spend_total' | 'spend_general' | 'spend_prepaid' | 'in_count' | 'bal_refund' | 'pay_done' | 'pay_due' | 'no_invoice') => S(x => x.r![k] ?? 0) ?? 0;
-  const rec = S(x => x.days), mg = S(x => x.mg), dg = S(x => x.dg), hrs = S(x => x.hrs);
+  const rec = S(x => x.days), mg = S(x => x.mg), dg = S(x => x.dg);
   const figures: Figures = { total_buy: sumR('spend_total'), done: sumR('pay_done'), due: sumR('pay_due'), general: sumR('spend_general'), prepaid: sumR('spend_prepaid'), refund: sumR('bal_refund'), record_days: rec, patients: mg, designated: dg, in_count: sumR('in_count'), no_invoice: sumR('no_invoice') };
   const st = reportState(yearEnded, meta?.closes, figures);
   const nowTag = yearEnded ? '' : '(현재 기준)';
@@ -345,7 +345,6 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
   const full = rowsM.filter(x => x.r && !x.future && !x.mid && x.tag === '');
   const avg = (f: (x: typeof rowsM[number]) => number | null | undefined) => { const v = full.map(f).filter((n): n is number => n != null); return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null; };
   const range = full.length ? `${Number(full[0].m.slice(5))}~${Number(full[full.length - 1].m.slice(5))}월 · ${full.length}개월` : '';
-  const fullDays = full.reduce((a, x) => a + (x.days || 0), 0), fullMg = full.reduce((a, x) => a + (x.mg || 0), 0);
   // 연간 재고·사용량: 연간 사용량 합 ÷ 그 품목이 기록된 달들의 피부관리 인원이 있는 날 합(월 평균을 다시 평균내지 않음)
   const items = new Map<number, { name: string; unit: string; used: number; days: number }>();
   for (const x of live) for (const u of x.r!.usage) { const it = items.get(u.id) || { name: u.name, unit: u.stock_unit, used: 0, days: 0 }; it.used += u.used; it.days += x.r!.open_days || 0; items.set(u.id, it); }
@@ -392,17 +391,16 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
       </div>
     </Block>
     <Block n={++n} title="월별 운영 비교">
-      <div className="iv-scroll"><table className="sf-table iv-year rp-months"><thead><tr><th>월</th><th className="num">기록일수</th><th className="num">피부관리 인원</th><th className="num">일평균</th><th className="num">지정 환자 수</th><th className="num">실근무시간</th><th className="num">일반 구매</th><th className="num">선결제 구매</th><th className="num">총 구매금액</th></tr></thead>
+      <div className="iv-scroll"><table className="sf-table iv-year rp-months"><thead><tr><th>월</th><th className="num">기록일수</th><th className="num">일반 구매</th><th className="num">선결제 구매</th><th className="num">총 구매금액</th></tr></thead>
         <tbody>{rowsM.map(x => <tr key={x.m} className={x.mid ? 'rp-mid' : ''}><td><b>{mm(x.m)}</b>{x.tag && x.tag !== '기록 없음' && x.tag !== '아직' && x.tag !== '조회 실패' && <small className="rp-mtag">{x.tag}</small>}</td>
-          {x.future || !x.r || (x.tag === '기록 없음') ? <td className="num" colSpan={8}><small className="iv-muted">{x.tag}</small></td> : <>
-            <td className="num">{x.days == null ? <small>확인 불가</small> : `${x.days}일`}</td><td className="num">{x.mg == null ? <small>확인 불가</small> : `${x.mg}명`}</td><td className="num">{perDay(x.mg, x.days) ?? '—'}</td>
-            <td className="num">{x.p === null ? <small>확인 불가</small> : x.dg == null ? '—' : `${x.dg}명`}</td><td className="num">{x.p === null ? <small>확인 불가</small> : x.hrs == null ? '—' : `${x.hrs}시간`}</td>
+          {x.future || !x.r || (x.tag === '기록 없음') ? <td className="num" colSpan={4}><small className="iv-muted">{x.tag}</small></td> : <>
+            <td className="num">{x.days == null ? <small>확인 불가</small> : `${x.days}일`}</td>
             <td className="num">{won(x.r.spend_general)}</td><td className="num">{x.r.spend_prepaid ? won(x.r.spend_prepaid) : '—'}</td><td className="num"><b>{won(x.r.spend_total)}</b></td></>}</tr>)}
-          <tr className="iv-total-row"><td>합계</td><td className="num">{rec != null ? `${rec}일` : '—'}</td><td className="num">{mg != null ? `${mg}명` : '—'}</td><td className="num">{perDay(mg, rec) ?? '—'}</td><td className="num">{dg != null ? `${dg}명` : '—'}</td><td className="num">{hrs != null ? `${hrs}시간` : '—'}</td>
+          <tr className="iv-total-row"><td>합계</td><td className="num">{rec != null ? `${rec}일` : '—'}</td>
             <td className="num">{won(figures.general || 0)}</td><td className="num">{won(figures.prepaid || 0)}</td><td className="num">{won(figures.total_buy || 0)}</td></tr>
-          {full.length ? <tr className="iv-total-row rp-avg"><td>월평균<small>{range}</small></td><td className="num">{avg(x => x.days) ?? '—'}일</td><td className="num">{avg(x => x.mg) ?? '—'}명</td><td className="num">{perDay(fullMg, fullDays) ?? '—'}</td><td className="num">{avg(x => x.dg) != null ? `${avg(x => x.dg)}명` : '—'}</td><td className="num">{avg(x => x.hrs) != null ? `${avg(x => x.hrs)}시간` : '—'}</td>
+          {full.length ? <tr className="iv-total-row rp-avg"><td>월평균<small>{range}</small></td><td className="num">{avg(x => x.days) ?? '—'}일</td>
             <td className="num">{won(avg(x => x.r!.spend_general) || 0)}</td><td className="num">{won(avg(x => x.r!.spend_prepaid) || 0)}</td><td className="num">{won(avg(x => x.r!.spend_total) || 0)}</td></tr> : null}</tbody></table></div>
-      {showBasis && <p className="rp-note">기록일수·피부관리 인원: 10월까지 일일재고 기준 · 11월부터 성과표 관리 수 기준 · 일평균 = 피부관리 인원 ÷ 기록일수</p>}
+      {showBasis && <p className="rp-note">기록일수: 10월까지 일일재고 기준 · 11월부터 성과표 관리 수 기준</p>}
     </Block>
     {bookHasAny(book) && <div className="iv-duo"><Block n={++n} title="연간 예약표 집계"><BookSummary sum={book!} /></Block></div>}
     <Block n={++n} title="직원별 연간 근태·관리 실적" sub={snap ? '잔여연차는 마감 당시' : `잔여연차는 현재 기준(${today ? md(today) : '오늘'} 조회)`}>
