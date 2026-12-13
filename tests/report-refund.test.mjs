@@ -129,12 +129,13 @@ test('user 12-13: 연말 ⑤ 연간 사용량 = 사용 기록 직접 합 · 월�
   const ok = text(ui.year(months, null, null, '2026-12-31', [{ id: 7, opening: 0, in_qty: 300, used: 160, has_before: true, months: [0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 60], rows: 30, flags: [] }]));
   const five = ok.split('연간 재고·사용량')[1];
   assert.match(five, /시트팩 ea 160 2.7/); // 160 ÷ (10~12월 60일) — 예전엔 쓴 달 40일로 4
-  assert.match(five, /사용량 검증 · 이상 없음/);
-  assert.match(five, /10월 100 · ?11월 0 · ?12월 60|10월 100 11월 0 12월 60/);
+  assert.doesNotMatch(five, /집계 확인 필요|달별 사용량/); // 이상 없으면 검증 줄도 안 보임
   const bad = text(ui.year(months, null, null, '2026-12-31', [{ id: 7, opening: 0, in_qty: 300, used: 170, has_before: true, months: [0, 0, 0, 0, 0, 0, 0, 0, 0, 110, 0, 60], rows: 31,
     flags: [{ kind: 'dup', date: '2026-10-05', qty: 20, n: 2, daily: true }] }]));
-  assert.match(bad, /시트팩 ea 170 월별 합계 160 · 확인 필요/);
-  assert.match(bad, /사용량 검증 · 확인 필요 1품목/);
+  assert.match(bad, /시트팩 ea 170 /);
+  assert.doesNotMatch(bad, /월별 합계 160 · 확인 필요/); // 표 칸에는 검증 글자 없음
+  assert.match(bad, /집계 확인 필요 1품목/);
+  assert.match(ui.year(months, null, null, '2026-12-31', [{ id: 7, opening: 0, in_qty: 300, used: 170, has_before: true, months: [0, 0, 0, 0, 0, 0, 0, 0, 0, 110, 0, 60], rows: 31, flags: [] }]), /<details class="rp-fold rp-fold-keep rp-usefold iv-noprint">/); // 인쇄·PDF에서 빠짐
   assert.match(bad, /합계 차이 · 중복 의심 1/);
   assert.match(bad, /시트팩 중복 의심 10\/5 · 같은 마감일 사용 기록 2줄 · 합 20/);
 });

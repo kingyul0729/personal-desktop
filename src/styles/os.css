@@ -4190,3 +4190,4 @@ button.pcz-opt { cursor: pointer; font: inherit; font-size: 16px; width: 100%; }
 .rp-year .rp-plan label, .rp-year .rp-plan > div { padding: 12px 14px; }
 @container sfw (max-width: 520px) { .sf-wrap .rp-year .sf-table th, .sf-wrap .rp-year .sf-table td { padding: 6px 8px; } }
 .rp-usecheck .rp-chkcell { white-space: nowrap; }
+.rp-usefold > summary { color: #c2504a; }
