@@ -4223,3 +4223,5 @@ body.is-pb-focus .app-finder, body.is-pb-focus .app-finder.is-side-folded { grid
 .pb-tabs button.is-on small { color: #111418; }
 /* 홈 화면 앱: 시계 줄은 흰 띠(index.html status-bar-style default) — 탭 줄이 시계 줄 밑에 깔려 흐려지지 않게 */
 @media (display-mode: standalone) { .web-os { background: #fff; } }
+/* 시계 줄 밑으로 올라간 홈 화면 앱만 위를 띄움(--sb-pad, main.tsx) */
+.web-os { padding-top: max(env(safe-area-inset-top), var(--sb-pad, 0px)); }
