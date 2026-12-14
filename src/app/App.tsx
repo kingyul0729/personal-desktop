@@ -67,7 +67,13 @@ export function AppShell({ desktop, dispatch }: { desktop: typeof initialDesktop
   const [sideFolded, setSideFolded] = useState(() => { try { return localStorage.getItem('app-side-folded') === '1'; } catch { return false; } });
   const foldSide = (v: boolean) => { setSideFolded(v); try { localStorage.setItem('app-side-folded', v ? '1' : '0'); } catch { /* 저장 안 돼도 화면은 동작 */ } };
   // 메뉴를 고르면 바로 접힘(2026-11-09 사용자 선택). 묶음 이름·하위 폴더를 펼치는 누름은 접지 않는다.
-  const pickDone = () => foldSide(true);
+  // 가격표 화면은 왼쪽 메뉴 대신 위 ≡ 버튼 → 가격표 위로 겹쳐 펼치는 메뉴(2026-12-14 사용자 시안 — 가격표가 밀리거나 작아지지 않게)
+  const drawer = active === 'fileExplorer';
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  useEffect(() => { const on = () => setDrawerOpen(true); window.addEventListener('app-menu', on); return () => window.removeEventListener('app-menu', on); }, []);
+  useEffect(() => { if (!drawer) setDrawerOpen(false); }, [drawer]);
+  useEffect(() => { if (!drawerOpen) return; const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawerOpen(false); }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [drawerOpen]);
+  const pickDone = () => { if (drawer) setDrawerOpen(false); else foldSide(true); };
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => ({ [SIDEBAR_GROUPS.find(group => group.items.some(item => item.id === HOME))?.title ?? '']: true }));
   const goSub = (id: WindowId, sub: string) => { open(id); setGotos(current => ({ ...current, [id]: { id: sub, n: (current[id]?.n ?? 0) + 1 } })); };
   const sub = (id: WindowId) => ({
@@ -118,10 +124,11 @@ export function AppShell({ desktop, dispatch }: { desktop: typeof initialDesktop
   };
 
   return <main className="web-os app-shell">
-    <section className={`desktop-finder app-finder${sideFolded ? ' is-side-folded' : ''}`} aria-label="다채움">
-      {sideFolded && <nav className="finder-rail" aria-label="메뉴 접힘"><button type="button" className="finder-fold" aria-label="메뉴 펼치기" title="메뉴 펼치기" onClick={() => foldSide(false)}><PanelLeftOpen size={18} strokeWidth={1.6} /></button></nav>}
+    <section className={`desktop-finder app-finder${sideFolded && !drawer ? ' is-side-folded' : ''}${drawer ? ' is-drawer' : ''}${drawerOpen ? ' is-drawer-open' : ''}`} aria-label="다채움">
+      {drawerOpen && <div className="finder-drawer-back" aria-hidden="true" onClick={() => setDrawerOpen(false)} />}
+      {sideFolded && !drawer && <nav className="finder-rail" aria-label="메뉴 접힘"><button type="button" className="finder-fold" aria-label="메뉴 펼치기" title="메뉴 펼치기" onClick={() => foldSide(false)}><PanelLeftOpen size={18} strokeWidth={1.6} /></button></nav>}
       <nav className="finder-sidebar" aria-label="메뉴">
-        <div className="finder-side-top"><div className="finder-lights" aria-hidden="true"><i /><i /><i /></div><button type="button" className="finder-fold" aria-label="메뉴 접기" title="메뉴 접기" onClick={() => foldSide(true)}><PanelLeftClose size={18} strokeWidth={1.6} /></button></div>
+        <div className="finder-side-top"><div className="finder-lights" aria-hidden="true"><i /><i /><i /></div><button type="button" className="finder-fold" aria-label="메뉴 접기" title="메뉴 접기" onClick={() => foldSide(true)}><PanelLeftClose size={18} strokeWidth={1.6} /></button>{drawer && <button type="button" className="finder-drawer-x" aria-label="메뉴 닫기" onClick={() => setDrawerOpen(false)}><X size={20} strokeWidth={1.7} /></button>}</div>
         {SIDEBAR_GROUPS.map(group => { const fixed = group.title === '설정'; const groupOpen = fixed || !!openGroups[group.title]; return <div key={group.title} className={`finder-group${fixed ? ' finder-group-bottom' : ''}${groupOpen ? '' : ' is-closed'}`}>
           {fixed ? <p>{group.title}</p> : <button type="button" className="finder-group-head" aria-expanded={groupOpen} onClick={() => setOpenGroups(groupOpen ? {} : { [group.title]: true })}><ChevronDown size={13} strokeWidth={2} aria-hidden="true" />{group.title}</button>}
           {groupOpen && <>

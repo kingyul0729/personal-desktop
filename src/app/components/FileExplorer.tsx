@@ -1,6 +1,6 @@
 import { rePrice, RE_RATE } from '../consultMode';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
-import { Calculator, Maximize2, ChevronLeft, Images, ChevronRight, Eraser, FolderInput, GripVertical, Minus, Pencil, PenLine, Plus, Printer, Trash2, Undo2, X } from 'lucide-react';
+import { Calculator, Maximize2, Menu, ChevronLeft, Images, ChevronRight, Eraser, FolderInput, GripVertical, Minus, Pencil, PenLine, Plus, Printer, Trash2, Undo2, X } from 'lucide-react';
 import { INK_COLORS, InkLayer, NOTE_W, type InkTool, type Stroke } from './StudyInk';
 import { createPortal } from 'react-dom';
 import { KittyDialog } from './KittyDialog';
@@ -327,6 +327,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
 
   return <div className={`price-board${editing ? ' is-editing' : ''}`} aria-label="가격표 보관함">
     <header className="pb-top">
+      <button type="button" className="pb-menu" aria-label="메뉴" onClick={() => window.dispatchEvent(new Event('app-menu'))}><Menu size={20} strokeWidth={1.8} /></button>
       <h2>가격표</h2>
       {mode !== 'one' && !editing ? <span className="pb-spacer" /> : <nav className="pb-tabs" aria-label="카테고리">
         {folders.map(f => { const n = files.images.filter(i => i.folderId === f.id).length; return <button key={f.id} type="button" className={f.id === current?.id ? 'is-on' : ''} onClick={() => setTab(f.id)}>{f.name}<small>{n}</small></button>; })}
