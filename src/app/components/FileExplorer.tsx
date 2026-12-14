@@ -393,8 +393,10 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [] 
   const tapTimer = useRef<number>();
   const [dx, setDx] = useState(0);
   const image = images[page];
-  // 선결제가 위치가 있는 장은 위치를 뽑은 가격표(가로 칸) 그대로 — 세로 칸엔 예전 그림이 남아 있을 수 있어 아이콘 자리가 안 맞음
-  const src = spots.length ? (image.variants?.landscape || image.src) : sideOf(image, tall);
+  // 기기 방향대로 가로·세로 그림(2026-12-15 사용자 '가로 세로 자동으로 안돼'). 선결제가 위치는 가로 그림에서 뽑은 자리라 세로 그림일 땐 계산기 아이콘을 숨김.
+  const src = sideOf(image, tall);
+  const onLandscape = !(tall && image.variants?.portrait);
+  spots = onLandscape ? spots : [];
   // 펜(2026-12-07 사용자 '가격표에 펜기능' — 꽉 찬 화면에서만, 상담 중에만: 저장 안 함, 장을 넘기거나 닫으면 지움)
   const [tool, setTool] = useState<InkTool | null>(null), [ink, setInk] = useState<Stroke[]>([]), [ratio, setRatio] = useState(1.414);
   const [spotOpen, setSpotOpen] = useState(-1);
