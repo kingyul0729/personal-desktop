@@ -4233,14 +4233,14 @@ body.is-pb-focus .app-finder, body.is-pb-focus .app-finder.is-side-folded { grid
 .pb-tiercmp-re span { font-size: 14px; color: #3d434c; }
 .pb-tiercmp-re small { font-size: 13px; color: #c0405a; }
 
-/* 가격표 화면 메뉴 = 위 ≡ 버튼 → 가격표 위로 겹치는 왼쪽 메뉴(2026-12-14 사용자 시안, 가격표 위치·크기 그대로) */
+/* 모든 화면 메뉴(2026-12-14 사용자 '모든 페이지, 색은 그대로') = 위 ≡ 버튼 → 가격표 위로 겹치는 왼쪽 메뉴(2026-12-14 사용자 시안, 가격표 위치·크기 그대로) */
 .pb-menu { display: none; }
 .app-finder.is-drawer .pb-menu { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: 0 -4px 6px -8px; align-self: center; border: 0; border-radius: 10px; background: none; color: #3d434c; cursor: pointer; }
 .app-finder.is-drawer .pb-menu:hover { background: #f1f2f4; }
 .app-finder.is-drawer, .app-finder.is-drawer.is-side-folded { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; }
 .app-finder.is-drawer .finder-rail { display: none; }
 .app-finder.is-drawer .finder-sidebar { display: none !important; }
-.app-finder.is-drawer.is-drawer-open .finder-sidebar { display: flex !important; flex-direction: column; position: fixed; z-index: 60; top: 0; bottom: 0; left: 0; width: min(320px, 86vw); padding: calc(14px + env(safe-area-inset-top) + var(--sb-pad, 0px)) 10px 14px; gap: 22px; overflow-y: auto; background: #fff; border-right: 1px solid #e3e5e9; border-bottom: 0; animation: drawer-in .18s ease-out; }
+.app-finder.is-drawer.is-drawer-open .finder-sidebar { display: flex !important; flex-direction: column; position: fixed; z-index: 60; top: 0; bottom: 0; left: 0; width: min(320px, 86vw); padding: calc(14px + env(safe-area-inset-top) + var(--sb-pad, 0px)) 10px 14px; gap: 22px; overflow-y: auto; border-right: 1px solid #d8dade; border-bottom: 0; animation: drawer-in .18s ease-out; }
 .app-finder.is-drawer.is-drawer-open .finder-sidebar .finder-group { display: block; }
 .app-finder.is-drawer.is-drawer-open .finder-sidebar button { width: 100%; }
 .app-finder.is-drawer .finder-side-top .finder-fold { display: none; }
@@ -4252,3 +4252,4 @@ body.is-pb-focus .app-finder, body.is-pb-focus .app-finder.is-side-folded { grid
 @keyframes drawer-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .app-finder.is-drawer.is-drawer-open .finder-sidebar, .finder-drawer-back { animation: none; } }
 body.is-pb-focus .app-finder.is-drawer.is-drawer-open .finder-sidebar { display: flex !important; }
+.app-finder.is-drawer .finder-toolbar .pb-menu { margin: 0 -6px 0 -4px; }

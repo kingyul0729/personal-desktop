@@ -68,10 +68,10 @@ export function AppShell({ desktop, dispatch }: { desktop: typeof initialDesktop
   const foldSide = (v: boolean) => { setSideFolded(v); try { localStorage.setItem('app-side-folded', v ? '1' : '0'); } catch { /* 저장 안 돼도 화면은 동작 */ } };
   // 메뉴를 고르면 바로 접힘(2026-11-09 사용자 선택). 묶음 이름·하위 폴더를 펼치는 누름은 접지 않는다.
   // 가격표 화면은 왼쪽 메뉴 대신 위 ≡ 버튼 → 가격표 위로 겹쳐 펼치는 메뉴(2026-12-14 사용자 시안 — 가격표가 밀리거나 작아지지 않게)
-  const drawer = active === 'fileExplorer';
+  const drawer = true; // 2026-12-14 사용자 '모든 페이지': 왼쪽 메뉴는 늘 ≡ 버튼으로 여는 겹치는 서랍
   const [drawerOpen, setDrawerOpen] = useState(false);
   useEffect(() => { const on = () => setDrawerOpen(true); window.addEventListener('app-menu', on); return () => window.removeEventListener('app-menu', on); }, []);
-  useEffect(() => { if (!drawer) setDrawerOpen(false); }, [drawer]);
+  useEffect(() => { setDrawerOpen(false); }, [active]);
   useEffect(() => { if (!drawerOpen) return; const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawerOpen(false); }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [drawerOpen]);
   const pickDone = () => { if (drawer) setDrawerOpen(false); else foldSide(true); };
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => ({ [SIDEBAR_GROUPS.find(group => group.items.some(item => item.id === HOME))?.title ?? '']: true }));

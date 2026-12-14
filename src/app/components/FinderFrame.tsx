@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Menu } from 'lucide-react';
 
 // Finder 모양의 오른쪽 영역: 위 도구 막대(‹ › 제목 도구) / 내용 / 경로 막대 / 상태 막대(항목 수·크기 조절).
 export function FinderMain({ title, onBack, onForward, tools, path, status, scale, onScale, children, bodyClassName = '' }: {
@@ -16,6 +16,7 @@ export function FinderMain({ title, onBack, onForward, tools, path, status, scal
 }) {
   return <div className="finder-main">
     <header className="finder-toolbar">
+      <button type="button" className="pb-menu finder-menu" aria-label="메뉴" onClick={() => window.dispatchEvent(new Event('app-menu'))}><Menu size={20} strokeWidth={1.8} /></button>
       <div className="finder-history">
         <button type="button" aria-label="뒤로" disabled={!onBack} onClick={onBack}><ChevronLeft size={22} strokeWidth={1.6} /></button>
         <button type="button" aria-label="앞으로" disabled={!onForward} onClick={onForward}><ChevronRight size={22} strokeWidth={1.6} /></button>
