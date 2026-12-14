@@ -65,7 +65,7 @@ export function cleanPriceSpots(raw) {
     // grid = 그림 64×90 회색 칸 값(base64) — 앱 가격표 이름이 달라도 그림으로 짝
     let grid;
     if (s.grid != null) { if (typeof s.grid !== 'string' || !/^[A-Za-z0-9+/]{7680}$/.test(s.grid)) return null; grid = s.grid; }
-    if (sheets.some(o => o.folder === folder && o.name === name)) return null;
+    if (sheets.some(o => o.folder === folder && o.name === name && o.grid === grid)) return null; // 같은 이름 가로·세로 두 장은 그림(grid)으로 갈림
     if (spots.some(p => p.base?.some(b => !spots.some(o => o !== p && o.label === b && !o.base)))) return null;
     sheets.push({ folder, name, spots, ...(grid ? { grid } : {}) });
   }

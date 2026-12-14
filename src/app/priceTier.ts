@@ -48,7 +48,11 @@ export function tierPrices(price: number) {
 const norm = (s: string) => s.replace(/\s+/g, '').replace(/0(\d)/g, '$1');
 // 탭 이름 + 가격표 이름이 같은 그림의 가격 자리(띄어쓰기·'01'/'1' 무시) → 없으면 그림 칸 값(grid)으로 → 그래도 없으면
 // 같은 탭 안에서 한쪽 이름 낱말이 다른 쪽에 모두 들어 있으면 같은 그림(원장님이 다르면 아님)
+// 2026-12-15 사용자 '계산기 모양이 이미지에 맞게 안 들어가': 지금 보이는 그림의 칸 값을 알면, 칸 값이 있는 장은 그림이 같을 때만(가로·세로·예전 그림에 다른 그림 자리를 얹지 않음).
+// 같은 가격표 이름으로 가로·세로 두 장을 올릴 수 있음(그림으로 갈림).
+export const SAME_GRID = 6;
 export function spotsFor(sheets: SpotSheet[], folder: string, name: string, grid?: string): PriceSpot[] {
+  if (grid) sheets = sheets.filter(s => !s.grid || gridDiff(s.grid, grid) <= SAME_GRID);
   const same = sheets.filter(s => norm(s.folder) === norm(folder));
   const exact = same.find(s => norm(s.name) === norm(name));
   if (exact) return exact.spots;
