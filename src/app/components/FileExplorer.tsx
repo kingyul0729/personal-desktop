@@ -1,5 +1,6 @@
+import { rePrice, RE_RATE } from '../consultMode';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
-import { Calculator, ChevronLeft, Images, ChevronRight, Eraser, FolderInput, GripVertical, Minus, Pencil, PenLine, Plus, Printer, Trash2, Undo2, X } from 'lucide-react';
+import { Calculator, Maximize2, ChevronLeft, Images, ChevronRight, Eraser, FolderInput, GripVertical, Minus, Pencil, PenLine, Plus, Printer, Trash2, Undo2, X } from 'lucide-react';
 import { INK_COLORS, InkLayer, NOTE_W, type InkTool, type Stroke } from './StudyInk';
 import { createPortal } from 'react-dom';
 import { KittyDialog } from './KittyDialog';
@@ -82,6 +83,27 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   const [tab, setTab] = useState(() => { try { return localStorage.getItem('price-tab') || ''; } catch { return ''; } });
   const [pages, setPages] = useState<Record<string, number>>({});
   const [editing, setEditing] = useState(false);
+  // 꽉 찬 화면(2026-12-14 사용자 '시계 줄까지 안 보이게, 가격표와 카테고리만 꽉 차게, 버튼 방식도 됨'): 왼쪽 메뉴를 숨기고 기기 전체 화면을 요청.
+  // 사파리에서는 시계·배터리 줄까지 숨고, 홈 화면 앱은 아이패드가 전체 화면을 막아 왼쪽 메뉴만 숨음.
+  const [focus, setFocus] = useState(false);
+  useEffect(() => { document.body.classList.toggle('is-pb-focus', focus); return () => document.body.classList.remove('is-pb-focus'); }, [focus]);
+  useEffect(() => {
+    const d = document as Document & { webkitFullscreenElement?: Element };
+    let was = false;
+    const on = () => { const now = !!(document.fullscreenElement || d.webkitFullscreenElement); if (was && !now) setFocus(false); was = now; };
+    document.addEventListener('fullscreenchange', on); document.addEventListener('webkitfullscreenchange', on);
+    return () => { document.removeEventListener('fullscreenchange', on); document.removeEventListener('webkitfullscreenchange', on); };
+  }, []);
+  const toggleFocus = () => {
+    const d = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
+    const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
+    const quiet = (r: unknown) => { if (r && typeof (r as Promise<void>).catch === 'function') (r as Promise<void>).catch(() => {}); };
+    try {
+      if (focus) { if (document.fullscreenElement || d.webkitFullscreenElement) quiet(document.exitFullscreen ? document.exitFullscreen() : d.webkitExitFullscreen?.()); }
+      else quiet(el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen?.());
+    } catch { /* 안 되는 기기 */ }
+    setFocus(v => !v);
+  };
   const [pending, setPending] = useState(false);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [name, setName] = useState('');
@@ -315,6 +337,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
         <button type="button" aria-pressed={mode === 'one'} onClick={() => setMode('one')}>한 장</button>
         <button type="button" aria-pressed={mode === 'compare'} onClick={() => setMode('compare')}>프로그램 비교</button>
         <button type="button" aria-pressed={mode === 'print'} onClick={() => setMode('print')}>순서지</button></div>}
+      {!editing && <button type="button" className="pb-focus" aria-label={focus ? '꽉 찬 화면 끄기' : '꽉 찬 화면'} aria-pressed={focus} onClick={toggleFocus}><Maximize2 size={16} strokeWidth={1.8} /></button>}
       {mode !== 'one' && !editing ? null : files.authenticated ? <button type="button" className={`pb-edit${editing ? ' is-on' : ' is-quiet'}`} aria-label={editing ? '완료' : '편집'} title={editing ? undefined : '편집'} onClick={() => { setEditing(v => !v); setError(''); setNotice(''); }}>{editing ? '완료' : <Pencil size={15} />}</button>
         : <a className="pb-edit" href="/signin-with-chatgpt?return_to=%2F" target="_top">로그인</a>}
     </header>
@@ -421,7 +444,7 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [] 
           onLoad={e => { const im = e.currentTarget; if (im.naturalWidth) setRatio(im.naturalHeight / im.naturalWidth); }} />
         {!tool && spots.map((sp, i) => sp.base && !basesOf(spots, sp).length ? null : <button key={i} type="button" className={`pb-spot${spotOpen === i ? ' is-on' : ''}`} aria-label={`${sp.label} ${manwon(sp.price)} 선결제권 적용가`} aria-expanded={spotOpen === i}
           style={{ left: `${sp.x0 * 100}%`, top: `${sp.y0 * 100}%`, width: `${(sp.x1 - sp.x0) * 100}%`, height: `${(sp.y1 - sp.y0) * 100}%` }} onPointerDown={stop} onPointerUp={stop} onClick={() => setSpotOpen(v => v === i ? -1 : i)}><Calculator strokeWidth={1.6} aria-hidden /></button>)}
-        {!tool && spots[spotOpen] && <TierCompare key={spotOpen} spot={spots[spotOpen]} bases={basesOf(spots, spots[spotOpen])} onClose={() => setSpotOpen(-1)} />}
+        {!tool && spots[spotOpen] && <TierCompare key={spotOpen} spot={spots[spotOpen]} bases={basesOf(spots, spots[spotOpen])} re={RE_TABS.test(label)} onClose={() => setSpotOpen(-1)} />}
         {full && (tool || ink.length > 0) && <InkLayer strokes={ink} tool={tool} onChange={setInk} scroller={() => stage.current} vb={[NOTE_W, Math.round(NOTE_W * ratio)]} />}
       </div>
     </div>
@@ -451,19 +474,26 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [] 
 const stop = (e: RPointerEvent) => e.stopPropagation();
 // 선결제권 적용가 비교(2026-12-09 사용자): 가격 글자 상자(숫자 + '만원') 전체를 누르면 그 가격 바로 아래(아래 자리가 모자라면 위)에 작은 창 —
 // 일반 결제 + 300·400·500만원권 금액과 절감액. 상자는 그림 비율이라 확대·회전에도 가격에 붙어 있음.
-function TierCompare({ spot, bases, onClose }: { spot: PriceSpot; bases: PriceSpot[]; onClose: () => void }) {
+// 재시술 5% 할인가(2026-12-14 사용자 '여드름·색소·흉터·홍조는 재시술 5% 할인가도, 선불권과 재시술 구분'): 그 탭 가격표의 계산기 창에만 '재시술' 칸 — 금액 = 정가 × 0.95(원 아래 올림, 프로그램 비교 재등록과 같은 `rePrice`), 선결제권 할인과 겹쳐 계산하지 않음
+export const RE_TABS = /여드름|색소|흉터|홍조/;
+export function TierCompare({ spot, bases, re = false, onClose }: { spot: PriceSpot; bases: PriceSpot[]; re?: boolean; onClose: () => void }) {
   const [pick, setPick] = useState(0);
   const base = bases[pick];
   const total = spot.price + (base?.price ?? 0);
   const below = spot.y1 < 0.62, right = (spot.x0 + spot.x1) / 2 > 0.5;
   const style: CSSProperties = { ...(below ? { top: `calc(${spot.y1 * 100}% + 6px)` } : { bottom: `calc(${(1 - spot.y0) * 100}% + 6px)` }), ...(right ? { right: `max(2%, ${(1 - spot.x1) * 100}%)` } : { left: `max(2%, ${spot.x0 * 100}%)` }) };
-  return <div className="pb-tiercmp" role="dialog" aria-label="선결제권 적용가 비교" style={style} onPointerDown={stop} onPointerUp={stop}>
-    <header><b>선결제권 적용가 비교</b><button type="button" aria-label="닫기" onClick={onClose}><X size={18} /></button></header>
+  return <div className="pb-tiercmp" role="dialog" aria-label={re ? '할인 적용가 비교' : '선결제권 적용가 비교'} style={style} onPointerDown={stop} onPointerUp={stop}>
+    <header><b>{re ? '할인 적용가 비교' : '선결제권 적용가 비교'}</b><button type="button" aria-label="닫기" onClick={onClose}><X size={18} /></button></header>
     <p className="pb-tiercmp-sub">{base ? `${base.label} + ${spot.label}` : spot.label} · 시술 구성 동일</p>
     {bases.length > 1 && <div className="pb-tiercmp-bases" role="group" aria-label="더하는 프로그램">{bases.map((x, i) =>
       <button key={x.label} type="button" aria-pressed={i === pick} className={i === pick ? 'is-on' : ''} onClick={() => setPick(i)}><span>{x.label}</span><b>{manwon(x.price)}</b></button>)}</div>}
     <div className="pb-tiercmp-base"><span>일반 결제{base && <small>{manwon(base.price)} + {manwon(spot.price)}</small>}</span><b>{manwon(total)}</b></div>
+    <h4 className="pb-tiercmp-h">선결제권</h4>
     <ul>{tierPrices(total).map(x => <li key={x.t}><span>{x.t}만원권</span><b>{manwon(x.won)}</b><small>{manwon(x.save)} 절감</small><em>({x.rate}%)</em></li>)}</ul>
+    {re && (() => { const w = rePrice(total)!; return <>
+      <h4 className="pb-tiercmp-h">재시술</h4>
+      <div className="pb-tiercmp-re"><span>재시술 할인</span><b>{manwon(w)}</b><small>{manwon(total - w)} 절감</small><em>({RE_RATE}%)</em></div>
+    </>; })()}
   </div>;
 }
 // 추가 금액 가격의 더하는 가격들(같은 그림, 이름으로) — 할인 제외로 빠진 것은 없음
