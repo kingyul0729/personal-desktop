@@ -495,6 +495,34 @@ export async function ensureInvSchema(db) {
         fixes = `${fixes} milkfix1`.trim();
       } catch (e) { console.error('milkfix1', e); }
     }
+    if (!fixes.includes('unitfix1') && await claimFix(db, 'unitfix1')) {
+      // 2026-12-14 사용자(연말 보고서 그림): 보관용 모델링팩 단위 kg → '봉'(숫자는 원래 봉 개수라 이름만),
+      // 리라신 밀크젤 클렌저(500ml) 단위 ml → '개' — 사용자 선택 '사용량만 500ml=1개로 환산': 사용 기록(출고) 수량·증감만 ÷500,
+      // 그 날 병원재고가 그대로 남게 같은 날 '단위 바꿈' 재고 맞추기를 한 줄(원내 재고 9 등 지금 숫자·센 날 수량 그대로, 입고·주문·옵션은 손대지 않음).
+      // 리라신이 딱 한 품목·아직 ml일 때만, 수량 = −증감인 사용 기록만 바꿈.
+      try {
+        const st = [db.prepare(`UPDATE inv_items SET stock_unit = '봉', updated_at = ? WHERE replace(name, ' ', '') LIKE '%모델링팩%' AND stock_unit = 'kg'`).bind(Date.now())];
+        const its = (await db.prepare(`SELECT * FROM inv_items WHERE replace(name, ' ', '') LIKE '%리라신%' AND stock_unit = 'ml'`).all()).results || [];
+        if (its.length === 1) {
+          const it = its[0], now = Date.now();
+          const outs = (await db.prepare(`SELECT id, date, qty, hospital_delta FROM inv_tx WHERE item_id = ? AND kind = 'out' AND deleted_at IS NULL`).bind(it.id).all()).results || [];
+          const byDate = new Map();
+          for (const t of outs) {
+            const q = Number(t.qty) || 0;
+            if (!(q > 0) || Math.abs(q + (Number(t.hospital_delta) || 0)) > 1e-6) continue;
+            const nq = round3(q / 500);
+            st.push(db.prepare(`UPDATE inv_tx SET qty = ?, hospital_delta = ?, memo = trim(coalesce(memo, '') || ' (단위 ml→개 · ' || ? || 'ml)'), updated_at = ?, updated_by = 'system' WHERE id = ?`).bind(nq, -nq, String(q), now, t.id));
+            byDate.set(t.date, round3((byDate.get(t.date) || 0) + q - nq));
+          }
+          for (const [date, diff] of byDate) if (diff > 0) st.push(db.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, bonus_qty, amount, hospital_delta, vendor_delta, hospital_after, vendor_after, order_id, daily_date, invoice, memo, created_by, created_at)
+            VALUES (?, 'adjust', ?, ?, 0, NULL, ?, 0, NULL, NULL, NULL, NULL, 0, '단위 바꿈 · 사용량 ml→개(500ml = 1개) · 병원재고 그대로', 'system', ?)`).bind(date, it.id, diff, -diff, now));
+          st.push(db.prepare(`UPDATE inv_items SET stock_unit = '개', hospital_stock = round(hospital_stock, 3), updated_at = ? WHERE id = ?`).bind(now, it.id));
+        }
+        await db.batch(st);
+        await db.prepare(`INSERT OR REPLACE INTO inv_meta (key, value) VALUES ('fixes', ?)`).bind(`${fixes} unitfix1`.trim()).run();
+        fixes = `${fixes} unitfix1`.trim();
+      } catch (e) { console.error('unitfix1', e); }
+    }
     if (!fixes.includes('estra1') && await claimFix(db, 'estra1')) {
       // 2026-11-25 사용자 '회사는 에스트라, 품목은 세라마이드 시트마스크, 가격은 0원(샘플)': 품목만 더함(재고 0 — 받은 수량은 사용자가 입고로),
       // 에스트라(11)는 stopvend1로 거래 중단이던 것을 다시 거래 중으로. 같은 이름 품목이 이미 있으면 새로 만들지 않음.

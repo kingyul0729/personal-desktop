@@ -1214,6 +1214,31 @@ test('user 11-29: milkfix1 — 쎄라덤 8/11 입고를 쿠컴버 클렌징 밀�
   await call({ ...e, INV_DB: d1(e.inv) }, '/state'); assert.equal(e.inv.prepare(`SELECT count(*) n FROM inv_items WHERE name = '쿠컴버 클렌징 밀크 1000ml'`).get().n, 1);
 });
 
+test('user 12-14: unitfix1 — 모델링팩 kg→봉, 리라신 ml→개(사용 기록만 ÷500, 같은 날 재고 맞추기로 병원재고·센 날 그대로)', async () => {
+  const e = env(); await call(e, '/state');
+  e.inv.prepare(`INSERT INTO inv_items (name, vendor_id, category, stock_unit, order_unit, price, min_stock, hospital_stock, vendor_stock, daily_mode, sort, active, created_at, updated_at) VALUES ('리라신 밀크젤 클렌저(500ml)', 2, NULL, 'ml', 'ml', 30000, 0, 9, 0, 'usage', 99, 1, 1, 1)`).run();
+  const li = item(e, '리라신 밀크젤 클렌저(500ml)');
+  const ins = (date, kind, qty, h) => e.inv.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, bonus_qty, amount, hospital_delta, vendor_delta, hospital_after, vendor_after, daily_date, memo, created_by, created_at) VALUES (?,?,?,?,0,NULL,?,0,0,0,?,'',?,1)`).run(date, kind, li.id, qty, h, kind === 'out' ? date : null, 'u');
+  ins('2026-11-02', 'adjust', 1000, 1000); ins('2026-11-02', 'out', 600, -600); ins('2026-11-03', 'out', 391, -391);
+  e.inv.prepare('UPDATE inv_items SET hospital_stock = 9 WHERE id = ?').run(li.id);
+  const sum = () => e.inv.prepare('SELECT coalesce(sum(hospital_delta),0) s FROM inv_tx WHERE item_id = ? AND deleted_at IS NULL').get(li.id).s;
+  const dayEnd = d => e.inv.prepare('SELECT coalesce(sum(hospital_delta),0) s FROM inv_tx WHERE item_id = ? AND deleted_at IS NULL AND date <= ?').get(li.id, d).s;
+  const s0 = sum(), d2 = dayEnd('2026-11-02');
+  const f = e.inv.prepare(`SELECT value FROM inv_meta WHERE key = 'fixes'`).get().value;
+  e.inv.prepare(`UPDATE inv_meta SET value = ? WHERE key = 'fixes'`).run(f.replace(' unitfix1', '').replace('unitfix1', ''));
+  e.inv.prepare(`DELETE FROM inv_meta WHERE key = 'lock_unitfix1'`).run();
+  await call({ ...e, INV_DB: d1(e.inv) }, '/state');
+  const after = item(e, '리라신 밀크젤 클렌저(500ml)');
+  assert.equal(after.stock_unit, '개'); assert.equal(after.hospital_stock, 9);
+  assert.equal(item(e, '보관용 모델링팩').stock_unit, '봉');
+  const outs = e.inv.prepare(`SELECT qty FROM inv_tx WHERE item_id = ? AND kind = 'out' ORDER BY date`).all(li.id).map(r => r.qty);
+  assert.deepEqual(outs, [1.2, 0.782]);
+  const r3 = v => Math.round(v * 1000) / 1000;
+  assert.equal(r3(sum()), s0); assert.equal(r3(dayEnd('2026-11-02')), d2); // 병원재고·그 날 끝 재고 그대로
+  await call({ ...e, INV_DB: d1(e.inv) }, '/state');
+  assert.deepEqual(e.inv.prepare(`SELECT qty FROM inv_tx WHERE item_id = ? AND kind = 'out' ORDER BY date`).all(li.id).map(r => r.qty), [1.2, 0.782]); // 두 번 안 함
+});
+
 test('user 11-29: 2025년 지출 합계(거래명세표, 5~12월)는 /year-total로, 없는 해는 amount null', async () => {
   const e = env(); await call(e, '/state');
   const r = (await call(e, '/year-total?year=2025')).data;

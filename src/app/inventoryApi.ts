@@ -91,4 +91,4 @@ export const timingOf = (v: InvVendor | null | undefined): 'order' | 'month' | n
 export const TIMING_LABEL = { order: '결제 시 배송', month: '월말 결제' } as const;
 export const autoPaid = (m?: string | null) => /카드|온라인|홈페이지/.test(m || '');
 export const PAY_METHODS = ['카드결제', '온라인결제', '계좌입금', '방문결제'] as const;
-export const UNITS = ['ea', 'box', 'ml', 'sheet', 'l', 'set', 'kg', 'g'];
+export const UNITS = ['ea', '개', '봉', 'box', 'ml', 'sheet', 'l', 'set', 'kg', 'g']; // 개·봉: 2026-12-14 사용자

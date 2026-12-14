@@ -139,3 +139,12 @@ test('user 12-13: 연말 ⑤ 연간 사용량 = 사용 기록 직접 합 · 월�
   assert.match(bad, /합계 차이 · 중복 의심 1/);
   assert.match(bad, /시트팩 중복 의심 10\/5 · 같은 마감일 사용 기록 2줄 · 합 20/);
 });
+
+test('user 12-14: 연말 ⑤ 소진율 칸·② 월평균 줄 없음 (계산 함수는 남음)', () => {
+  const u = [{ id: 7, name: '시트팩', stock_unit: 'ea', used: 10, per_day: null }];
+  const months = Array.from({ length: 12 }, (_, i) => ({ ...rep(`2026-${String(i + 1).padStart(2, '0')}`, 1000), open_days: 20, usage: u }));
+  const y = text(ui.year(months, null, null, '2026-12-31', [{ id: 7, opening: 10, in_qty: 300, used: 120, has_before: true, months: Array(12).fill(10), rows: 12, flags: [] }]));
+  assert.doesNotMatch(y, /소진율/);
+  assert.doesNotMatch(y, /월평균/);
+  assert.match(y, /시트팩 ea 120 /);
+});

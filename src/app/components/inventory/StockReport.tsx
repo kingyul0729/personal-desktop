@@ -466,10 +466,6 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
   if (yoy) { figures.prev_total = yoy.prev; figures.cmp_total = yoy.cur; }
   const st = reportState(yearEnded, meta?.closes, figures);
   const nowTag = yearEnded ? '' : '(현재 기준)';
-  // 월평균 = 집계가 끝난 달(지난 달 · 기록 있음 · 조회 성공)만
-  const full = rowsM.filter(x => x.r && !x.future && !x.mid && x.tag === '');
-  const avg = (f: (x: typeof rowsM[number]) => number | null | undefined) => { const v = full.map(f).filter((n): n is number => n != null); return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null; };
-  const range = full.length ? `${Number(full[0].m.slice(5))}~${Number(full[full.length - 1].m.slice(5))}월 · ${full.length}개월` : '';
   // 연간 재고·사용량(2026-12-13 검증 뒤): 연간 사용량 = 사용 기록에서 바로 센 합(/year-use, 못 받으면 월말 보고 합) — 월별 합계와 다르면 '확인 필요'.
   // 하루 평균 = 연간 사용량 ÷ 처음 쓴 달부터 마지막 집계 달까지의 영업일(안 쓴 달 포함, 월 평균을 다시 평균내지 않음)
   const names = new Map<number, { name: string; unit: string }>();
@@ -528,8 +524,7 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
             <td className="num">{n0(x.r.spend_general)}</td><td className="num">{x.r.spend_prepaid ? n0(x.r.spend_prepaid) : '—'}</td><td className="num"><b>{n0(x.r.spend_total)}</b></td></>}</tr>)}
           <tr className="iv-total-row"><td>합계</td>
             <td className="num">{n0(figures.general || 0)}</td><td className="num">{n0(figures.prepaid || 0)}</td><td className="num">{n0(figures.total_buy || 0)}</td></tr>
-          {full.length ? <tr className="iv-total-row rp-avg"><td>월평균<small>{range}</small></td>
-            <td className="num">{n0(avg(x => x.r!.spend_general) || 0)}</td><td className="num">{n0(avg(x => x.r!.spend_prepaid) || 0)}</td><td className="num">{n0(avg(x => x.r!.spend_total) || 0)}</td></tr> : null}</tbody></table></div>
+          </tbody></table></div>
     </Block>
     <Block title="업체별 연간 구매 비중"><VendorShare list={vendorList} total={figures.total_buy || 0} /></Block>
     {bookHasAny(book) && <Block n={++n} title="연간 예약표 집계"><BookSummary sum={book!} /></Block>}
@@ -543,9 +538,9 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
     </Block>
     <Block n={++n} title="연간 재고·사용량" sub={lastRep ? (lastRep.as_of && yearEnded ? `원내·업체 보관 ${md(lastRep.as_of)} 기준` : `원내·업체 보관 현재 기준${lastRep.count_date ? ` · 재고조사 ${md(lastRep.count_date)}` : ''}`) : undefined}>
       {/* 단위는 품목 이름 옆에 한 번만(2026-12-13 사용자 '반복 표기 정리') */}
-      {!items.size ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table rp-tight"><thead><tr><th>품목</th><th className="num">연간 사용량</th><th className="num">하루 평균</th><th className="num">원내</th><th className="num">업체 보관</th><th className="rp-burn-h">소진율</th></tr></thead>
-        <tbody>{[...items.entries()].map(([id, it]) => { const s = lastRep?.stock?.find(q => q.id === id), k = lastRep?.prepaid?.find(q => q.id === id), b = burnOf(use, id);
-          return <tr key={id}><td>{it.name} <small>{it.unit}</small></td><td className="num">{fmtQty(it.used)}</td><td className="num">{it.perDay ?? '—'}</td><td className="num">{s ? fmtQty(s.hospital_stock) : <small>기록 없음</small>}</td><td className="num">{k ? fmtQty(k.vendor_stock) : <small>해당 없음</small>}</td><td className="rp-burn">{b == null ? <small>확인 불가</small> : <><span className="rp-burn-bar"><i style={{ width: `${Math.min(b, 100)}%` }} /></span><b>{b}%</b>{b > 100 && <small className="is-warn">기준 확인</small>}</>}</td></tr>; })}</tbody></table></div>}
+      {!items.size ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table rp-tight"><thead><tr><th>품목</th><th className="num">연간 사용량</th><th className="num">하루 평균</th><th className="num">원내</th><th className="num">업체 보관</th></tr></thead>
+        <tbody>{[...items.entries()].map(([id, it]) => { const s = lastRep?.stock?.find(q => q.id === id), k = lastRep?.prepaid?.find(q => q.id === id);
+          return <tr key={id}><td>{it.name} <small>{it.unit}</small></td><td className="num">{fmtQty(it.used)}</td><td className="num">{it.perDay ?? '—'}</td><td className="num">{s ? fmtQty(s.hospital_stock) : <small>기록 없음</small>}</td><td className="num">{k ? fmtQty(k.vendor_stock) : <small>해당 없음</small>}</td></tr>; })}</tbody></table></div>}
       {/* 2026-12-13 사용자: 상세 검증은 본문에 기본으로 안 보임 — 확인할 품목이 있을 때만 표 아래 '집계 확인 필요 N품목' 한 줄, 누르면 펼침, 인쇄·PDF에는 없음 */}
       {use && flagged.length ? <details className="rp-fold rp-fold-keep rp-usefold iv-noprint"><summary>집계 확인 필요 {flagged.length}품목</summary><div><UseCheck items={[...items.values()]} rowsM={rowsM} ex={useEx || null} /></div></details> : null}
     </Block>
