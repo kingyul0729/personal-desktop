@@ -27,14 +27,14 @@ test('user 12-12: 총 구매금액 = 산 금액(환급 입금은 빼지 않고 �
   assert.match(m, /환급 입금 144,001원/);
   assert.match(text(ui.month(rep('2026-10', 1620000), rep('2026-09', 1000000))), /환급 입금 0원/);
   const y = text(ui.year([rep('2026-10', 1620000), rep('2026-11', 1850000, 144001)]));
-  assert.match(y, /연간 총 구매금액 3,470,000원/);
+  assert.match(y, /연간 총 구매금액 3,470,000 ?원/);
   assert.doesNotMatch(y.split('전년도 대비')[0], /환급 입금|일반 구매|선결제 신규 구매/); // 2026-12-12 밤: 결산 요약은 3칸만(세부는 다른 영역)
 });
 
 test('user 12-12: 연말 피부관리 인원은 결산 요약 운영 현황에 (예약표 집계는 예약 유형만)', () => {
   const m = [{ ...rep('2026-10', 1000), patients: 400 }, { ...rep('2026-11', 1000), patients: 553 }];
   const withBook = text(ui.year(m, { book: [{ count: 163, cancelled: 17 }], day_book: [{ count: 2, cancelled: 0 }], day_care: [{ count: 9, cancelled: 0 }] }));
-  assert.match(withBook, /피부관리 인원 953명/);
+  assert.match(withBook, /피부관리 인원 953 ?명/);
   assert.match(withBook, /예약취소 17명/);
 });
 

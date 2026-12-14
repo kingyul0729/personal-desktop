@@ -4253,3 +4253,72 @@ body.is-pb-focus .app-finder, body.is-pb-focus .app-finder.is-side-folded { grid
 @media (prefers-reduced-motion: reduce) { .app-finder.is-drawer.is-drawer-open .finder-sidebar, .finder-drawer-back { animation: none; } }
 body.is-pb-focus .app-finder.is-drawer.is-drawer-open .finder-sidebar { display: flex !important; }
 .app-finder.is-drawer .finder-toolbar .pb-menu { margin: 0 -6px 0 -4px; }
+
+/* 연말 보고 시안 레이아웃(2026-12-15 사용자 PDF '연말보고 디자인개선' — 숫자·계산 그대로, 모양만) */
+.rp-year .rp-yhead { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid #e3e6ea; }
+.rp-year .rp-yhead-t { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rp-year .rp-yhead h2 { margin: 0; font-size: 27px; line-height: 34px; font-weight: 800; color: #222a35; letter-spacing: -0.01em; }
+.rp-year .rp-ybadge { flex: none; padding: 8px 20px; border: 0; border-radius: 8px; font-size: 13px; font-weight: 700; }
+.rp-year .rp-ybadge.is-mid { background: #eef1f5; color: #3d4757; }
+.rp-year .rp-yhead .rp-meta { margin: 0; gap: 4px 56px; font-size: 12.5px; color: #737b87; }
+.rp-year .iv-block { border: 1px solid #dfe3e8; border-radius: 14px; padding: 18px 22px; }
+.rp-year .iv-block > .iv-num { font-size: 16px; font-weight: 700; color: #222a35; }
+.rp-year .iv-num i { width: 26px; height: 26px; border-radius: 6px; background: #eef1f5; color: #4a5260; font-size: 13px; }
+.rp-year .iv-num small { font-size: 12px; color: #8a9099; }
+/* ① 연간 결산 요약: 칸 이름은 알약 없이 작은 회색 글자, 숫자 크게 + 단위 작게 */
+.rp-year .rp-row dt { padding: 0; background: none; border-radius: 0; color: #737b87; font-weight: 400; font-size: 12.5px; line-height: 18px; }
+.rp-year .rp-row > div { gap: 6px; }
+.rp-year .rp-sum .rp-row.r1 b { font-size: 32px; line-height: 40px; font-weight: 800; color: #222a35; }
+.rp-year .rp-unit { margin-left: 5px; font-size: 18px; font-weight: 700; }
+.rp-year .rp-yoy { padding-top: 12px; }
+.rp-year .rp-yoy-h .iv-paysub { font-size: 14px; font-weight: 700; color: #222a35; } .rp-year .rp-yoy-h .iv-paysub::before { content: none; }
+.rp-year .rp-yoy-period { font-size: 12px; color: #8a9099; }
+.rp-year .rp-yoy .rp-row > div { border-left-color: transparent; }
+.rp-year .rp-yoy .rp-row.r1 b { font-size: 22px; line-height: 30px; font-weight: 800; color: #222a35; }
+.rp-year .rp-yoy .rp-row > div:last-child { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 56px; }
+.rp-year .rp-yoy .rp-row > div:last-child dt { flex-basis: 100%; }
+.rp-year .rp-yoy .rp-row > div:last-child .iv-tile-cmp span { font-weight: 400; color: #737b87; font-size: 12.5px; }
+/* 표: 머리 줄은 연한 회색 띠(사용자 시안), 줄 사이 얇은 선, 합계 줄 띠 */
+.rp-year .sf-table thead th { background: #f0f3f6; color: #737b87; font-weight: 500; border-bottom: 0; }
+.rp-year .sf-table tbody td { border-bottom: 1px solid #eceff2; }
+.rp-year .sf-table .iv-total-row td { background: #eef1f5; font-weight: 800; color: #222a35; border-bottom: 0; }
+.rp-year .rp-mid td { background: #f7f8fa; }
+.sf-wrap .rp-year .rp-months th, .sf-wrap .rp-year .rp-months td { padding: 7px 14px; font-size: 14.5px; }
+/* 업체별 연간 구매 비중: 도넛 크게, 네모 표식 */
+.rp-year .rp-donut { width: 200px; margin: 6px auto 10px; }
+.rp-year .rp-donut-c b { font-size: 17px; }
+.rp-year .rp-share-list i { width: 11px; height: 11px; border-radius: 2px; }
+.rp-year .rp-share-list li { font-size: 13.5px; padding: 6px 0; } .rp-year .rp-share-list b { font-weight: 700; }
+/* ③ 연간 예약표 집계: 가로 한 줄 — 이름 왼쪽 · 숫자 오른쪽, 세로선 */
+.rp-year .rp-ybook .rp-m4 { column-gap: 0; }
+.rp-year .rp-ybook .rp-m4 > div { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 18px; border-left: 1px solid #e3e6ea; }
+.rp-year .rp-ybook .rp-m4 > div:first-child { border-left: 0; padding-left: 0; }
+.rp-year .rp-ybook .rp-m4 b { font-size: 24px; line-height: 32px; font-weight: 800; color: #222a35; }
+/* ⑦ 운영 계획: 이름 | 내용 상자, 이월 업무는 아래 회색 띠 */
+.rp-year .rp-plan { column-gap: 36px; row-gap: 10px; }
+.rp-year .rp-plan > label { flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; border: 0; padding: 4px 0; min-height: 0; }
+.rp-year .rp-plan > label > b { flex: none; font-size: 14px; }
+.rp-year .rp-plan textarea, .rp-year .rp-plan .rp-plan-print { flex: 1 1 auto; max-width: 62%; min-height: 34px; padding: 7px 12px; border-radius: 8px; background: #f0f3f6; color: #4a5260; font-size: 13px; text-align: left; }
+.rp-year .rp-plan textarea { height: 34px; }
+.rp-year .rp-plan .rp-plan-print { flex: 0 1 auto; }
+.rp-year .rp-plan > div { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 40px; min-height: 0; border: 0; border-radius: 8px; background: #f3f5f7; padding: 11px 16px; }
+.rp-year .rp-plan > div span { color: #737b87; }
+.rp-year > .iv-foot { border-top: 1px solid #e3e6ea; padding-top: 10px; color: #8a9099; }
+@container sfw (max-width: 520px) { .rp-year .rp-yhead-t { flex-wrap: wrap; } .rp-year .rp-yhead h2 { font-size: 22px; } .rp-year .rp-ybook .rp-m4 > div:nth-child(odd) { border-left: 0; padding-left: 0; } .rp-year .rp-plan textarea, .rp-year .rp-plan .rp-plan-print { max-width: 60%; } }
+@media print { .rp-year .rp-newpage { break-before: page; page-break-before: always; } .rp-year .sf-table thead th, .rp-year .iv-total-row td, .rp-year .rp-ybadge, .rp-year .rp-plan > div { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+/* 같은 날: 한 장에 ①·② 가 들어가게 촘촘히(시안 장 나누기: ①② / ③④⑤ / ⑥⑦), PDF는 조금 넓게 그림 */
+.sf-wrap.is-pdf-wide:has(.rp-year) { width: 1240px !important; }
+.rp-year .iv-block { padding: 14px 20px 16px; gap: 10px; }
+.rp-year .rp-sum .rp-row { padding: 0; }
+.rp-year .rp-sum .rp-row.r1 b { font-size: 29px; line-height: 34px; }
+.rp-year .rp-unit { font-size: 16px; }
+.rp-year .rp-yoy { margin-top: 2px; padding-top: 10px; }
+.rp-year .rp-yoy-h { margin-bottom: 4px; }
+.rp-year .rp-yoy .rp-row { padding: 0; }
+.rp-year .rp-yoy .rp-row.r1 b { font-size: 20px; line-height: 26px; }
+.sf-wrap .rp-year .rp-months th, .sf-wrap .rp-year .rp-months td { padding: 4px 14px; font-size: 14px; line-height: 18px; }
+.rp-year .rp-donut { width: 180px; margin: 2px auto 8px; }
+.rp-year .rp-share-list li { padding: 5px 0; }
+.sf-wrap .rp-year .rp-months th, .sf-wrap .rp-year .rp-months td { padding-top: 3px; padding-bottom: 3px; }
+.rp-year .rp-row > div { gap: 4px; }
+.rp-year .rp-yhead { padding-bottom: 12px; gap: 6px; }

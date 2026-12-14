@@ -6,7 +6,7 @@ export const isHomeScreenApp = () => typeof navigator !== 'undefined' && (naviga
 
 const A4 = { w: 841.89, h: 595.28 }, MARGIN = 24; // pt, 가로 A4(2026-12-13 사용자 '11페이지 너무한 거 아니냐' — 세로로 쌓지 않고 넓게)
 
-export type Piece = { h: number; breaks?: number[] }; // 칸 높이(px, 같은 폭 기준), 잘라도 되는 자리(줄·칸 사이, 칸 위에서부터 px)
+export type Piece = { h: number; breaks?: number[]; newPage?: boolean }; // 칸 높이(px, 같은 폭 기준), 잘라도 되는 자리(줄·칸 사이, 칸 위에서부터 px), 새 장에서 시작
 export type Slot = { piece: number; y: number; from: number; to: number }; // 장 안 y, 그 칸에서 그릴 범위(px)
 
 // 칸들을 장에 나눔: 남은 자리에 다 들어가면 그대로, 아니면 줄·칸 사이(breaks)에서 잘라 남은 자리를 채움
@@ -17,7 +17,7 @@ export function paginate(pieces: Piece[], pageH: number, gap: number): Slot[][] 
   const next = () => { pages.push([]); y = 0; };
   pieces.forEach((p, i) => {
     if (p.h <= 0) return;
-    if (y > 0 && y + gap >= pageH) next();
+    if (y > 0 && (p.newPage || y + gap >= pageH)) next();
     let from = 0;
     while (from < p.h) {
       const room = pageH - y;
@@ -90,21 +90,40 @@ export async function paperToPdf(paper: HTMLElement): Promise<Blob> {
   try {
     const ratio = 2, W = paper.clientWidth;
     const opts = { pixelRatio: ratio, backgroundColor: '#ffffff', skipFonts: true, width: W, filter: (n: HTMLElement) => !(n.classList && (n.classList.contains('iv-noprint') || n.classList.contains('iv-noprint-edit'))) };
-    const kids = Array.from(paper.children).filter((k): k is HTMLElement => k instanceof HTMLElement && !k.classList.contains('iv-noprint') && k.offsetHeight > 0);
+    let kids = Array.from(paper.children).filter((k): k is HTMLElement => k instanceof HTMLElement && !k.classList.contains('iv-noprint') && k.offsetHeight > 0);
+    // 연말 보고(2026-12-15 사용자 시안): 머리(.rp-yhead)는 장마다 위에, 출력 줄(.iv-foot)은 장마다 아래 + 오른쪽 'NN / NN'
+    const head = kids.find(k => k.classList.contains('rp-yhead')) || null;
+    const foot = head ? kids.find(k => k.classList.contains('iv-foot')) || null : null;
+    if (head) kids = kids.filter(k => k !== head && k !== foot);
     if (kids.length) await toCanvas(kids[0], opts).catch(() => null); // 아이패드 사파리는 첫 그림이 비는 일이 있어 한 번 미리 그림
     const shots: HTMLCanvasElement[] = [];
     for (const k of kids) shots.push(await toCanvas(k, { ...opts, width: k.offsetWidth, height: k.offsetHeight }));
     const pageW = W * ratio, pageH = Math.round(pageW * (A4.h - MARGIN * 2) / (A4.w - MARGIN * 2));
+    const headShot = head ? await toCanvas(head, { ...opts, width: head.offsetWidth, height: head.offsetHeight }) : null;
+    const footShot = foot ? await toCanvas(foot, { ...opts, width: foot.offsetWidth, height: foot.offsetHeight }) : null;
+    const fit = (c: HTMLCanvasElement | null) => (c ? Math.round(c.height * (pageW / c.width)) : 0);
+    const gap = 18 * ratio, headH = fit(headShot), footH = fit(footShot);
+    const top = headH ? headH + gap : 0, bodyH = pageH - top - (footH ? footH + gap : 0);
     // 칸 폭이 보고서 폭과 다르면 같은 폭으로 맞춤
-    const pieces = shots.map((c, i) => ({ h: Math.round(c.height * (pageW / c.width)), breaks: breaksOf(kids[i], ratio * (pageW / c.width)) }));
-    const pages = paginate(pieces, pageH, 18 * ratio);
+    const pieces = shots.map((c, i) => ({ h: Math.round(c.height * (pageW / c.width)), breaks: breaksOf(kids[i], ratio * (pageW / c.width)), newPage: kids[i].classList.contains('rp-newpage') }));
+    const pages = paginate(pieces, bodyH, gap);
     const out: { jpeg: Uint8Array; w: number; h: number }[] = [];
     for (const pg of pages) {
       const cv = document.createElement('canvas'); cv.width = pageW; cv.height = pageH;
       const g = cv.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, pageW, pageH);
+      if (headShot) g.drawImage(headShot, 0, 0, pageW, headH);
       for (const s of pg) {
         const c = shots[s.piece], k = c.width / pageW; // 원본 그림 px / 장 px
-        g.drawImage(c, 0, s.from * k, c.width, (s.to - s.from) * k, 0, s.y, pageW, s.to - s.from);
+        g.drawImage(c, 0, s.from * k, c.width, (s.to - s.from) * k, 0, top + s.y, pageW, s.to - s.from);
+      }
+      if (footShot) {
+        const fy = pageH - footH; g.drawImage(footShot, 0, fy, pageW, footH);
+        const no = (v: number) => String(v).padStart(2, '0'), cy = fy + footH / 2 + 4 * ratio;
+        g.textAlign = 'right'; g.textBaseline = 'middle';
+        g.font = `400 ${12 * ratio}px -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif`; g.fillStyle = '#8a9099';
+        const tail = ` / ${no(pages.length)}`, tw = g.measureText(tail).width; g.fillText(tail, pageW, cy);
+        g.font = `700 ${12 * ratio}px -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif`; g.fillStyle = '#20252d';
+        g.fillText(no(out.length + 1), pageW - tw - 6 * ratio, cy);
       }
       out.push({ jpeg: b64bytes(cv.toDataURL('image/jpeg', 0.92)), w: pageW, h: pageH });
     }

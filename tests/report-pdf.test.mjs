@@ -30,3 +30,9 @@ test('user 12-13: JPEG 장으로 만든 PDF는 가로 A4 장 수가 맞고 끝�
   const xref = Number(pdf.match(/startxref\n(\d+)/)[1]);
   assert.equal(pdf.slice(xref, xref + 4), 'xref');
 });
+
+test('user 12-15: 연말 시안 — newPage 칸은 늘 새 장에서 시작(①② / ③④⑤ / ⑥⑦)', () => {
+  const pages = m.paginate([{ h: 200 }, { h: 300 }, { h: 100, newPage: true }, { h: 100 }, { h: 100 }, { h: 200, newPage: true }, { h: 100 }], 1000, 20);
+  assert.deepEqual(pages.map(pg => pg.map(s => s.piece)), [[0, 1], [2, 3, 4], [5, 6]]);
+  assert.equal(m.paginate([{ h: 100, newPage: true }], 1000, 20).length, 1); // 첫 칸이면 빈 장을 만들지 않음
+});

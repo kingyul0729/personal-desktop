@@ -204,13 +204,13 @@ const wonOr = (v: number | null | undefined, miss = '확인 불가') => (v == nu
 const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 const mm = (m: string) => `${Number(m.slice(5))}월`;
 // 월말·연말 보고: 번호 붙은 흰 카드 섹션(2026-11-08 사용자 지정 '10월 피부팀 월 정리' 형식)
-export function Block({ n, title, sub, children }: { n?: number; title: string; sub?: string; children: React.ReactNode }) {
-  return <section className="iv-block"><h3 className={n == null ? 'iv-num is-sub' : 'iv-num'}>{n != null && <i>{n}</i>}{title}{sub && <small>{sub}</small>}</h3>{children}</section>;
+export function Block({ n, title, sub, cls, children }: { n?: number; title: string; sub?: string; cls?: string; children: React.ReactNode }) {
+  return <section className={cls ? `iv-block ${cls}` : 'iv-block'}><h3 className={n == null ? 'iv-num is-sub' : 'iv-num'}>{n != null && <i>{n}</i>}{title}{sub && <small>{sub}</small>}</h3>{children}</section>;
 }
 // 보고서 머리 한 줄: 집계 상태 · 집계 기간 · 조회 기준 · (비교) · (마감 일시)
-function StateLine({ state, period, at, cmp, last }: { state: string; period: string; at?: string; cmp?: string; last?: Close | null }) {
-  const cls = state === '마감 완료' ? 'is-done' : state.includes('중간 집계') ? 'is-mid' : 'is-chk';
-  return <div className="rp-meta"><span className={`rp-state ${cls}`}>{state}</span><span>집계 기간 {period}</span>{at && <span>조회 기준 {at}</span>}{cmp && <span>비교 {cmp}</span>}
+const stateCls = (state: string) => (state === '마감 완료' ? 'is-done' : state.includes('중간 집계') ? 'is-mid' : 'is-chk');
+function StateLine({ state, period, at, cmp, last, noState }: { state: string; period: string; at?: string; cmp?: string; last?: Close | null; noState?: boolean }) {
+  return <div className="rp-meta">{!noState && <span className={`rp-state ${stateCls(state)}`}>{state}</span>}<span>집계 기간 {period}</span>{at && <span>조회 기준 {at}</span>}{cmp && <span>비교 {cmp}</span>}
     {last && <span>마감 {new Date(last.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}</span>}</div>;
 }
 type Cell = [string, React.ReactNode, React.ReactNode?, string?];
@@ -506,17 +506,21 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
   };
   const ny = Number(year) + 1;
   let n = 0;
+  const stName = st.state === '중간 집계' ? '연간 중간 집계' : st.state;
+  const unitV = (v: React.ReactNode, u: string) => <>{v}<small className="rp-unit">{u}</small></>;
+  // 2026-12-15 사용자 시안 PDF '연말보고 디자인개선': 머리(제목 + 오른쪽 상태 상자 + 집계 기간·조회 기준 한 줄 + 아래 선, PDF는 장마다 되풀이),
+  // 예약표는 가로 한 줄 카드(③, 새 장), 입고·결제(⑥)부터 새 장, 운영 계획은 이름 | 내용 상자
   return <article className="iv-paper rp-year">
-    <h2>{year}년 피부팀 연말 보고</h2>
-    <StateLine state={st.state === '중간 집계' ? '연간 중간 집계' : st.state} period={`1/1 ~ ${yearEnded ? '12/31' : today ? md(today) : '12/31'}`} at={at} last={st.last} />
+    <header className="rp-yhead"><div className="rp-yhead-t"><h2>{year}년 피부팀 연말 보고</h2><span className={`rp-state rp-ybadge ${stateCls(stName)}`}>{stName}</span></div>
+      <StateLine noState state={stName} period={`1/1 ~ ${yearEnded ? '12/31' : today ? md(today) : '12/31'}`} at={at} last={st.last} /></header>
     <Block n={++n} title="연간 결산 요약">
       <div className="rp-sum">
-        <SumRow cls="r1 c3" cells={[['연간 총 구매금액', won(figures.total_buy || 0)], ['피부관리 인원', mg == null ? '확인 불가' : `${mg.toLocaleString('ko-KR')}명`], ['입고 건수', `${figures.in_count}건`]]} />
+        <SumRow cls="r1 c3" cells={[['연간 총 구매금액', unitV(n0(figures.total_buy || 0), '원')], ['피부관리 인원', mg == null ? '확인 불가' : unitV(mg.toLocaleString('ko-KR'), '명')], ['입고 건수', unitV(figures.in_count, '건')]]} />
       </div>
       <YoyBuy year={Number(year)} buy={buy} plan={yplan} total={yoy} />
       {st.diffs.length ? <ul className="rp-diffs">{st.diffs.map(d => <li key={d.key}>마감 후 변경 · {FIG_LABEL[d.key] || d.key} {figText(d.key, d.before)} → {figText(d.key, d.after)}</li>)}</ul> : null}
     </Block>
-    <div className={`rp-split${bookHasAny(book) ? ' has-book' : ''}`}>
+    <div className="rp-split">
     <Block n={++n} title="월별 운영 비교" sub="단위: 원">
       <div className="iv-scroll"><table className="sf-table iv-year rp-months rp-tight"><thead><tr><th>월</th><th className="num">일반 구매</th><th className="num">선결제 구매</th><th className="num">총 구매금액</th></tr></thead>
         <tbody>{rowsM.map(x => <tr key={x.m} className={x.mid ? 'rp-mid' : ''}><td><b>{mm(x.m)}</b>{x.tag && x.tag !== '기록 없음' && x.tag !== '아직' && x.tag !== '조회 실패' && <small className="rp-mtag">{x.tag}</small>}</td>
@@ -527,9 +531,9 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
           </tbody></table></div>
     </Block>
     <Block title="업체별 연간 구매 비중"><VendorShare list={vendorList} total={figures.total_buy || 0} /></Block>
-    {bookHasAny(book) && <Block n={++n} title="연간 예약표 집계"><BookSummary sum={book!} /></Block>}
     </div>
-    <Block n={++n} title="직원별 연간 근태·관리 실적" sub={snap ? '잔여연차는 마감 당시' : `잔여연차는 현재 기준(${today ? md(today) : '오늘'} 조회)`}>
+    {bookHasAny(book) && <Block n={++n} cls="rp-newpage rp-ybook" title="연간 예약표 집계" sub="고객 수"><BookSummary wide sum={book!} /></Block>}
+    <Block n={++n} cls={bookHasAny(book) ? undefined : 'rp-newpage'} title="직원별 연간 근태·관리 실적" sub={snap ? '잔여연차는 마감 당시' : `잔여연차는 현재 기준(${today ? md(today) : '오늘'} 조회)`}>
       {/* 2026-12-13 사용자 '반복 표기 정리': 단위는 칸 머리에 한 번, 칸에는 숫자만 */}
       {!team.length ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table iv-year rp-tight"><thead><tr><th>직원</th><th className="num">근무일수<small>일</small></th><th className="num">실근무시간<small>시간</small></th><th className="num">관리 수<small>명</small></th><th className="num">시간당 관리 수<small>명</small></th><th className="num">지정 환자 수<small>명</small></th><th className="num">사용연차<small>일</small></th><th className="num">잔여연차<small>일</small></th></tr></thead>
         <tbody>{team.map(x => { const rl = snap ? snap.get(x.id) : x.remain_leave; return <tr key={x.id}><td><b>{x.name}</b></td><td className="num">{x.work_days || '—'}</td><td className="num">{x.hours ?? '—'}</td><td className="num">{x.managed ?? '—'}</td>
@@ -544,7 +548,7 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
       {/* 2026-12-13 사용자: 상세 검증은 본문에 기본으로 안 보임 — 확인할 품목이 있을 때만 표 아래 '집계 확인 필요 N품목' 한 줄, 누르면 펼침, 인쇄·PDF에는 없음 */}
       {use && flagged.length ? <details className="rp-fold rp-fold-keep rp-usefold iv-noprint"><summary>집계 확인 필요 {flagged.length}품목</summary><div><UseCheck items={[...items.values()]} rowsM={rowsM} ex={useEx || null} /></div></details> : null}
     </Block>
-    <Block n={++n} title="연간 입고·결제 내역" sub={vendorList.length ? `거래 업체 ${vendorList.length}곳 · 단위: 원` : undefined}>
+    <Block n={++n} cls="rp-newpage" title="연간 입고·결제 내역" sub={vendorList.length ? `거래 업체 ${vendorList.length}곳 · 단위: 원` : undefined}>
       {!vendorList.length ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table iv-year rp-tight"><thead><tr><th>업체</th><th>결제 방법</th><th className="num">구매금액</th><th className="num">결제 완료</th><th className="num">{`결제 예정${nowTag}`}</th><th className="num">환급 입금</th></tr></thead>
         <tbody>{vendorList.map(v => <tr key={v.name}><td><b>{v.name}</b>{v.leader && <span className="iv-pstate is-leader iv-inline-tag">팀장 결제</span>}</td><td>{v.method || '—'}</td><td className={`num${v.leader ? ' iv-leader-amt' : ''}`}>{v.bal ? <span className="iv-balcalc"><small>구매 금액 {n0(v.amount + v.bal)}</small><small>{v.why} −{n0(v.bal)}</small><b className="iv-pamt">{n0(v.amount)}</b></span> : <b>{n0(v.amount)}</b>}</td><td className="num">{v.done ? n0(v.done) : v.bal ? <small>업체 잔액으로 결제</small> : '—'}</td><td className={`num${v.due ? ' is-due' : ''}`}>{v.due ? n0(v.due) : '—'}</td><td className="num">{v.refund ? n0(v.refund) : '—'}</td></tr>)}
           <tr className="iv-total-row"><td>합계</td><td /><td className="num">{n0(vendorList.reduce((t, v) => t + (v.leader ? 0 : v.amount), 0))}</td><td className="num">{n0(vendorList.reduce((t, v) => t + v.done, 0))}</td><td className="num">{n0(vendorList.reduce((t, v) => t + v.due, 0))}</td><td className="num">{n0(vendorList.reduce((t, v) => t + v.refund, 0))}</td></tr></tbody></table></div>}
