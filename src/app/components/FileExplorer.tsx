@@ -489,10 +489,10 @@ export function TierCompare({ spot, bases, re = false, onClose }: { spot: PriceS
       <button key={x.label} type="button" aria-pressed={i === pick} className={i === pick ? 'is-on' : ''} onClick={() => setPick(i)}><span>{x.label}</span><b>{manwon(x.price)}</b></button>)}</div>}
     <div className="pb-tiercmp-base"><span>일반 결제{base && <small>{manwon(base.price)} + {manwon(spot.price)}</small>}</span><b>{manwon(total)}</b></div>
     <h4 className="pb-tiercmp-h">선결제권</h4>
-    <ul>{tierPrices(total).map(x => <li key={x.t}><span>{x.t}만원권</span><b>{manwon(x.won)}</b><small>{manwon(x.save)} 절감</small><em>({x.rate}%)</em></li>)}</ul>
+    <ul>{tierPrices(total).map(x => <li key={x.t}><span>{x.t}만원권</span><b>{manwon(x.won)}</b><small>{manwon(x.save)} 할인</small><em>({x.rate}%)</em></li>)}</ul>
     {re && (() => { const w = rePrice(total)!; return <>
-      <h4 className="pb-tiercmp-h">재시술</h4>
-      <div className="pb-tiercmp-re"><span>재시술 할인</span><b>{manwon(w)}</b><small>{manwon(total - w)} 절감</small><em>({RE_RATE}%)</em></div>
+      <h4 className="pb-tiercmp-h">재티켓팅</h4>
+      <div className="pb-tiercmp-re"><span>재티켓팅 할인</span><b>{manwon(w)}</b><small>{manwon(total - w)} 할인</small><em>({RE_RATE}%)</em></div>
     </>; })()}
   </div>;
 }
