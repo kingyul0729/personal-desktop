@@ -4225,3 +4225,10 @@ body.is-pb-focus .app-finder, body.is-pb-focus .app-finder.is-side-folded { grid
 @media (display-mode: standalone) { .web-os { background: #fff; } }
 /* 시계 줄 밑으로 올라간 홈 화면 앱만 위를 띄움(--sb-pad, main.tsx) */
 .web-os { padding-top: max(env(safe-area-inset-top), var(--sb-pad, 0px)); }
+
+/* 할인 적용가 비교 창 정돈(2026-12-14 사용자 그림): 할인 금액·% 한 줄, 재티켓팅은 소제목 없이 한 줄 칸 */
+.pb-tiercmp-h { color: #1f2328; }
+.pb-tiercmp li small { font-size: 12.5px; color: #c0405a; }
+.pb-tiercmp-re { grid-template-columns: auto 1fr auto; margin-top: 12px; }
+.pb-tiercmp-re span { font-size: 14px; color: #3d434c; }
+.pb-tiercmp-re small { font-size: 13px; color: #c0405a; }

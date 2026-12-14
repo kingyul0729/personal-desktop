@@ -23,7 +23,7 @@ test('user 12-14: 여드름·색소·흉터·홍조 계산기 창 = 선결제권
   for (const t of ['리프팅', '스킨부스터', '보톡스', '필러', '제모']) assert.ok(!ui.RE_TABS.test(t));
   const on = text(ui.cmp(1760000, true));
   assert.match(on, /할인 적용가 비교/);
-  assert.match(on, /선결제권 300만원권 .* 할인 .*재티켓팅 재티켓팅 할인 167.2만원 8.8만원 할인 \(5%\)/);
+  assert.match(on, /선결제권 300만원권 .*할인 \(10%\).*재티켓팅 167.2만원 8.8만원 할인 \(5%\)/);
   const off = text(ui.cmp(1760000, false));
   assert.match(off, /선결제권 적용가 비교/);
   assert.doesNotMatch(off, /재티켓팅|절감/);
