@@ -24,7 +24,10 @@ export function tierMatch<T extends Named>(list: T[], cat: string, name: string)
 // 선결제권 적용가 비교(2026-12-09 사용자): 정가 가격표의 가격 글자 상자(숫자 + '만원', 그림 비율) 전체가 터치 영역 → 300·400·500만원권 금액과 절감액.
 // 할인은 선결제권과 같은 prepaidDiscountRates(정가에서 한 번, 원 단위 반올림 — 선결제 가격표 PDF 숫자와 같음).
 // base = 이 가격이 더해지는 같은 그림의 가격 이름들(흉터 '양볼 시술 시 추가' 코 / 미간 등) — 비교는 그 가격 + 추가 금액으로
-export type PriceSpot = { x0: number; y0: number; x1: number; y1: number; price: number; label: string; base?: string[] };
+export type PriceSpot = { x0: number; y0: number; x1: number; y1: number; price: number; label: string; base?: string[]; table?: SpotTable };
+// 표 한 장 보기(2026-12-15 사용자 보톡스 '가격마다 계산기가 있으면 지저분'): 그림에 계산기 하나(표 머리 옆) → 누르면 그 표 전체의 선결제권 적용가를
+// 300·400·500만원권 알약으로 바꿔 봄. cols = 가격 칸 이름(뉴럭스 국산 · 제오민 수입), rows = 시술마다 칸별 정가(원).
+export type SpotTable = { cols: string[]; rows: { label: string; prices: number[] }[] };
 // grid = 그 그림을 64×90 회색 칸으로 줄인 값(base64, 5760바이트) — 앱 가격표 이름이 달라도 그림 자체로 짝을 찾음(2026-12-09 사용자 화면 '맞는 가격표 없음')
 export type SpotSheet = { folder: string; name: string; spots: PriceSpot[]; grid?: string };
 export const GRID_W = 64, GRID_H = 90;
@@ -52,7 +55,8 @@ const norm = (s: string) => s.replace(/\s+/g, '').replace(/0(\d)/g, '$1');
 // 같은 가격표 이름으로 가로·세로 두 장을 올릴 수 있음(그림으로 갈림).
 export const SAME_GRID = 6;
 export function spotsFor(sheets: SpotSheet[], folder: string, name: string, grid?: string): PriceSpot[] {
-  if (grid) sheets = sheets.filter(s => !s.grid || gridDiff(s.grid, grid) <= SAME_GRID);
+  // 그림이 같은 장이 여럿이면(같은 그림을 화면 위치만 달리 뽑은 장) 가장 가까운 장부터
+  if (grid) sheets = sheets.map(s => ({ s, d: s.grid ? gridDiff(s.grid, grid) : SAME_GRID })).filter(x => x.d <= SAME_GRID).sort((a, b) => a.d - b.d).map(x => x.s);
   const same = sheets.filter(s => norm(s.folder) === norm(folder));
   const exact = same.find(s => norm(s.name) === norm(name));
   if (exact) return exact.spots;

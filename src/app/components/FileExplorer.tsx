@@ -490,9 +490,10 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [] 
       <div className="pb-inkbox" style={zoom > 1 ? { width: `${zoom * 100}%` } : { transform: dx ? `translateX(${dx}px)` : undefined }}>
         <img key={image.id + String(tall)} src={src} alt={image.name} draggable={false}
           onLoad={e => { const im = e.currentTarget; if (im.naturalWidth) setRatio(im.naturalHeight / im.naturalWidth); }} />
-        {!tool && spots.map((sp, i) => sp.base && !basesOf(spots, sp).length ? null : <button key={i} type="button" className={`pb-spot${spotOpen === i ? ' is-on' : ''}`} aria-label={`${sp.label} ${manwon(sp.price)} 선결제권 적용가`} aria-expanded={spotOpen === i}
+        {!tool && spots.map((sp, i) => sp.base && !basesOf(spots, sp).length ? null : <button key={i} type="button" className={`pb-spot${sp.table ? ' is-table' : ''}${spotOpen === i ? ' is-on' : ''}`} aria-label={sp.table ? `${sp.label} 선결제권 적용가` : `${sp.label} ${manwon(sp.price)} 선결제권 적용가`} aria-expanded={spotOpen === i}
           style={{ left: `${sp.x0 * 100}%`, top: `${sp.y0 * 100}%`, width: `${(sp.x1 - sp.x0) * 100}%`, height: `${(sp.y1 - sp.y0) * 100}%` }} onPointerDown={stop} onPointerUp={stop} onClick={() => setSpotOpen(v => v === i ? -1 : i)}><Calculator strokeWidth={1.6} aria-hidden /></button>)}
-        {!tool && spots[spotOpen] && <TierCompare key={spotOpen} spot={spots[spotOpen]} bases={basesOf(spots, spots[spotOpen])} re={RE_TABS.test(label)} onClose={() => setSpotOpen(-1)} />}
+        {!tool && spots[spotOpen]?.table && <TierTable key={spotOpen} spot={spots[spotOpen]} onClose={() => setSpotOpen(-1)} />}
+        {!tool && spots[spotOpen] && !spots[spotOpen].table && <TierCompare key={spotOpen} spot={spots[spotOpen]} bases={basesOf(spots, spots[spotOpen])} re={RE_TABS.test(label)} onClose={() => setSpotOpen(-1)} />}
         {full && (tool || ink.length > 0) && <InkLayer strokes={ink} tool={tool} onChange={setInk} scroller={() => stage.current} vb={[NOTE_W, Math.round(NOTE_W * ratio)]} />}
       </div>
     </div>
@@ -541,6 +542,24 @@ export function TierCompare({ spot, bases, re = false, onClose }: { spot: PriceS
     {re && (() => { const w = rePrice(total)!; return <>
       <div className="pb-tiercmp-re"><span>재티켓팅</span><b>{manwon(w)}</b><small>{manwon(total - w)} 할인 ({RE_RATE}%)</small></div>
     </>; })()}
+  </div>;
+}
+// 표 한 장 보기(2026-12-15 사용자 보톡스 '가격마다 계산기가 있으면 너무 지저분'): 표 머리 옆 계산기 하나 → 그 표 전체를 선결제권 적용가로.
+// 300·400·500만원권 알약으로 바꿔 보고(처음 300), 칸은 그림과 같은 순서(뉴럭스 국산 · 제오민 수입). 정가는 뒤 그림에 그대로 있으니 적용가만.
+export function TierTable({ spot, onClose }: { spot: PriceSpot; onClose: () => void }) {
+  const table = spot.table!;
+  const [t, setT] = useState(0);
+  const below = spot.y1 < 0.62, right = (spot.x0 + spot.x1) / 2 > 0.5;
+  const style: CSSProperties = { ...(below ? { top: `calc(${spot.y1 * 100}% + 6px)` } : { bottom: `calc(${(1 - spot.y0) * 100}% + 6px)` }), ...(right ? { right: `max(2%, ${(1 - spot.x1) * 100}%)` } : { left: `max(2%, ${spot.x0 * 100}%)` }) };
+  const rate = tierPrices(1000000)[t].rate;
+  return <div className="pb-tiercmp pb-tiertable" role="dialog" aria-label={`${spot.label} 선결제권 적용가`} style={style} onPointerDown={stop} onPointerUp={stop}>
+    <header><b>선결제권 적용가</b><button type="button" aria-label="닫기" onClick={onClose}><X size={18} /></button></header>
+    <div className="pb-tiertable-tiers" role="group" aria-label="선결제권">{TIERS.map((x, i) =>
+      <button key={x} type="button" aria-pressed={i === t} className={i === t ? 'is-on' : ''} onClick={() => setT(i)}>{x}만원권</button>)}</div>
+    <table>
+      <thead><tr><th>{spot.label}<small>{rate}% 할인</small></th>{table.cols.map(c => <th key={c}>{c}</th>)}</tr></thead>
+      <tbody>{table.rows.map(r => <tr key={r.label}><th>{r.label}</th>{r.prices.map((v, k) => <td key={k}>{manwon(tierPrices(v)[t].won)}</td>)}</tr>)}</tbody>
+    </table>
   </div>;
 }
 // 추가 금액 가격의 더하는 가격들(같은 그림, 이름으로) — 할인 제외로 빠진 것은 없음

@@ -35,3 +35,14 @@ test('user 12-09: 선결제가 위치 파일 — 비율 좌표·정가(원)·이
   assert.deepEqual(add[0].spots[1].base, ['양볼']);
   assert.equal(cleanPriceSpots([{ folder: '흉터', name: '흉터 프로그램', spots: [{ ...box, price: 110000, label: '코 / 미간', base: ['양볼'] }] }]), null);
 });
+
+test('user 12-15: 보톡스 표 한 장 보기 — 계산기 하나에 표(칸 이름·줄마다 칸 수만큼 정가)', async () => {
+  const { cleanPriceSpots } = await import('../worker/unitPrices.js');
+  const box = { x0: 0.92, y0: 0.18, x1: 0.96, y1: 0.21, price: 55000, label: '보톡스' };
+  const table = { cols: ['뉴럭스 국산', '제오민 수입'], rows: [{ label: '주름 보톡스', prices: [55000, 110000] }, { label: '종아리 보톡스', prices: [330000, 660000] }] };
+  const ok = cleanPriceSpots([{ folder: '보톡스', name: '보톡스', spots: [{ ...box, table }] }]);
+  assert.deepEqual(ok[0].spots[0].table, table);
+  assert.equal(cleanPriceSpots([{ folder: '보톡스', name: '보톡스', spots: [{ ...box, table: { cols: ['a', 'b'], rows: [{ label: 'x', prices: [1] }] } }] }]), null); // 칸 수가 다름
+  assert.equal(cleanPriceSpots([{ folder: '보톡스', name: '보톡스', spots: [{ ...box, table: { cols: [], rows: [] } }] }]), null);
+  assert.equal(cleanPriceSpots([{ folder: '보톡스', name: '보톡스', spots: [{ ...box, table: { cols: ['a'], rows: [{ label: 'x', prices: [-5] }] } }] }]), null);
+});

@@ -4350,3 +4350,20 @@ body.is-pb-shield .pb-shield { display: block; position: fixed; inset: 0; z-inde
   position: absolute; right: 4.2cqw; bottom: 3.2cqw;
   font: 600 1.25cqw/1 'Pretendard', system-ui, sans-serif; letter-spacing: .05em; color: rgba(27, 31, 39, .32); white-space: nowrap;
 }
+
+/* 표 한 장 보기(2026-12-15 사용자 보톡스 '가격마다 계산기가 있으면 지저분') — 표 머리 옆 계산기 하나 → 표 전체 선결제권 적용가, 300·400·500 알약 */
+.pb-inkbox .pb-spot.is-table { border-radius: 999px; }
+.pb-inkbox .pb-spot.is-table svg { top: 50%; left: 50%; right: auto; height: 56%; transform: translate(-50%, -50%); color: #6f7680; }
+.pb-inkbox .pb-spot.is-table.is-on { background: #eceef1; }
+.pb-tiertable { width: min(560px, 94%); }
+.pb-tiertable-tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 12px 0 6px; }
+.pb-tiertable-tiers button { height: 38px; border: 1px solid #e3e5e9; border-radius: 999px; background: #fff; color: #4a4f57; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.pb-tiertable-tiers button.is-on { border-color: #1b1f27; background: #1b1f27; color: #fff; }
+.pb-tiertable table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.pb-tiertable th, .pb-tiertable td { padding: 9px 4px; border-bottom: 1px solid #eef0f3; text-align: right; white-space: nowrap; }
+.pb-tiertable thead th { padding-top: 6px; border-bottom-color: #d9dde2; font-size: 13px; font-weight: 600; color: #7d838b; }
+.pb-tiertable thead th:first-child small { margin-left: 6px; font-size: 12px; font-weight: 700; color: #c0405a; }
+.pb-tiertable th:first-child { text-align: left; white-space: normal; word-break: keep-all; }
+.pb-tiertable tbody th { font-size: 14px; font-weight: 500; color: #3d434c; }
+.pb-tiertable tbody td { font-size: 16px; font-weight: 700; color: #1f2328; }
+.pb-tiertable tbody tr:last-child > * { border-bottom: 0; }

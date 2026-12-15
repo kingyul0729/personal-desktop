@@ -60,7 +60,20 @@ export function cleanPriceSpots(raw) {
         base = p.base.map(b => text(b, 100));
         if (base.includes(null)) return null;
       }
-      spots.push({ ...box, price, label, ...(base ? { base } : {}) });
+      // 표 한 장 보기(2026-12-15 사용자 보톡스): 계산기 하나 → 그 표 전체의 선결제권 적용가. cols 1~4칸, rows 1~20줄, 줄마다 칸 수만큼 정가(원)
+      let table;
+      if (p.table != null) {
+        const cols = Array.isArray(p.table.cols) && p.table.cols.length >= 1 && p.table.cols.length <= 4 ? p.table.cols.map(c => text(c, 30)) : null;
+        const rows = Array.isArray(p.table.rows) && p.table.rows.length >= 1 && p.table.rows.length <= 20 ? p.table.rows : null;
+        if (!cols || cols.includes(null) || !rows) return null;
+        table = { cols, rows: [] };
+        for (const r of rows) {
+          const rl = text(r?.label, 100), ps = Array.isArray(r?.prices) ? r.prices.map(Number) : null;
+          if (!rl || !ps || ps.length !== cols.length || ps.some(v => !Number.isInteger(v) || v <= 0 || v > 100000000)) return null;
+          table.rows.push({ label: rl, prices: ps });
+        }
+      }
+      spots.push({ ...box, price, label, ...(base ? { base } : {}), ...(table ? { table } : {}) });
     }
     // grid = 그림 64×90 회색 칸 값(base64) — 앱 가격표 이름이 달라도 그림으로 짝
     let grid;

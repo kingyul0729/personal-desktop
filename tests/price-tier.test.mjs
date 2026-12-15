@@ -55,3 +55,11 @@ test('user 12-09: 그림 칸 값으로 짝 — 이름이 달라도 같은 그림
   assert.equal(spotsFor(sheets, '리프팅', 'IMG_1234', b)[0].price, 2);
   assert.deepEqual(spotsFor(sheets, '리프팅', 'IMG_1234'), []);
 });
+
+test('user 12-15: 같은 그림을 화면 위치만 달리 뽑은 장이 여럿이면 가장 가까운 장', async () => {
+  const { spotsFor, GRID_W, GRID_H } = await import('../src/app/priceTier.ts');
+  const make = f => btoa(String.fromCharCode(...Array.from({ length: GRID_W * GRID_H }, (_, i) => f(i))));
+  const live = make(i => (i * 7) % 256), near = make(i => ((i * 7) % 256) ^ (i < 4 ? 128 : 0)), same = live;
+  const sheets = [{ folder: '보톡스', name: '보톡스', grid: near, spots: [{ price: 1 }] }, { folder: '보톡스', name: '보톡스', grid: same, spots: [{ price: 2 }] }];
+  assert.equal(spotsFor(sheets, '보톡스', '보톡스', live)[0].price, 2);
+});
