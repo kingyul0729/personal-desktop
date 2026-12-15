@@ -523,6 +523,46 @@ export async function ensureInvSchema(db) {
         fixes = `${fixes} unitfix1`.trim();
       } catch (e) { console.error('unitfix1', e); }
     }
+    if (!fixes.includes('unitfix2') && await claimFix(db, 'unitfix2')) {
+      // 2026-12-15 사용자 '단위통일 — 봉이 아닌 kg, 개가 아닌 ea · 클렌징밀크 9ea · 모델링팩 20kg'(월말 입고·결제 내역 그림):
+      // 보관용 모델링팩 '봉' → 'kg'(숫자 그대로, 일일재고는 사용 인원 N명 + 안 뜯은 팩 마감재고 kg — 카드 방식은 그대로),
+      // 리라신 밀크젤 클렌저 '개' → 'ea' + ml로 남아 있던 입고·업체 보관·선결제 기록과 주문·옵션 수량을 500ml = 1ea로(4,500 → 9 · 500 → 1),
+      // 병원재고·센 날 수량은 그대로: 줄어든 입고 증감만큼 같은 날 '단위 바꿈' 재고 맞추기(그 날 unitfix1 줄이 있으면 그 줄에 합침).
+      try {
+        const now = Date.now(), D = 500;
+        const st = [db.prepare(`UPDATE inv_items SET stock_unit = 'kg', updated_at = ? WHERE replace(name, ' ', '') LIKE '%모델링팩%' AND stock_unit = '봉'`).bind(now)];
+        const its = (await db.prepare(`SELECT * FROM inv_items WHERE replace(name, ' ', '') LIKE '%리라신%' AND stock_unit IN ('개', 'ml')`).all()).results || [];
+        if (its.length === 1) {
+          const it = its[0];
+          const txs = (await db.prepare(`SELECT id, date, kind, qty, bonus_qty, hospital_delta, vendor_delta, vendor_after FROM inv_tx WHERE item_id = ? AND deleted_at IS NULL AND kind IN ('in', 'prepaid_in', 'prepaid_buy')`).bind(it.id).all()).results || [];
+          const byDate = new Map();
+          for (const t of txs) {
+            const q = (Number(t.qty) || 0) + (Number(t.bonus_qty) || 0), h = Number(t.hospital_delta) || 0, v = Number(t.vendor_delta) || 0;
+            if (!(q >= D || Math.abs(h) >= D || Math.abs(v) >= D)) continue;
+            const nh = round3(h / D);
+            st.push(db.prepare(`UPDATE inv_tx SET qty = ?, bonus_qty = ?, hospital_delta = ?, vendor_delta = ?, vendor_after = CASE WHEN vendor_after IS NULL THEN NULL ELSE round(vendor_after / ${D}.0, 3) END,
+              memo = trim(coalesce(memo, '') || ' (단위 ml→ea · ' || ? || 'ml)'), updated_at = ?, updated_by = 'system' WHERE id = ?`)
+              .bind(round3((Number(t.qty) || 0) / D), round3((Number(t.bonus_qty) || 0) / D), nh, round3(v / D), String(q), now, t.id));
+            if (Math.abs(h - nh) > 1e-9) byDate.set(t.date, round3((byDate.get(t.date) || 0) + h - nh));
+          }
+          for (const [date, diff] of byDate) {
+            const old = await db.prepare(`SELECT id, hospital_delta FROM inv_tx WHERE item_id = ? AND date = ? AND kind = 'adjust' AND deleted_at IS NULL AND memo LIKE '단위 바꿈%' ORDER BY id LIMIT 1`).bind(it.id, date).first();
+            if (old) {
+              const nd = round3((Number(old.hospital_delta) || 0) + diff);
+              st.push(db.prepare(`UPDATE inv_tx SET qty = ?, hospital_delta = ?, memo = '단위 바꿈 · ml→ea(500ml = 1ea) · 병원재고 그대로', updated_at = ?, updated_by = 'system' WHERE id = ?`).bind(Math.abs(nd), nd, now, old.id));
+            } else st.push(db.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, bonus_qty, amount, hospital_delta, vendor_delta, hospital_after, vendor_after, order_id, daily_date, invoice, memo, created_by, created_at)
+              VALUES (?, 'adjust', ?, ?, 0, NULL, ?, 0, NULL, NULL, NULL, NULL, 0, '단위 바꿈 · ml→ea(500ml = 1ea) · 병원재고 그대로', 'system', ?)`).bind(date, it.id, Math.abs(diff), diff, now));
+          }
+          st.push(db.prepare(`UPDATE inv_orders SET qty = round(qty / ${D}.0, 3), bonus_qty = round(bonus_qty / ${D}.0, 3) WHERE item_id = ? AND qty >= ${D}`).bind(it.id));
+          st.push(db.prepare(`UPDATE inv_options SET qty = round(qty / ${D}.0, 3), bonus_qty = round(bonus_qty / ${D}.0, 3) WHERE item_id = ? AND qty >= ${D}`).bind(it.id));
+          st.push(db.prepare(`UPDATE inv_items SET stock_unit = 'ea', order_unit = CASE WHEN order_unit IN ('ml', '개') THEN 'ea' ELSE order_unit END,
+            vendor_stock = CASE WHEN vendor_stock >= ${D} THEN round(vendor_stock / ${D}.0, 3) ELSE vendor_stock END, updated_at = ? WHERE id = ?`).bind(now, it.id));
+        }
+        await db.batch(st);
+        await db.prepare(`INSERT OR REPLACE INTO inv_meta (key, value) VALUES ('fixes', ?)`).bind(`${fixes} unitfix2`.trim()).run();
+        fixes = `${fixes} unitfix2`.trim();
+      } catch (e) { console.error('unitfix2', e); }
+    }
     if (!fixes.includes('estra1') && await claimFix(db, 'estra1')) {
       // 2026-11-25 사용자 '회사는 에스트라, 품목은 세라마이드 시트마스크, 가격은 0원(샘플)': 품목만 더함(재고 0 — 받은 수량은 사용자가 입고로),
       // 에스트라(11)는 stopvend1로 거래 중단이던 것을 다시 거래 중으로. 같은 이름 품목이 이미 있으면 새로 만들지 않음.
