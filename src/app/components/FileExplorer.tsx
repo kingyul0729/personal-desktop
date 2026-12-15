@@ -115,12 +115,11 @@ function useCaptureShield() {
   }, []);
 }
 
-// 가격표 워터마크(2026-12-15 사용자 'Created by YURI KIM을 옅은 대각선으로, 우측 하단 빈칸에 같은 문구 조금 더 선명하게') — 그림 위에만, 그림과 같이 확대·회전, 누르기는 그대로 통과
+// 가격표 워터마크(2026-12-15 사용자) — 오른쪽 아래 작은 글자만(대각선 반복은 같은 날 사용자 '처음부터 이러면 상담을 어떡해'로 뺌 — 캡처 때만 보이게는 웹에서 불가), 그림과 같이 확대·회전, 누르기는 그대로 통과
 const EMPTY_FILES: PriceFiles = { authenticated: false, folders: [], images: [] };
 const WM = 'Created by YURI KIM';
 function Watermark() {
   return <div className="pb-wm" aria-hidden="true">
-    <div className="pb-wm-tile">{Array.from({ length: 48 }, (_, i) => <span key={i}>{WM}</span>)}</div>
     <span className="pb-wm-mark">{WM}</span>
   </div>;
 }
