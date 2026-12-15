@@ -165,11 +165,13 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   const canPics = pics.length > 0; // 빈 '설명 그림' 버튼(추가용)은 환자 화면에 안 보이게 — 추가는 [편집] 안에서
   const go = (n: number) => current && setPages(p => ({ ...p, [pageKey]: Math.max(0, Math.min(images.length - 1, n)) }));
   // 가격 옆 선물 카드 자리(선결제권 적용가 비교)
-  // 그림 칸 값(이름이 달라도 그림으로 짝) — 위치 자료가 있을 때만 지금 장의 가로 그림으로 셈
+  // 그림 칸 값(이름이 달라도 그림으로 짝) — 위치 자료가 있을 때만, 지금 보이는 그림(기기 방향대로 가로·세로)으로 셈
+  // 2026-12-15 사용자 '가로 세로 버전 변환 시 각각 이미지에 맞게': 가로·세로 그림마다 따로 위치 자료(grid로 갈림)
   const [grids, setGrids] = useState<Record<string, string>>({});
-  const gridSrc = images[page] ? images[page].variants?.landscape || images[page].src : '';
+  const gridSrc = images[page] ? sideOf(images[page], tall) : '';
+  const gridWait = spotSheets.some(s => s.grid) && !grids[gridSrc];
   useEffect(() => { if (!gridSrc || !spotSheets.some(s => s.grid) || grids[gridSrc]) return; let live = true; void loadGrid(gridSrc).then(g => { if (live && g) setGrids(m => ({ ...m, [gridSrc]: g })); }); return () => { live = false; }; }, [gridSrc, spotSheets]);
-  const hereSpots: PriceSpot[] = current && images[page] ? spotsFor(spotSheets, current.name, images[page].name, grids[gridSrc]).filter(sp => !tierExcluded({ category: current.name, name: sp.label })) : []; // 할인 제외 상품(이벤트가·제모 패키지·리프팅 고객가)은 아이콘 없음
+  const hereSpots: PriceSpot[] = current && images[page] && !gridWait ? spotsFor(spotSheets, current.name, images[page].name, grids[gridSrc]).filter(sp => !tierExcluded({ category: current.name, name: sp.label })) : []; // 할인 제외 상품(이벤트가·제모 패키지·리프팅 고객가)은 아이콘 없음
 
   const run = async (job: () => Promise<PriceFiles>, done = '') => {
     setPending(true); setError(''); setNotice('');
@@ -240,8 +242,9 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.error || '선결제가 위치를 저장하지 못했습니다.');
         const sheets = d.sheets as SpotSheet[]; // 앱 가격표 중 짝이 없는 장은 알림(이름이 달라 안 붙는 것을 바로 알게)
-        const appGrids = await Promise.all(now.images.map(im => loadGrid(im.variants?.landscape || im.src)));
-        const miss = sheets.filter(sh => !now.images.some((im, i) => { const fo = now.folders.find(x => x.id === im.folderId); return !!fo && spotsFor(sheets, fo.name, im.name, appGrids[i] ?? undefined) === sh.spots; }));
+        const pairs = now.images.flatMap(im => { const fo = now.folders.find(x => x.id === im.folderId); return fo ? [im.variants?.landscape || im.src, im.variants?.portrait].filter((u): u is string => !!u).map(u => ({ fo: fo.name, name: im.name, u })) : []; });
+        const appGrids = await Promise.all(pairs.map(x => loadGrid(x.u)));
+        const miss = sheets.filter(sh => !pairs.some((x, i) => spotsFor(sheets, x.fo, x.name, appGrids[i] ?? undefined) === sh.spots));
         setSpotSheets(sheets); setNotice(miss.length ? `선결제가 위치 ${sheets.length - miss.length}장 · 맞는 가격표 없음: ${miss.map(x => `${x.folder} ${x.name}`).join(', ')}` : `선결제가 위치 ${sheets.length}장`); return;
       }
       if (j?.format !== 'dachaeum-pricelist' || !Array.isArray(j.folders)) throw new Error('가격표 묶음 파일이 아니에요.');
@@ -395,8 +398,6 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [] 
   const image = images[page];
   // 기기 방향대로 가로·세로 그림(2026-12-15 사용자 '가로 세로 자동으로 안돼'). 선결제가 위치는 가로 그림에서 뽑은 자리라 세로 그림일 땐 계산기 아이콘을 숨김.
   const src = sideOf(image, tall);
-  const onLandscape = !(tall && image.variants?.portrait);
-  spots = onLandscape ? spots : [];
   // 펜(2026-12-07 사용자 '가격표에 펜기능' — 꽉 찬 화면에서만, 상담 중에만: 저장 안 함, 장을 넘기거나 닫으면 지움)
   const [tool, setTool] = useState<InkTool | null>(null), [ink, setInk] = useState<Stroke[]>([]), [ratio, setRatio] = useState(1.414);
   const [spotOpen, setSpotOpen] = useState(-1);
