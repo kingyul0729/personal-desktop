@@ -46,7 +46,8 @@ export function breaksOf(el: HTMLElement, scale: number): number[] {
 }
 
 // JPEG 장 그림들로 PDF 바이트 만들기(장마다 그림 하나, 여백 안에 폭을 맞춤)
-export function jpegPdf(pages: { jpeg: Uint8Array; w: number; h: number }[]): Uint8Array {
+export function jpegPdf(pages: { jpeg: Uint8Array; w: number; h: number }[], page: { w: number; h: number } = A4, margin = MARGIN): Uint8Array {
+  const A4p = page, MARGINp = margin;
   const enc = new TextEncoder();
   const parts: Uint8Array[] = []; const offsets: number[] = []; let len = 0;
   const push = (b: Uint8Array | string) => { const u = typeof b === 'string' ? enc.encode(b) : b; parts.push(u); len += u.length; };
@@ -57,10 +58,10 @@ export function jpegPdf(pages: { jpeg: Uint8Array; w: number; h: number }[]): Ui
   obj(2, [`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`]);
   pages.forEach((pg, i) => {
     const pn = 3 + i * 3, img = pn + 1, cs = pn + 2;
-    const bw = A4.w - MARGIN * 2, sc = bw / pg.w, dh = pg.h * sc;
-    obj(pn, [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4.w} ${A4.h}] /Resources << /XObject << /Im${i} ${img} 0 R >> >> /Contents ${cs} 0 R >>`]);
+    const bw = A4p.w - MARGINp * 2, sc = bw / pg.w, dh = pg.h * sc;
+    obj(pn, [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4p.w} ${A4p.h}] /Resources << /XObject << /Im${i} ${img} 0 R >> >> /Contents ${cs} 0 R >>`]);
     obj(img, [`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.jpeg.length} >>\nstream\n`, pg.jpeg, '\nendstream']);
-    const draw = `q ${bw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${MARGIN} ${(A4.h - MARGIN - dh).toFixed(2)} cm /Im${i} Do Q`;
+    const draw = `q ${bw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${MARGINp} ${(A4p.h - MARGINp - dh).toFixed(2)} cm /Im${i} Do Q`;
     obj(cs, [`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`]);
   });
   const total = 3 + n * 3, xref = len;
@@ -143,4 +144,18 @@ export async function sharePdf(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+// 순서지 한 장을 세로 A4 PDF로(2026-12-15 사용자 '프린트 안 눌려' — 홈 화면 앱은 인쇄 창이 막혀 보고서처럼 PDF 공유 창으로)
+// 그림을 손대지 않고 A4 세로 한 장에 비율 그대로 가운데(여백 0, 남는 자리는 흰색) — 인쇄 창의 @page sheet(contain)와 같은 모양
+export async function imagePdf(src: string): Promise<Blob> {
+  const img = new Image(); img.decoding = 'async'; img.src = src;
+  await img.decode();
+  const W = 1654, H = 2339; // A4 세로 200dpi
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); if (!g) throw new Error('그림을 만들지 못했습니다');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  const sc = Math.min(W / img.naturalWidth, H / img.naturalHeight), w = img.naturalWidth * sc, h = img.naturalHeight * sc;
+  g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+  return new Blob([jpegPdf([{ jpeg: b64bytes(c.toDataURL('image/jpeg', 0.92)), w: W, h: H }], { w: 595.28, h: 841.89 }, 0)], { type: 'application/pdf' });
 }

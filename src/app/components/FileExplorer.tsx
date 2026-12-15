@@ -11,6 +11,7 @@ import { ProgramCompare, ProgramEditor, emptyPrograms, loadPrograms, sendProgram
 import { initialPriceFiles, type PriceFiles, type PriceFolder, type PriceImage } from '../priceFiles';
 import { TIERS, tierPrices, spotsFor, type PriceSpot, type SpotSheet } from '../priceTier';
 import { loadGrid } from '../priceGrid';
+import { imagePdf, isHomeScreenApp, sharePdf } from '../reportPdf';
 import { manwon, tierExcluded } from '../eventCompare';
 
 // 가격표(2026-11-21 사용자가 다른 앱 화면으로 지정 — 폴더·썸네일을 눌러 여는 방식 대신 '탭에서 바로 넘겨 보기'):
@@ -508,11 +509,23 @@ function SheetPrint({ sheets, loading, pending, onAdd, onRemove }: { sheets: Pri
   const [printing, setPrinting] = useState<PriceImage | null>(null);
   const chosen = sheets.find(x => x.id === pickId) ?? sheets[0];
   useEffect(() => { const done = () => setPrinting(null); window.addEventListener('afterprint', done); return () => window.removeEventListener('afterprint', done); }, []);
-  const print = () => { if (chosen) setPrinting(chosen); };
+  // 홈 화면 앱은 아이패드가 인쇄 창(window.print)을 막아 버튼이 안 눌리는 것처럼 보임(2026-12-15 사용자 '프린트 안 눌려')
+  // → 그 순서지 한 장을 PDF로 만들고, 다 되면 [공유·프린트]를 한 번 더 눌러 공유 창(프린트 · 파일에 저장) — 월말보고 PDF와 같은 방식
+  const [pdf, setPdf] = useState<{ id: string; st: 'making' | 'ready' | 'fail'; blob?: Blob } | null>(null);
+  const print = async () => {
+    if (!chosen) return;
+    if (!isHomeScreenApp()) { setPrinting(chosen); return; }
+    const id = chosen.id; setPdf({ id, st: 'making' });
+    try { const blob = await imagePdf(chosen.src); setPdf(p => p?.id === id ? { id, st: 'ready', blob } : p); }
+    catch { setPdf(p => p?.id === id ? { id, st: 'fail' } : p); }
+  };
+  const ready = pdf?.st === 'ready' && pdf.id === chosen?.id && pdf.blob;
   return <div className="pb-sheets">
     <div className="pb-sheet-bar">
       <button type="button" className="pb-sheet-add" disabled={pending} onClick={onAdd}><Plus size={15} />순서지 추가</button>
-      <button type="button" className="pb-sheet-print" disabled={!chosen} onClick={print}><Printer size={16} />프린트</button>
+      {ready
+        ? <button type="button" className="pb-sheet-print" onClick={() => sharePdf(pdf!.blob!, `${chosen!.name}.pdf`)}><Printer size={16} />공유·프린트</button>
+        : <button type="button" className="pb-sheet-print" disabled={!chosen || (pdf?.st === 'making' && pdf.id === chosen?.id)} onClick={print}><Printer size={16} />{pdf?.st === 'making' && pdf.id === chosen?.id ? '준비 중…' : pdf?.st === 'fail' && pdf.id === chosen?.id ? '다시 프린트' : '프린트'}</button>}
     </div>
     {sheets.length ? <div className="pb-sheet-grid">
       {sheets.map(x => <div key={x.id} className={`pb-sheet${x.id === chosen?.id ? ' is-on' : ''}`}>
