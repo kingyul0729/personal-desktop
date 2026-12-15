@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useReducer, useState, type ReactNode } from 'react';
 import { ToneDot } from './components/ToneFolder';
-import { BookOpen, Calculator, CalendarDays, ChevronDown, ClipboardCheck, PanelLeftClose, PanelLeftOpen, FileBarChart, GraduationCap, Package, Warehouse, FileText, FolderOpen, Settings, Trash2, X, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarDays, ChevronDown, ClipboardCheck, PanelLeftClose, PanelLeftOpen, FileBarChart, GraduationCap, Package, Warehouse, FileText, FolderOpen, Settings, Trash2, X, type LucideIcon } from 'lucide-react';
 import { StudyArchive, STUDY_CATEGORIES } from './components/StudyArchive';
 import { FileExplorer } from './components/FileExplorer';
 import { ControlPanel } from './components/ControlPanel';
@@ -22,7 +22,7 @@ import { AlertHost } from './components/AlertDialog';
 type MenuItem = { id: WindowId; label: string; icon: LucideIcon };
 // 2026-11-07 사용자 지정 구성: 상담 / 재고 / 직원 / 개인 (+ 맨 아래 설정). 묶음 이름(▶)을 누르면 접고 펼친다.
 export const SIDEBAR_GROUPS: { title: string; items: MenuItem[] }[] = [
-  { title: '상담', items: [{ id: 'fileExplorer', label: '가격표', icon: FolderOpen }, { id: 'priceCalculator', label: '계산', icon: Calculator }] },
+  { title: '상담', items: [{ id: 'fileExplorer', label: '가격표', icon: FolderOpen }] },
   { title: '재고', items: [{ id: 'stockCheck', label: '재고체크', icon: ClipboardCheck }, { id: 'stockOrder', label: '품목별 재고', icon: Package }, { id: 'vendorStore', label: '업체 잔액', icon: Warehouse }, { id: 'stockReport', label: '월말/연말보고서', icon: FileBarChart }] },
   { title: '직원', items: [{ id: 'staffSchedule', label: '직원 관리', icon: CalendarDays }, { id: 'staffTraining', label: '신입교육', icon: GraduationCap }] },
   { title: '개인', items: [{ id: 'terminal', label: '공부', icon: BookOpen }, { id: 'notepad', label: '메모', icon: FileText }] },
