@@ -937,7 +937,8 @@ staff.get("/performance", async (c) => {
         totalMgSum += r.managed_count;
         totalMgCnt++;
         mgDates.push(r.work_date);
-        // 지정률(2026-12-15 사용자): 지정 환자 수를 적은 날만 — 그날 관리 수가 분모, 지정 환자 수가 분자(안 적은 날은 둘 다 뺌)
+        // 지정률 분모(2026-12-15 사용자): 지정 환자 수를 적은 날(0명 포함, 미입력 null 제외)의 관리 수 합 — 분자는 total_designated(표의 '지정 환자' 그대로).
+        //   rate_designated = 같은 날들의 지정 환자 수(검증용 — 관리 수가 안 잡히는 상담·미기록 날의 지정 환자는 여기엔 없음)
         if (r.designated_count != null) { rateMg += r.managed_count; rateDg += r.designated_count; }
       }
       // 지정 환자 수 월 합계(원장님 확인용): 본인이 근무(정상근무·출퇴근 기타)했거나 상담한 날의 값. 풀상담일 값도 같은 칸에 합친다(2026-11-10 '풀상담 지정' 열 없앰).
@@ -969,7 +970,7 @@ staff.get("/performance", async (c) => {
       avg_designated: dgCnt > 0 ? Math.round(dgSum / dgCnt * 10) / 10 : null,
       leave_used: leaveUsed,
       mg_dates: mgDates,
-      // 일평균 관리 수 = 관리 수 ÷ 관리 수가 집계된 날(mg_days), 지정률 = rate_designated ÷ rate_managed × 100 (2026-12-15 사용자, 표시용)
+      // 일평균 관리 수 = 관리 수 ÷ 관리 수가 집계된 날(mg_days), 지정률 = total_designated ÷ rate_managed × 100 (2026-12-15 사용자, 표시용)
       mg_days: totalMgCnt,
       rate_managed: rateMg,
       rate_designated: rateDg,

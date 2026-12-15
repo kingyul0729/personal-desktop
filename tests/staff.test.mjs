@@ -353,5 +353,19 @@ test('user 12-15: 일평균 관리 수·지정률 — 지정 환자 수를 안 �
   const two = (await call(e, '/api/staff/performance?month=2026-10')).data.find(r => r.id === 2);
   assert.deepEqual([two.total_managed, two.mg_days, two.rate_managed, two.rate_designated], [24, 3, 18, 5]);
   const { perDayOf, rateOf } = await import('../src/app/components/inventory/StockReport.tsx').catch(() => ({}));
-  if (perDayOf) { assert.equal(perDayOf(24, 3), '8'); assert.equal(rateOf(5, 18), '27.8'); assert.equal(rateOf(0, 0), '—'); }
+  if (perDayOf) { assert.equal(perDayOf(24, 3), '8.0'); assert.equal(rateOf(5, 18), '27.8'); assert.equal(rateOf(0, 0), '—'); assert.equal(rateOf(null, 18), '—'); }
+});
+
+test('user 12-15: 지정률 분자 = 지정 환자 합(상담 날 포함), 분모 = 지정 환자 수를 적은 날(0명 포함)의 관리 수', async () => {
+  const e = env(); await call(e, '/api/staff/list');
+  const post = body => call(e, '/api/staff/attendance', { method: 'POST', body });
+  const day = { attendance: '정상근무', start_time: '10:00', end_time: '19:30' };
+  await post({ staff_id: 1, work_date: '2026-10-06', ...day, managed_count: 10, designated_count: 4 });
+  await post({ staff_id: 1, work_date: '2026-10-07', ...day, managed_count: 8, designated_count: 0 }); // 0명 = 입력함
+  await post({ staff_id: 1, work_date: '2026-10-08', ...day, managed_count: 6 });                      // 미입력
+  await post({ staff_id: 1, work_date: '2026-10-10', attendance: '상담', designated_count: 3 });          // 관리 수 안 잡히는 날의 지정
+  const lead = (await call(e, '/api/staff/performance?month=2026-10')).data.find(r => r.id === 1);
+  assert.deepEqual([lead.total_managed, lead.total_designated, lead.rate_managed, lead.rate_designated], [24, 7, 18, 4]);
+  const { rateOf } = await import('../src/app/components/inventory/StockReport.tsx').catch(() => ({}));
+  if (rateOf) assert.equal(rateOf(lead.total_designated, lead.rate_managed), '38.9'); // 7 ÷ 18 — 7 ÷ 24 = 29.2보다 낮아질 수 없음
 });

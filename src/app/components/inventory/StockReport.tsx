@@ -343,8 +343,12 @@ export function MonthReport({ a, b, ly, book, team, bTeam, mid = false, cmpTo = 
   </article>;
 }
 
-export const perDayOf = (v: number | null, days: number) => v != null && days ? (Math.round((v / days) * 10) / 10).toString() : '—';
-export const rateOf = (dg: number, mg: number) => mg ? (Math.round((dg / mg) * 1000) / 10).toString() : '—';
+// 2026-12-15 사용자: 일평균·지정률은 소수점 한 자리로 통일(4 → 4.0), 숫자는 천 단위 쉼표(2,469.3 · 1,088)
+const f1 = (v: number) => v.toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+export const cm = (v: number | null | undefined) => v == null ? '—' : v.toLocaleString('ko-KR', { maximumFractionDigits: 1 });
+export const perDayOf = (v: number | null, days: number) => v != null && days ? f1(Math.round((v / days) * 10) / 10) : '—';
+// 지정률 = 지정 환자 수 ÷ 지정 환자 수를 적은 날(0명 포함, 미입력 제외)의 관리 수 × 100 — 분자는 표의 '지정 환자' 칸 그대로(사용자 지정 2026-12-15)
+export const rateOf = (dg: number | null, mg: number) => dg != null && mg ? f1(Math.round((dg / mg) * 1000) / 10) : '—';
 // 직원별 한 해 합계: 달마다의 성과를 더함 — 그 해에 기록이 있으면 퇴사한 직원도(2026-12-12 사용자 '실제 재직 기간의 실적'), 지정 환자 수·시간은 적힌 값만
 export type YearStaff = { id: number; name: string; remain_leave: number | null; work_days: number; hours: number | null; managed: number | null; designated: number | null; leave_used: number; consult: number; sat_off: number; early_leave: number; unpaid: number; mg_days: number; rate_mg: number; rate_dg: number };
 type StaffRow = { id: number; name: string; status?: string; remain_leave?: number | null };
@@ -541,11 +545,11 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
           일평균 = 관리 수 ÷ 관리 수가 집계된 날, 지정률 = 지정 환자 수를 적은 날의 지정 ÷ 그날 관리 수 × 100(안 적은 날은 분모에서도 뺌) */}
       {!team.length ? <p className="sf-hint">기록 없음</p> : <div className="iv-duo rp-staff2">
         <div><h4 className="rp-sub">근태 현황</h4><div className="iv-scroll"><table className="sf-table iv-year rp-tight"><thead><tr><th>직원</th><th className="num">근무일수<small>일</small></th><th className="num">실근무시간<small>시간</small></th><th className="num">토요일 휴무<small>일</small></th><th className="num">잔여연차<small>일</small></th></tr></thead>
-          <tbody>{team.map(x => { const rl = snap ? snap.get(x.id) : x.remain_leave; return <tr key={x.id}><td><b>{x.name}</b></td><td className="num">{x.work_days || '—'}</td><td className="num">{x.hours ?? '—'}</td><td className="num">{x.sat_off || '—'}</td><td className="num"><b>{rl ?? '—'}</b></td></tr>; })}
-            <tr className="iv-total-row"><td>합계</td><td className="num">{tsum('work_days') || '—'}</td><td className="num">{tsum('hours') ?? '—'}</td><td className="num">{team.reduce((t, x) => t + x.sat_off, 0) || '—'}</td><td className="num">—</td></tr></tbody></table></div></div>
+          <tbody>{team.map(x => { const rl = snap ? snap.get(x.id) : x.remain_leave; return <tr key={x.id}><td><b>{x.name}</b></td><td className="num">{x.work_days ? cm(x.work_days) : '—'}</td><td className="num">{cm(x.hours)}</td><td className="num">{x.sat_off ? cm(x.sat_off) : '—'}</td><td className="num"><b>{cm(rl)}</b></td></tr>; })}
+            <tr className="iv-total-row"><td>합계</td><td className="num">{tsum('work_days') ? cm(tsum('work_days')) : '—'}</td><td className="num">{cm(tsum('hours'))}</td><td className="num">{team.reduce((t, x) => t + x.sat_off, 0) ? cm(team.reduce((t, x) => t + x.sat_off, 0)) : '—'}</td><td className="num">—</td></tr></tbody></table></div></div>
         <div><h4 className="rp-sub">관리 실적</h4><div className="iv-scroll"><table className="sf-table iv-year rp-tight"><thead><tr><th>직원</th><th className="num">총 관리 수<small>명</small></th><th className="num">일평균<small>명</small></th><th className="num">지정 환자<small>명</small></th><th className="num">지정률<small>%</small></th></tr></thead>
-          <tbody>{team.map(x => <tr key={x.id}><td><b>{x.name}</b></td><td className="num">{x.managed ?? '—'}</td><td className="num">{perDayOf(x.managed, x.mg_days)}</td><td className="num">{x.designated ?? '—'}</td><td className="num">{rateOf(x.rate_dg, x.rate_mg)}</td></tr>)}
-            {(() => { const mgs = team.reduce((t, x) => t + x.mg_days, 0); return <tr className="iv-total-row"><td>합계</td><td className="num">{tsum('managed') ?? '—'}</td><td className="num">{perDayOf(tsum('managed'), mgs)}</td><td className="num">{tsum('designated') ?? '—'}</td><td className="num">{rateOf(team.reduce((t, x) => t + x.rate_dg, 0), team.reduce((t, x) => t + x.rate_mg, 0))}</td></tr>; })()}</tbody></table></div></div>
+          <tbody>{team.map(x => <tr key={x.id}><td><b>{x.name}</b></td><td className="num">{cm(x.managed)}</td><td className="num">{perDayOf(x.managed, x.mg_days)}</td><td className="num">{cm(x.designated)}</td><td className="num">{rateOf(x.designated, x.rate_mg)}</td></tr>)}
+            {(() => { const mgs = team.reduce((t, x) => t + x.mg_days, 0); return <tr className="iv-total-row"><td>합계·평균</td><td className="num">{cm(tsum('managed'))}</td><td className="num">{perDayOf(tsum('managed'), mgs)}</td><td className="num">{cm(tsum('designated'))}</td><td className="num">{rateOf(tsum('designated'), team.reduce((t, x) => t + x.rate_mg, 0))}</td></tr>; })()}</tbody></table></div></div>
       </div>}
     </Block>
     <Block n={++n} title="연간 재고·사용량" sub={lastRep ? (lastRep.as_of && yearEnded ? `원내·업체 보관 ${md(lastRep.as_of)} 기준` : `원내·업체 보관 현재 기준${lastRep.count_date ? ` · 재고조사 ${md(lastRep.count_date)}` : ''}`) : undefined}>
