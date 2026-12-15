@@ -4336,3 +4336,17 @@ body.is-pb-shield .pb-shield { display: block; position: fixed; inset: 0; z-inde
 @media print {
   .price-board img, .pb-full img, .pb-pics img, .pb-weeks-back img { visibility: hidden !important; }
 }
+
+/* 가격표 워터마크(2026-12-15 사용자) — 그림 폭 기준 크기(cqw)라 확대·가로·세로에도 같은 비율, 누르기·펜·계산기는 그대로 */
+.pb-stage .pb-inkbox { container-type: inline-size; }
+.pb-wm { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none; }
+.pb-wm-tile {
+  position: absolute; left: -50%; top: -50%; width: 200%; height: 200%;
+  display: flex; flex-wrap: wrap; align-content: center; justify-content: center;
+  gap: 9cqw 7cqw; transform: rotate(-28deg);
+}
+.pb-wm-tile span { font: 600 2.6cqw/1 'Pretendard', system-ui, sans-serif; letter-spacing: .06em; color: rgba(27, 31, 39, .045); white-space: nowrap; }
+.pb-wm-mark {
+  position: absolute; right: 4.2cqw; bottom: 3.2cqw;
+  font: 600 1.25cqw/1 'Pretendard', system-ui, sans-serif; letter-spacing: .05em; color: rgba(27, 31, 39, .32); white-space: nowrap;
+}

@@ -115,6 +115,15 @@ function useCaptureShield() {
   }, []);
 }
 
+// 가격표 워터마크(2026-12-15 사용자 'Created by YURI KIM을 옅은 대각선으로, 우측 하단 빈칸에 같은 문구 조금 더 선명하게') — 그림 위에만, 그림과 같이 확대·회전, 누르기는 그대로 통과
+const WM = 'Created by YURI KIM';
+function Watermark() {
+  return <div className="pb-wm" aria-hidden="true">
+    <div className="pb-wm-tile">{Array.from({ length: 48 }, (_, i) => <span key={i}>{WM}</span>)}</div>
+    <span className="pb-wm-mark">{WM}</span>
+  </div>;
+}
+
 export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (folders: { id: string; name: string }[]) => void; goto?: { id: string; n: number }; onLocation?: (id: string) => void } = {}) {
   const [files, setFiles] = useState<PriceFiles>(initialPriceFiles);
   useCaptureShield();
@@ -487,6 +496,7 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [] 
       <div className="pb-inkbox" style={zoom > 1 ? { width: `${zoom * 100}%` } : { transform: dx ? `translateX(${dx}px)` : undefined }}>
         <img key={image.id + String(tall)} src={src} alt={image.name} draggable={false}
           onLoad={e => { const im = e.currentTarget; if (im.naturalWidth) setRatio(im.naturalHeight / im.naturalWidth); }} />
+        <Watermark />
         {!tool && spots.map((sp, i) => sp.base && !basesOf(spots, sp).length ? null : <button key={i} type="button" className={`pb-spot${spotOpen === i ? ' is-on' : ''}`} aria-label={`${sp.label} ${manwon(sp.price)} 선결제권 적용가`} aria-expanded={spotOpen === i}
           style={{ left: `${sp.x0 * 100}%`, top: `${sp.y0 * 100}%`, width: `${(sp.x1 - sp.x0) * 100}%`, height: `${(sp.y1 - sp.y0) * 100}%` }} onPointerDown={stop} onPointerUp={stop} onClick={() => setSpotOpen(v => v === i ? -1 : i)}><Calculator strokeWidth={1.6} aria-hidden /></button>)}
         {!tool && spots[spotOpen] && <TierCompare key={spotOpen} spot={spots[spotOpen]} bases={basesOf(spots, spots[spotOpen])} re={RE_TABS.test(label)} onClose={() => setSpotOpen(-1)} />}
