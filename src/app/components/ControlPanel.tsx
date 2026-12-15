@@ -312,35 +312,75 @@ function SecuritySettings() {
   </>;
 }
 
-// 로그인 계정 바꾸기(2026-12-15 사용자 '나') — dauril.com 관리자(admin) 로그인일 때만 보임(같은 날 사용자 '나만 바꿀 수 있게')
+// 로그인 계정 바꾸기(2026-12-15 사용자 '나') — dauril.com 관리자(admin) 로그인일 때만 보임(같은 날 사용자 '나만 바꿀 수 있게').
+// 관리 비밀번호(같은 날 사용자 고른 안): 로그인 비밀번호와 다른 두 번째 비밀번호 — 없으면 먼저 만들고, 계정을 바꿀 때 같이 넣음.
+async function authPost(path: string, body: object) {
+  try {
+    const r = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    return { ok: r.ok && !!d.ok, error: d.error as string | undefined, name: d.name as string | undefined };
+  } catch { return { ok: false, error: undefined, name: undefined }; }
+}
+
 function AccountSettings() {
   const [name, setName] = useState<string | null>(null);
-  const [f, setF] = useState({ current: '', id: '', pw: '', pw2: '' });
+  const [hasApw, setHasApw] = useState(false);
+  const [f, setF] = useState({ current: '', id: '', pw: '', pw2: '', apw: '', apwNew: '', apwNew2: '' });
+  const [changingApw, setChangingApw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   useEffect(() => {
     let live = true;
     fetch('/auth/state', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
-      if (live && d?.user?.name && d.user.role === 'admin') { setName(d.user.name); setF(v => ({ ...v, id: d.user.name })); }
+      if (live && d?.user?.name && d.user.role === 'admin') { setName(d.user.name); setHasApw(!!d.user.admin_pw); setF(v => ({ ...v, id: d.user.name })); }
     }).catch(() => {});
     return () => { live = false; };
   }, []);
   if (!name) return null;
   const set = (k: keyof typeof f) => ({ value: f[k], onChange: (e: { target: { value: string } }) => { setF({ ...f, [k]: e.target.value }); setMsg(''); } });
+  const clear = (id = name) => setF({ current: '', id, pw: '', pw2: '', apw: '', apwNew: '', apwNew2: '' });
+
+  // 관리 비밀번호 만들기(처음) · 바꾸기
+  const apwForm = !hasApw || changingApw;
+  const apwShort = f.apwNew.length > 0 && f.apwNew.length < 6;
+  const apwMismatch = f.apwNew2.length > 0 && f.apwNew !== f.apwNew2;
+  const apwReady = !busy && f.apwNew.length >= 6 && f.apwNew === f.apwNew2 && (hasApw ? !!f.apw : !!f.current);
+  const submitApw = async (e: FormEvent) => {
+    e.preventDefault(); if (!apwReady) return;
+    setBusy(true); setMsg('');
+    const r = await authPost('/auth/admin-pw', hasApw ? { admin_pw: f.apw, new_admin_pw: f.apwNew } : { current: f.current, new_admin_pw: f.apwNew });
+    if (r.ok) { setHasApw(true); setChangingApw(false); clear(); setMsg(hasApw ? '관리 비밀번호를 바꿨습니다.' : '관리 비밀번호를 만들었습니다.'); }
+    else setMsg(r.error || '저장하지 못했습니다');
+    setBusy(false);
+  };
+  if (apwForm) return <form className="settings-form settings-account" onSubmit={submitApw}>
+    <p className="settings-status">로그인 계정 · {name}</p>
+    <label>{hasApw ? '새 관리 비밀번호' : '관리 비밀번호'}<input type="password" autoComplete="new-password" maxLength={64} {...set('apwNew')} /></label>
+    <label>{hasApw ? '새 관리 비밀번호 확인' : '관리 비밀번호 확인'}<input type="password" autoComplete="new-password" maxLength={64} {...set('apwNew2')} /></label>
+    {apwShort && <p className="settings-message" role="alert">관리 비밀번호는 6자 이상이어야 합니다.</p>}
+    {apwMismatch && <p className="settings-message" role="alert">관리 비밀번호가 서로 다릅니다.</p>}
+    {hasApw
+      ? <label>지금 관리 비밀번호<input type="password" autoComplete="off" maxLength={64} {...set('apw')} /></label>
+      : <label>로그인 비밀번호<input type="password" autoComplete="current-password" maxLength={64} {...set('current')} /></label>}
+    <div className="settings-row">
+      <button type="submit" className="is-primary" disabled={!apwReady}>{hasApw ? '관리 비밀번호 바꾸기' : '관리 비밀번호 만들기'}</button>
+      {hasApw && <button type="button" onClick={() => { setChangingApw(false); clear(); setMsg(''); }}>취소</button>}
+    </div>
+    {msg && <p className="settings-message" role="status">{msg}</p>}
+  </form>;
+
+  // 계정 바꾸기
   const idNew = f.id.trim();
   const changed = (idNew && idNew !== name) || f.pw;
   const pwBad = f.pw.length > 0 && f.pw.length < 6;
   const mismatch = f.pw2.length > 0 && f.pw !== f.pw2;
-  const ready = !busy && f.current && idNew && changed && !pwBad && f.pw === f.pw2;
+  const ready = !busy && f.current && f.apw && idNew && changed && !pwBad && f.pw === f.pw2;
   const submit = async (e: FormEvent) => {
     e.preventDefault(); if (!ready) return;
     setBusy(true); setMsg('');
-    try {
-      const r = await fetch('/auth/account', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ current: f.current, new_name: idNew, new_password: f.pw || undefined }) });
-      const d = await r.json().catch(() => ({}));
-      if (r.ok && d.ok) { setName(d.name); setF({ current: '', id: d.name, pw: '', pw2: '' }); setMsg('바꿨습니다.'); }
-      else setMsg(d.error || '바꾸지 못했습니다');
-    } catch { setMsg('바꾸지 못했습니다'); }
+    const r = await authPost('/auth/account', { current: f.current, admin_pw: f.apw, new_name: idNew, new_password: f.pw || undefined });
+    if (r.ok && r.name) { setName(r.name); clear(r.name); setMsg('바꿨습니다.'); }
+    else setMsg(r.error || '바꾸지 못했습니다');
     setBusy(false);
   };
   return <form className="settings-form settings-account" onSubmit={submit}>
@@ -351,7 +391,11 @@ function AccountSettings() {
     {pwBad && <p className="settings-message" role="alert">비밀번호는 6자 이상이어야 합니다.</p>}
     {mismatch && <p className="settings-message" role="alert">비밀번호가 서로 다릅니다.</p>}
     <label>현재 비밀번호<input type="password" autoComplete="current-password" required {...set('current')} /></label>
-    <div className="settings-row"><button type="submit" className="is-primary" disabled={!ready}>계정 바꾸기</button></div>
+    <label>관리 비밀번호<input type="password" autoComplete="off" maxLength={64} required {...set('apw')} /></label>
+    <div className="settings-row">
+      <button type="submit" className="is-primary" disabled={!ready}>계정 바꾸기</button>
+      <button type="button" onClick={() => { setChangingApw(true); clear(); setMsg(''); }}>관리 비밀번호 바꾸기</button>
+    </div>
     {msg && <p className="settings-message" role="status">{msg}</p>}
   </form>;
 }

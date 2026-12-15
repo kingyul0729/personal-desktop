@@ -95,11 +95,33 @@ function cookie(request, value, maxAge) {
 }
 const audit = (env, user, action, target, detail) => env.DB.prepare('INSERT INTO audit (at, user, action, target, detail) VALUES (?, ?, ?, ?, ?)').bind(nowISO(), user || null, action, target || null, detail ? String(detail).slice(0, 300) : null).run();
 
+// 관리 비밀번호(2026-12-15 사용자 고른 안 '관리 비밀번호를 따로 두기'): 로그인 비밀번호를 누군가와 공유해도
+// 계정(아이디·비밀번호)은 이것까지 알아야 바꿈. 새 표·칸 없이 kv 표에 해시로만(admin_pw:<계정 번호>),
+// 틀리면 kv admin_pw_fail:<계정 번호>에 횟수를 세어 5번 틀리면 30분 잠금.
+const ADMIN_PW_FAILS = 5, ADMIN_PW_LOCK_MS = 30 * 60 * 1000;
+async function kvGet(env, key) { const r = await env.DB.prepare('SELECT value FROM kv WHERE key = ?').bind(key).first(); return r ? r.value : null; }
+async function kvSet(env, key, value, by) { await env.DB.prepare('INSERT INTO kv (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by').bind(key, value, nowISO(), by || null).run(); }
+async function kvDel(env, key) { await env.DB.prepare('DELETE FROM kv WHERE key = ?').bind(key).run(); }
+const adminPwHash = (env, uid) => kvGet(env, 'admin_pw:' + uid);
+// 맞으면 null, 아니면 돌려줄 오류 응답
+async function checkAdminPw(env, u, given, stored) {
+  const fk = 'admin_pw_fail:' + u.id;
+  let f = {}; try { f = JSON.parse(await kvGet(env, fk) || '{}'); } catch { f = {}; }
+  if (f.until && Date.now() < f.until) return json({ ok: false, error: '관리 비밀번호를 여러 번 틀려 30분 동안 바꿀 수 없습니다' }, 429);
+  if (await verifyPassword(String(given || ''), stored)) { if (f.n) await kvDel(env, fk); return null; }
+  const n = (f.until ? 0 : Number(f.n) || 0) + 1;
+  await kvSet(env, fk, JSON.stringify(n >= ADMIN_PW_FAILS ? { n, until: Date.now() + ADMIN_PW_LOCK_MS } : { n }), u.name);
+  await audit(env, u.name, 'admin_pw.fail', null, 'desktop');
+  return json({ ok: false, error: n >= ADMIN_PW_FAILS ? '관리 비밀번호를 여러 번 틀려 30분 동안 바꿀 수 없습니다' : '관리 비밀번호가 맞지 않습니다' }, n >= ADMIN_PW_FAILS ? 429 : 401);
+}
+
 async function handleAuth(request, env, url) {
   const path = url.pathname;
   if (path === '/auth/state') {
     const r = await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first(); const s = await readSession(env, request);
-    return json({ ok: true, needsSetup: !r || Number(r.n) === 0, user: s ? { name: s.name, role: s.role } : null });
+    const user = s ? { name: s.name, role: s.role } : null;
+    if (user && s.role === 'admin') user.admin_pw = !!(await adminPwHash(env, s.uid));
+    return json({ ok: true, needsSetup: !r || Number(r.n) === 0, user });
   }
   if (request.method !== 'POST') return json({ ok: false, error: '잘못된 요청' }, 405);
   if (request.headers.get('Origin') && request.headers.get('Origin') !== url.origin) return json({ ok: false, error: '요청을 확인할 수 없습니다' }, 403);
@@ -132,7 +154,11 @@ async function handleAuth(request, env, url) {
     // 2026-12-15 사용자 '나만 바꿀 수 있게': 관리자(admin) 계정만
     if (u.role !== 'admin') return json({ ok: false, error: '관리자만 바꿀 수 있습니다' }, 403);
     const current = String(body.current || ''), newName = String(body.new_name ?? u.name).trim(), newPw = String(body.new_password || '');
+    const apw = await adminPwHash(env, u.id);
+    if (!apw) return json({ ok: false, error: '관리 비밀번호를 먼저 만들어 주세요' }, 403);
     if (!(await verifyPassword(current, u.pw_hash))) { await audit(env, u.name, 'account.fail', null, 'desktop'); return json({ ok: false, error: '현재 비밀번호가 맞지 않습니다' }, 401); }
+    const bad = await checkAdminPw(env, u, body.admin_pw, apw); if (bad) return bad;
+    if (newPw && await verifyPassword(newPw, apw)) return json({ ok: false, error: '로그인 비밀번호는 관리 비밀번호와 달라야 합니다' }, 400);
     if (!newName) return json({ ok: false, error: '아이디를 입력해 주세요' }, 400);
     if (newName.length > 40) return json({ ok: false, error: '아이디는 40자까지입니다' }, 400);
     if (newPw && newPw.length < 6) return json({ ok: false, error: '비밀번호는 6자 이상이어야 합니다' }, 400);
@@ -141,6 +167,21 @@ async function handleAuth(request, env, url) {
     await env.DB.prepare('UPDATE users SET name = ?, pw_hash = ? WHERE id = ?').bind(newName, newPw ? await hashPassword(newPw) : u.pw_hash, u.id).run();
     await audit(env, newName, 'account.change', newName !== u.name ? `${u.name} → ${newName}` : null, newPw ? 'desktop · 비밀번호 바꿈' : 'desktop');
     return json({ ok: true, name: newName }, 200, { 'set-cookie': cookie(request, await makeSession(env, { id: u.id, name: newName, role: u.role }), untilMidnight()) });
+  }
+  // 관리 비밀번호 만들기·바꾸기: 관리자 본인만. 처음 만들 때는 로그인 비밀번호, 바꿀 때는 지금 관리 비밀번호를 맞혀야 함.
+  if (path === '/auth/admin-pw') {
+    const s = await readSession(env, request); if (!s) return json({ ok: false, error: '로그인 후 이용해 주세요' }, 401);
+    const u = await env.DB.prepare('SELECT id, name, role, pw_hash FROM users WHERE id = ?').bind(s.uid).first();
+    if (!u) return json({ ok: false, error: '계정을 찾을 수 없습니다' }, 404);
+    if (u.role !== 'admin') return json({ ok: false, error: '관리자만 바꿀 수 있습니다' }, 403);
+    const next = String(body.new_admin_pw || ''), apw = await adminPwHash(env, u.id);
+    if (apw) { const bad = await checkAdminPw(env, u, body.admin_pw, apw); if (bad) return bad; }
+    else if (!(await verifyPassword(String(body.current || ''), u.pw_hash))) { await audit(env, u.name, 'admin_pw.fail', null, 'desktop'); return json({ ok: false, error: '로그인 비밀번호가 맞지 않습니다' }, 401); }
+    if (next.length < 6) return json({ ok: false, error: '관리 비밀번호는 6자 이상이어야 합니다' }, 400);
+    if (await verifyPassword(next, u.pw_hash)) return json({ ok: false, error: '관리 비밀번호는 로그인 비밀번호와 달라야 합니다' }, 400);
+    await kvSet(env, 'admin_pw:' + u.id, await hashPassword(next), u.name);
+    await audit(env, u.name, apw ? 'admin_pw.change' : 'admin_pw.set', null, 'desktop');
+    return json({ ok: true });
   }
   if (path === '/auth/logout') return json({ ok: true }, 200, { 'set-cookie': cookie(request, '', 0) });
   return json({ ok: false, error: '없는 주소' }, 404);
