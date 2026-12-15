@@ -70,7 +70,8 @@ export async function handlePrograms(request, env, owner) {
   } else if (body.action === 'import') {
     // 같은 탭·같은 이름은 고치고 없으면 새로 — 두 번 올려도 겹치지 않음. 프로그램에 price·items가 없으면(설명만 든 파일) 금액·구성은 그대로 둠.
     const programs = Array.isArray(body.programs) ? body.programs.slice(0, 200) : [], lines = Array.isArray(body.lines) ? body.lines.slice(0, 50) : [];
-    if (body.format !== 'dachaeum-programs' || (!programs.length && !lines.length)) return json({ error: '프로그램 파일이 아니에요.' }, 400);
+    const dropOnly = (Array.isArray(body.drop_programs) && body.drop_programs.length) || (Array.isArray(body.drop_categories) && body.drop_categories.length); // 지우기만 든 파일(2026-12-15 사용자 '이 가격 없애줘')
+    if (body.format !== 'dachaeum-programs' || (!programs.length && !lines.length && !dropOnly)) return json({ error: '프로그램 파일이 아니에요.' }, 400);
     const [have, haveLines] = await Promise.all([
       st(env, 'SELECT id, category, name FROM price_programs WHERE owner = ?', owner).all(),
       st(env, 'SELECT id, category, name FROM price_program_lines WHERE owner = ?', owner).all(),

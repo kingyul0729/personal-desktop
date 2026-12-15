@@ -4325,3 +4325,14 @@ body.is-pb-focus .app-finder.is-drawer.is-drawer-open .finder-sidebar { display:
 
 /* 환경설정 · 로그인 계정 바꾸기(2026-12-15) — 잠금 설정과 선으로 나눔 */
 .settings-account { padding-bottom: 18px; margin-bottom: 6px; border-bottom: 1px solid #e3e6ea; }
+
+/* 가격표 캡처·저장 막기(2026-12-15 사용자) — 가릴 때는 맨 위 흰 화면, 그림은 길게 누르기·끌기·고르기 없음, 인쇄하면 가격표 그림 빈칸(순서지 프린트 .pb-print-root만 예외) */
+.pb-shield { display: none; }
+body.is-pb-shield .pb-shield { display: block; position: fixed; inset: 0; z-index: 2147483647; background: #fff; }
+.price-board img, .pb-full img, .pb-pics img, .pb-weeks-back img, .pb-print-root img {
+  -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; -webkit-user-select: none;
+}
+.price-board .pb-stage, .pb-full, .pb-pics, .pb-weeks-back { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+@media print {
+  .price-board img, .pb-full img, .pb-pics img, .pb-weeks-back img { visibility: hidden !important; }
+}

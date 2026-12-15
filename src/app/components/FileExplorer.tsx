@@ -77,8 +77,47 @@ const tierFolder = (t: string) => `선결제 ${t}`;
 const isTierFolder = (name: string) => TIERS.some(t => tierFolder(t) === name);
 const weeksFor = (all: PriceImage[], cat: string) => cat ? all.filter(i => i.name === cat || i.name.startsWith(`${cat} `)) : [];
 
+// 가격표 캡처·저장 막기(2026-12-15 사용자 '다른 컴퓨터·태블릿에서 캡처 못하게, 캡처 시 흰 화면, 저장도 안 되게')
+// 웹 화면은 기기의 캡처 버튼을 알 수 없어(아이패드·아이폰 화면 캡처는 아무 신호가 없음) 알 수 있는 때만 가린다:
+// 창이 다른 곳으로 넘어감(캡처 도구·다른 앱) · 화면이 숨겨짐 · Print Screen · ⌘/Win + Shift(맥·윈도우 캡처 단축키) → 흰 화면,
+// 인쇄 창 단축키는 막음, 그림 길게 누르기·오른쪽 클릭·끌어 놓기 저장 없음(CSS·contextmenu), 인쇄하면 가격표 그림은 빈칸(순서지 프린트만 예외)
+const GUARD = '.price-board, .pb-full, .pb-pics, .pb-weeks-back, .pb-print-root';
+const priceShown = () => !!document.querySelector('.pb-full, .pb-pics, .pb-weeks-back') || !!(document.querySelector('.price-board') as HTMLElement | null)?.offsetParent;
+function useCaptureShield() {
+  useEffect(() => {
+    let timer = 0;
+    const set = (on: boolean) => document.body.classList.toggle('is-pb-shield', on);
+    const on = () => { if (priceShown()) set(true); };
+    const offSoon = (ms = 0) => { window.clearTimeout(timer); timer = window.setTimeout(() => { if (document.visibilityState === 'visible' && document.hasFocus()) set(false); }, ms); };
+    const flash = () => { on(); window.clearTimeout(timer); timer = window.setTimeout(() => offSoon(), 1500); };
+    const down = (e: KeyboardEvent) => {
+      if (e.key === 'PrintScreen') { flash(); return; }
+      if (e.shiftKey && (e.metaKey || e.key === 'Meta' || e.key === 'OS')) on();
+      if ((e.metaKey || e.ctrlKey) && /^[ps]$/i.test(e.key) && priceShown()) { e.preventDefault(); flash(); }
+    };
+    const up = (e: KeyboardEvent) => { if (e.key === 'PrintScreen') { flash(); return; } if (!e.shiftKey || !e.metaKey) offSoon(800); };
+    const vis = () => { if (document.visibilityState === 'hidden') on(); else offSoon(300); };
+    const menu = (e: Event) => { if ((e.target as Element | null)?.closest?.(GUARD)) e.preventDefault(); };
+    const drag = (e: DragEvent) => { if ((e.target as Element | null)?.closest?.(GUARD)) e.preventDefault(); };
+    const focus = () => offSoon(200);
+    window.addEventListener('blur', on); window.addEventListener('focus', focus);
+    window.addEventListener('pagehide', on);
+    document.addEventListener('visibilitychange', vis);
+    window.addEventListener('keydown', down, true); window.addEventListener('keyup', up, true);
+    document.addEventListener('contextmenu', menu, true); document.addEventListener('dragstart', drag, true);
+    return () => {
+      window.clearTimeout(timer); set(false);
+      window.removeEventListener('blur', on); window.removeEventListener('focus', focus); window.removeEventListener('pagehide', on);
+      document.removeEventListener('visibilitychange', vis);
+      window.removeEventListener('keydown', down, true); window.removeEventListener('keyup', up, true);
+      document.removeEventListener('contextmenu', menu, true); document.removeEventListener('dragstart', drag, true);
+    };
+  }, []);
+}
+
 export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (folders: { id: string; name: string }[]) => void; goto?: { id: string; n: number }; onLocation?: (id: string) => void } = {}) {
   const [files, setFiles] = useState<PriceFiles>(initialPriceFiles);
+  useCaptureShield();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [tab, setTab] = useState(() => { try { return localStorage.getItem('price-tab') || ''; } catch { return ''; } });
@@ -330,6 +369,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   };
 
   return <div className={`price-board${editing ? ' is-editing' : ''}`} aria-label="가격표 보관함">
+    {createPortal(<div className="pb-shield" aria-hidden="true" />, document.body)}
     <header className="pb-top">
       <button type="button" className="pb-menu" aria-label="메뉴" onClick={() => window.dispatchEvent(new Event('app-menu'))}><Menu size={20} strokeWidth={1.8} /></button>
       <h2>가격표</h2>

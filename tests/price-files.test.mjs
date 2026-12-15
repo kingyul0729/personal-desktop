@@ -305,3 +305,11 @@ test('user 11-28: 프로그램 파일의 drop_programs는 겹친 예전 이름�
   const res = await post({ action: 'import', format: 'dachaeum-programs', drop_programs: [{ category: '홍조', name: '가 5회' }, { category: '홍조', name: '나' }, { category: '홍조', name: '없음' }], programs: [{ category: '홍조', name: '나', price: 3, items: [] }] });
   assert.deepEqual(res.programs.map(p => p.name).sort(), ['가 (5회)', '나']);
 });
+
+test('user 12-15: 지우기만 든 프로그램 파일(drop_programs만)도 받아서 그 줄만 지움', async () => {
+  const env = environment();
+  const post = async (body) => (await handleApi(request('/api/price-programs', body), env)).json();
+  await post({ action: 'import', format: 'dachaeum-programs', programs: [{ category: '색소', name: '가 10회 (나 S.V)', price: 1, items: [] }, { category: '색소', name: '다', price: 2, items: [] }] });
+  const res = await post({ action: 'import', format: 'dachaeum-programs', drop_programs: [{ category: '색소', name: '가 10회 (나 S.V)' }, { category: '색소', name: '없는 이름' }] });
+  assert.deepEqual(res.programs.map(p => p.name), ['다']);
+});
