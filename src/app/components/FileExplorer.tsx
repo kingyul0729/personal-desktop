@@ -524,7 +524,7 @@ const stop = (e: RPointerEvent) => e.stopPropagation();
 // 선결제권 적용가 비교(2026-12-09 사용자): 가격 글자 상자(숫자 + '만원') 전체를 누르면 그 가격 바로 아래(아래 자리가 모자라면 위)에 작은 창 —
 // 일반 결제 + 300·400·500만원권 금액과 절감액. 상자는 그림 비율이라 확대·회전에도 가격에 붙어 있음.
 // 재시술 5% 할인가(2026-12-14 사용자 '여드름·색소·흉터·홍조는 재시술 5% 할인가도, 선불권과 재시술 구분'): 그 탭 가격표의 계산기 창에만 '재시술' 칸 — 금액 = 정가 × 0.95(원 아래 올림, 프로그램 비교 재등록과 같은 `rePrice`), 선결제권 할인과 겹쳐 계산하지 않음
-export const RE_TABS = /여드름|색소|흉터|홍조/;
+export const RE_TABS = /여드름|색소|흉터|홍조|문신/; // 2026-12-16 사용자: 문신 제거도 선결제권 + 재티켓팅
 export function TierCompare({ spot, bases, re = false, onClose }: { spot: PriceSpot; bases: PriceSpot[]; re?: boolean; onClose: () => void }) {
   const [pick, setPick] = useState(0);
   const base = bases[pick];
