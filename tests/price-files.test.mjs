@@ -3,7 +3,6 @@ import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import worker, { handleApi, imageType } from '../worker/index.js';
-import { initialPriceFiles } from '../src/app/priceFiles.ts';
 import { imageDimensions } from './image-dimensions.mjs';
 
 function environment() {
@@ -31,16 +30,12 @@ function request(path, body, owner = 'owner-one', origin = 'https://site.test') 
   return new Request(`https://site.test${path}`, { method: body ? 'POST' : 'GET', headers, body: body ? body instanceof FormData ? body : JSON.stringify(body) : undefined });
 }
 
-test('anonymous browsing uses the current image catalog while storage is sign-in gated', async () => {
+test('anonymous browsing shows no price images while storage is sign-in gated', async () => {
   const env = environment();
   const original = await (await handleApi(request('/api/price-files', null, ''), env)).json();
-  assert.deepEqual(original, initialPriceFiles);
-  assert.equal(original.folders.length, 5);
-  assert.equal(original.images[0].src, '/documents/toning-special1-landscape.png');
-  assert.deepEqual(original.images.filter(image => image.folderId === 'toning').map(image => image.name), ['스페셜 토닝 1', '스페셜 토닝 2', '스페셜 토닝 3', '스페셜 토닝 4', '듀얼 토닝', '트리플 토닝', '흑자 제거']);
+  // 2026-12-15 사용자: 로그인 전에는 예전 기본 가격표를 보이지 않음
+  assert.deepEqual(original, { authenticated: false, folders: [], images: [] });
   assert.ok(!original.images.some(image => image.id === 'toning-original'));
-  assert.deepEqual(original.images.filter(image => image.folderId === 'skinbooster').map(image => image.name), ['스킨부스터 3종', '리바이브', '리투오', '힐로웨이브']);
-  assert.deepEqual(original.images.filter(image => image.folderId === 'acne').map(image => image.name), ['여드름 치료 원리', '여드름 치료 안내', '여드름 4주 패키지', '여드름 6주 패키지', '여드름 8주 패키지', '여드름 자국 지우기']);
   for (const image of original.images) {
     assert.ok(readFileSync(new URL(`../public${image.src}`, import.meta.url)).length > 0);
     for (const [orientation, source] of Object.entries(image.variants ?? {})) {

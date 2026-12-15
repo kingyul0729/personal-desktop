@@ -56,10 +56,8 @@ const cleanName = value => typeof value === 'string' ? value.trim().slice(0, 100
 const statement = (env, sql, ...args) => env.DB.prepare(sql).bind(...args);
 // Malformed requests are client errors, not storage outages.
 const decodeId = value => { try { return decodeURIComponent(value); } catch { return null; } };
-const publicFiles = () => ({ authenticated: false,
-  folders: defaults.map(([id, name, variant]) => ({ id, name, variant })),
-  images: defaultImages.map(([id, name, folderId, src]) => ({ id, name, folderId, ...imageSources(src) })),
-});
+// 로그인 전에는 가격표를 보이지 않음(2026-12-15 사용자 — 예전 기본 가격표 '스페셜 토닝 1' 등이 먼저 뜨던 것 삭제)
+const publicFiles = () => ({ authenticated: false, folders: [], images: [] });
 
 async function seed(env, owner) {
   const existing = await statement(env, 'SELECT id FROM price_folders WHERE owner = ? LIMIT 1', owner).first();

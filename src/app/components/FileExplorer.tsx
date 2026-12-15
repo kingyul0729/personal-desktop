@@ -8,7 +8,7 @@ import { askConfirm } from './AlertDialog';
 import { LoadingBox, SavingMark } from './Feedback';
 import { announceTrash, useTrashChange } from '../trash';
 import { ProgramCompare, ProgramEditor, emptyPrograms, loadPrograms, sendPrograms, type ProgramData } from './PriceProgramCompare';
-import { initialPriceFiles, type PriceFiles, type PriceFolder, type PriceImage } from '../priceFiles';
+import { type PriceFiles, type PriceFolder, type PriceImage } from '../priceFiles';
 import { TIERS, tierPrices, spotsFor, type PriceSpot, type SpotSheet } from '../priceTier';
 import { loadGrid } from '../priceGrid';
 import { imagePdf, isHomeScreenApp, sharePdf } from '../reportPdf';
@@ -116,6 +116,7 @@ function useCaptureShield() {
 }
 
 // 가격표 워터마크(2026-12-15 사용자 'Created by YURI KIM을 옅은 대각선으로, 우측 하단 빈칸에 같은 문구 조금 더 선명하게') — 그림 위에만, 그림과 같이 확대·회전, 누르기는 그대로 통과
+const EMPTY_FILES: PriceFiles = { authenticated: false, folders: [], images: [] };
 const WM = 'Created by YURI KIM';
 function Watermark() {
   return <div className="pb-wm" aria-hidden="true">
@@ -125,7 +126,7 @@ function Watermark() {
 }
 
 export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (folders: { id: string; name: string }[]) => void; goto?: { id: string; n: number }; onLocation?: (id: string) => void } = {}) {
-  const [files, setFiles] = useState<PriceFiles>(initialPriceFiles);
+  const [files, setFiles] = useState<PriceFiles>(EMPTY_FILES); // 예전 기본 가격표(스페셜 토닝 1 등)가 불러오기 전에 먼저 뜨지 않게(2026-12-15 사용자 '1번 먼저 떠, 삭제해줘')
   useCaptureShield();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(''), [notice, setNotice] = useState('');
