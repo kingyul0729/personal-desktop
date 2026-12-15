@@ -115,14 +115,8 @@ function useCaptureShield() {
   }, []);
 }
 
-// 가격표 워터마크(2026-12-15 사용자) — 오른쪽 아래 작은 글자만(대각선 반복은 같은 날 사용자 '처음부터 이러면 상담을 어떡해'로 뺌 — 캡처 때만 보이게는 웹에서 불가), 그림과 같이 확대·회전, 누르기는 그대로 통과
+// 가격표 워터마크는 2026-12-15 사용자 '하단 문장도 삭제'로 모두 뺌(대각선 반복은 앞서 뺌) — `os.css` '가격표 워터마크' 블록만 남음
 const EMPTY_FILES: PriceFiles = { authenticated: false, folders: [], images: [] };
-const WM = 'Created by YURI KIM';
-function Watermark() {
-  return <div className="pb-wm" aria-hidden="true">
-    <span className="pb-wm-mark">{WM}</span>
-  </div>;
-}
 
 export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (folders: { id: string; name: string }[]) => void; goto?: { id: string; n: number }; onLocation?: (id: string) => void } = {}) {
   const [files, setFiles] = useState<PriceFiles>(EMPTY_FILES); // 예전 기본 가격표(스페셜 토닝 1 등)가 불러오기 전에 먼저 뜨지 않게(2026-12-15 사용자 '1번 먼저 떠, 삭제해줘')
@@ -496,7 +490,6 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [] 
       <div className="pb-inkbox" style={zoom > 1 ? { width: `${zoom * 100}%` } : { transform: dx ? `translateX(${dx}px)` : undefined }}>
         <img key={image.id + String(tall)} src={src} alt={image.name} draggable={false}
           onLoad={e => { const im = e.currentTarget; if (im.naturalWidth) setRatio(im.naturalHeight / im.naturalWidth); }} />
-        <Watermark />
         {!tool && spots.map((sp, i) => sp.base && !basesOf(spots, sp).length ? null : <button key={i} type="button" className={`pb-spot${spotOpen === i ? ' is-on' : ''}`} aria-label={`${sp.label} ${manwon(sp.price)} 선결제권 적용가`} aria-expanded={spotOpen === i}
           style={{ left: `${sp.x0 * 100}%`, top: `${sp.y0 * 100}%`, width: `${(sp.x1 - sp.x0) * 100}%`, height: `${(sp.y1 - sp.y0) * 100}%` }} onPointerDown={stop} onPointerUp={stop} onClick={() => setSpotOpen(v => v === i ? -1 : i)}><Calculator strokeWidth={1.6} aria-hidden /></button>)}
         {!tool && spots[spotOpen] && <TierCompare key={spotOpen} spot={spots[spotOpen]} bases={basesOf(spots, spots[spotOpen])} re={RE_TABS.test(label)} onClose={() => setSpotOpen(-1)} />}
