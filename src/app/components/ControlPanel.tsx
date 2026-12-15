@@ -312,7 +312,7 @@ function SecuritySettings() {
   </>;
 }
 
-// 로그인 계정 바꾸기(2026-12-15 사용자 '나') — dauril.com 로그인일 때만 보임(/auth/state가 사용자를 돌려줄 때)
+// 로그인 계정 바꾸기(2026-12-15 사용자 '나') — dauril.com 관리자(admin) 로그인일 때만 보임(같은 날 사용자 '나만 바꿀 수 있게')
 function AccountSettings() {
   const [name, setName] = useState<string | null>(null);
   const [f, setF] = useState({ current: '', id: '', pw: '', pw2: '' });
@@ -321,7 +321,7 @@ function AccountSettings() {
   useEffect(() => {
     let live = true;
     fetch('/auth/state', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
-      if (live && d?.user?.name) { setName(d.user.name); setF(v => ({ ...v, id: d.user.name })); }
+      if (live && d?.user?.name && d.user.role === 'admin') { setName(d.user.name); setF(v => ({ ...v, id: d.user.name })); }
     }).catch(() => {});
     return () => { live = false; };
   }, []);

@@ -41,6 +41,11 @@ test('user 12-15: 로그인 계정 바꾸기 — 현재 비밀번호 확인 · �
   assert.equal((await post('/auth/login', { name: '팀장테스트', password: 'old-pass-1' })).status, 401);
   assert.equal((await post('/auth/login', { name: '새아이디', password: 'old-pass-1' })).status, 401);
   assert.equal((await post('/auth/login', { name: '새아이디', password: 'new-pass-2' })).status, 200);
+  // 관리자가 아닌 직원은 자기 계정도 못 바꿈
+  db.prepare(`UPDATE users SET pw_hash = (SELECT pw_hash FROM users WHERE name = '새아이디') WHERE name = '다른직원'`).run();
+  const staff = await post('/auth/login', { name: '다른직원', password: 'new-pass-2' });
+  assert.equal(staff.status, 200);
+  assert.equal((await post('/auth/account', { current: 'new-pass-2', new_name: '바꿔봄' }, staff.cookie)).status, 403);
   const log = db.prepare(`SELECT detail FROM audit WHERE action = 'account.change'`).all();
   assert.equal(log.length, 1); assert.ok(!JSON.stringify(log).includes('new-pass-2'), '비밀번호는 기록에 안 남음');
 });

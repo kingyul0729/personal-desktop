@@ -129,6 +129,8 @@ async function handleAuth(request, env, url) {
     const s = await readSession(env, request); if (!s) return json({ ok: false, error: '로그인 후 이용해 주세요' }, 401);
     const u = await env.DB.prepare('SELECT id, name, role, pw_hash FROM users WHERE id = ?').bind(s.uid).first();
     if (!u) return json({ ok: false, error: '계정을 찾을 수 없습니다' }, 404);
+    // 2026-12-15 사용자 '나만 바꿀 수 있게': 관리자(admin) 계정만
+    if (u.role !== 'admin') return json({ ok: false, error: '관리자만 바꿀 수 있습니다' }, 403);
     const current = String(body.current || ''), newName = String(body.new_name ?? u.name).trim(), newPw = String(body.new_password || '');
     if (!(await verifyPassword(current, u.pw_hash))) { await audit(env, u.name, 'account.fail', null, 'desktop'); return json({ ok: false, error: '현재 비밀번호가 맞지 않습니다' }, 401); }
     if (!newName) return json({ ok: false, error: '아이디를 입력해 주세요' }, 400);
