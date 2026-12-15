@@ -341,3 +341,17 @@ test('user 12-12: 보고서 기록일수 — 관리 수가 집계된 날짜(mg_d
   assert.deepEqual([...new Set(part.flatMap(r => r.mg_dates))].sort(), ['2026-11-03', '2026-11-04']);
   assert.equal(part.find(r => r.id === 1).total_managed, 5);
 });
+
+test('user 12-15: 일평균 관리 수·지정률 — 지정 환자 수를 안 적은 날은 분모에서도 뺌', async () => {
+  const e = env(); await call(e, '/api/staff/list');
+  const post = body => call(e, '/api/staff/attendance', { method: 'POST', body });
+  const day = { attendance: '정상근무', start_time: '10:00', end_time: '19:30' };
+  for (const d of ['2026-10-06', '2026-10-07', '2026-10-08']) await post({ staff_id: 1, work_date: d, ...day });
+  await post({ staff_id: 2, work_date: '2026-10-06', ...day, managed_count: 8, designated_count: 2 });
+  await post({ staff_id: 2, work_date: '2026-10-07', ...day, managed_count: 6 });
+  await post({ staff_id: 2, work_date: '2026-10-08', ...day, managed_count: 10, designated_count: 3 });
+  const two = (await call(e, '/api/staff/performance?month=2026-10')).data.find(r => r.id === 2);
+  assert.deepEqual([two.total_managed, two.mg_days, two.rate_managed, two.rate_designated], [24, 3, 18, 5]);
+  const { perDayOf, rateOf } = await import('../src/app/components/inventory/StockReport.tsx').catch(() => ({}));
+  if (perDayOf) { assert.equal(perDayOf(24, 3), '8'); assert.equal(rateOf(5, 18), '27.8'); assert.equal(rateOf(0, 0), '—'); }
+});

@@ -867,7 +867,7 @@ staff.get("/performance", async (c) => {
     if (s.status === "retired" && !includeRetired && (!s.retire_date || s.retire_date < monthStart)) continue;
     const att = attByStaff[s.id] || [];
     const isLeaderSelf = s.is_leader === 1;
-    let workDays = 0, totalMin = 0, totalMgSum = 0, totalMgCnt = 0, dgSum = 0, dgCnt = 0, leaveUsed = 0;
+    let workDays = 0, totalMin = 0, totalMgSum = 0, totalMgCnt = 0, dgSum = 0, dgCnt = 0, leaveUsed = 0, rateMg = 0, rateDg = 0;
     const mgDates = []; // 관리 수가 집계에 들어간 날(보고서 기록일수 = 직원 모두의 이 날짜를 겹치지 않게 센 수, 2026-12-12 사용자)
 
     let consultCount = 0;
@@ -937,6 +937,8 @@ staff.get("/performance", async (c) => {
         totalMgSum += r.managed_count;
         totalMgCnt++;
         mgDates.push(r.work_date);
+        // 지정률(2026-12-15 사용자): 지정 환자 수를 적은 날만 — 그날 관리 수가 분모, 지정 환자 수가 분자(안 적은 날은 둘 다 뺌)
+        if (r.designated_count != null) { rateMg += r.managed_count; rateDg += r.designated_count; }
       }
       // 지정 환자 수 월 합계(원장님 확인용): 본인이 근무(정상근무·출퇴근 기타)했거나 상담한 날의 값. 풀상담일 값도 같은 칸에 합친다(2026-11-10 '풀상담 지정' 열 없앰).
       // 휴무·연차·휴일·병원휴무·미기록·무급 날의 보존된 값은 넣지 않는다
@@ -967,6 +969,10 @@ staff.get("/performance", async (c) => {
       avg_designated: dgCnt > 0 ? Math.round(dgSum / dgCnt * 10) / 10 : null,
       leave_used: leaveUsed,
       mg_dates: mgDates,
+      // 일평균 관리 수 = 관리 수 ÷ 관리 수가 집계된 날(mg_days), 지정률 = rate_designated ÷ rate_managed × 100 (2026-12-15 사용자, 표시용)
+      mg_days: totalMgCnt,
+      rate_managed: rateMg,
+      rate_designated: rateDg,
       remain_leave: remainLeave(s.total_leave, s.used_leave),
       // 지급연차(화면 '지급연차' 표시용)
       total_leave: s.total_leave,

@@ -4367,3 +4367,9 @@ body.is-pb-shield .pb-shield { display: block; position: fixed; inset: 0; z-inde
 .pb-tiertable tbody th { font-size: 14px; font-weight: 500; color: #3d434c; }
 .pb-tiertable tbody td { font-size: 16px; font-weight: 700; color: #1f2328; }
 .pb-tiertable tbody tr:last-child > * { border-bottom: 0; }
+
+/* 연말 직원별 실적 = 근태 현황 | 관리 실적 두 표(2026-12-15 사용자 '가로 한 줄에 다 넣으면 복잡') */
+.rp-staff2 { gap: 20px; }
+.rp-staff2 .rp-sub { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: #3d434c; }
+.rp-staff2 .sf-table th, .rp-staff2 .sf-table td { white-space: nowrap; }
+@container sfw (max-width: 760px) { .sf-wrap .iv-duo.rp-staff2 { grid-template-columns: minmax(0, 1fr); } }
