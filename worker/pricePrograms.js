@@ -77,6 +77,7 @@ export async function handlePrograms(request, env, owner) {
       st(env, 'SELECT id, category, name FROM price_program_lines WHERE owner = ?', owner).all(),
     ]);
     const key = (c, n) => `${c}\u0000${n}`;
+    const loose = n => String(n).toLowerCase().replace(/s\s*[./]?\s*v|서비스/g, 'sv').replace(/포함|[\s()（）]/g, '');
     const pid = new Map(have.results.map(r => [key(r.category, r.name), r.id])), lid = new Map(haveLines.results.map(r => [key(r.category, r.name), r.id]));
     const stmts = [];
     // drop_categories: 탭 이름을 바꾼 뒤 남은 예전 탭 자료를 통째로 지움(2026-11-27 사용자 '흉터·모공' 삭제) — 이 파일에 든 탭은 지우지 않음
@@ -89,8 +90,12 @@ export async function handlePrograms(request, env, owner) {
     // drop_programs: 같은 탭에 이름만 다른 겹친 줄(예전 이름이 다시 들어간 것)을 지움 — 이 파일에 든 이름은 안 지움(2026-11-28 사용자 '선택 2가지임')
     const keepNames = new Set(programs.map(p => key(clean(p?.category), clean(p?.name))));
     for (const d of (Array.isArray(body.drop_programs) ? body.drop_programs : []).slice(0, 100)) {
-      const k = key(clean(d?.category), clean(d?.name));
-      if (!clean(d?.name) || keepNames.has(k) || !pid.has(k)) continue;
+      const c = clean(d?.category), want = clean(d?.name);
+      if (!want) continue;
+      // 이름이 화면 글자와 조금 달라도(띄어쓰기·S.V/S/V/서비스·'포함'·괄호) 같은 탭에서 하나만 맞으면 그 줄(2026-12-15 사용자 '이거 아니라나깐')
+      let k = key(c, want);
+      if (!pid.has(k)) { const hit = [...pid.keys()].filter(x => x.startsWith(`${c}\u0000`) && loose(x.slice(c.length + 1)) === loose(want)); if (hit.length === 1) k = hit[0]; }
+      if (keepNames.has(k) || !pid.has(k)) continue;
       stmts.push(st(env, 'DELETE FROM price_programs WHERE id = ? AND owner = ?', pid.get(k), owner));
       pid.delete(k);
     }
@@ -126,7 +131,7 @@ export async function handlePrograms(request, env, owner) {
         : st(env, 'UPDATE price_programs SET name = ?, line = ?, descr = ?, fit = ?, updated_at = ? WHERE id = ? AND owner = ?', name, line, desc, fit, now, id, owner));
       else stmts.push(st(env, 'INSERT INTO price_programs (id, owner, category, name, price, items, line, descr, fit, sort, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', crypto.randomUUID(), owner, category, name, price, items, line, desc, fit, i + 1, now));
     });
-    if (!stmts.length) return json({ error: '넣을 프로그램이 없어요.' }, 400);
+    if (!stmts.length) return json({ error: dropOnly && !programs.length && !lines.length ? '지울 프로그램을 찾지 못했어요.' : '넣을 프로그램이 없어요.' }, 400);
     await env.DB.batch(stmts);
   } else return json({ error: '지원하지 않는 작업입니다.' }, 400);
   return json(await list(env, owner));

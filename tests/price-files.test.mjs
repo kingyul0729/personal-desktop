@@ -313,3 +313,13 @@ test('user 12-15: 지우기만 든 프로그램 파일(drop_programs만)도 받�
   const res = await post({ action: 'import', format: 'dachaeum-programs', drop_programs: [{ category: '색소', name: '가 10회 (나 S.V)' }, { category: '색소', name: '없는 이름' }] });
   assert.deepEqual(res.programs.map(p => p.name), ['다']);
 });
+
+test('user 12-15: 지우기 이름이 띄어쓰기·S.V/서비스·포함만 달라도 같은 탭의 그 줄을 지움', async () => {
+  const env = environment();
+  const post = async (body) => (await handleApi(request('/api/price-programs', body), env)).json();
+  await post({ action: 'import', format: 'dachaeum-programs', programs: [{ category: '색소', name: '토닝 + LDM 트리플 10회(스타룩스1540 S.V)', price: 1, items: [] }, { category: '색소', name: '다', price: 2, items: [] }] });
+  const res = await post({ action: 'import', format: 'dachaeum-programs', drop_programs: [{ category: '색소', name: '토닝 + LDM 트리플 10회 (스타룩스 1540 서비스 포함)' }] });
+  assert.deepEqual(res.programs.map(p => p.name), ['다']);
+  const none = await (await handleApi(request('/api/price-programs', { action: 'import', format: 'dachaeum-programs', drop_programs: [{ category: '색소', name: '없음' }] }), env)).json();
+  assert.equal(none.error, '지울 프로그램을 찾지 못했어요.');
+});
