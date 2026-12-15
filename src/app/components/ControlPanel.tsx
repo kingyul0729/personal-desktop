@@ -1,5 +1,5 @@
 import { announceTrash } from '../trash';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowDown, ArrowUp, ChevronRight, FilePlus, FolderPlus, ImagePlus, Lock, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useDesktop, type SettingsTab } from '../useDesktop';
 import { iconArt, parentChain, type UserFile } from '../desktopModel';
@@ -284,6 +284,7 @@ function SecuritySettings() {
   };
   return <>
     <div className="settings-row"><a className="settings-logout" href="/auth/signout" target="_top">로그아웃</a></div>
+    <AccountSettings />
     <label className="settings-form">잠글 파일·폴더<select value={selected?.id ?? ''} onChange={event => { setSecurityId(event.target.value || null); reset(); }}>
       <option value="">선택해 주세요</option>
       {data.files.map(file => <option key={file.id} value={file.id}>{parentChain(data.files, file.id).map(item => item.name).join(' / ')}{file.locked ? ' (잠금)' : ''}</option>)}
@@ -309,4 +310,48 @@ function SecuritySettings() {
     </>)}
     {feedback.view}
   </>;
+}
+
+// 로그인 계정 바꾸기(2026-12-15 사용자 '나') — dauril.com 로그인일 때만 보임(/auth/state가 사용자를 돌려줄 때)
+function AccountSettings() {
+  const [name, setName] = useState<string | null>(null);
+  const [f, setF] = useState({ current: '', id: '', pw: '', pw2: '' });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    let live = true;
+    fetch('/auth/state', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => {
+      if (live && d?.user?.name) { setName(d.user.name); setF(v => ({ ...v, id: d.user.name })); }
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  if (!name) return null;
+  const set = (k: keyof typeof f) => ({ value: f[k], onChange: (e: { target: { value: string } }) => { setF({ ...f, [k]: e.target.value }); setMsg(''); } });
+  const idNew = f.id.trim();
+  const changed = (idNew && idNew !== name) || f.pw;
+  const pwBad = f.pw.length > 0 && f.pw.length < 6;
+  const mismatch = f.pw2.length > 0 && f.pw !== f.pw2;
+  const ready = !busy && f.current && idNew && changed && !pwBad && f.pw === f.pw2;
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); if (!ready) return;
+    setBusy(true); setMsg('');
+    try {
+      const r = await fetch('/auth/account', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ current: f.current, new_name: idNew, new_password: f.pw || undefined }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.ok) { setName(d.name); setF({ current: '', id: d.name, pw: '', pw2: '' }); setMsg('바꿨습니다.'); }
+      else setMsg(d.error || '바꾸지 못했습니다');
+    } catch { setMsg('바꾸지 못했습니다'); }
+    setBusy(false);
+  };
+  return <form className="settings-form settings-account" onSubmit={submit}>
+    <p className="settings-status">로그인 계정 · {name}</p>
+    <label>새 아이디<input autoComplete="username" maxLength={40} required {...set('id')} /></label>
+    <label>새 비밀번호<input type="password" autoComplete="new-password" maxLength={64} {...set('pw')} /></label>
+    {f.pw && <label>새 비밀번호 확인<input type="password" autoComplete="new-password" maxLength={64} {...set('pw2')} /></label>}
+    {pwBad && <p className="settings-message" role="alert">비밀번호는 6자 이상이어야 합니다.</p>}
+    {mismatch && <p className="settings-message" role="alert">비밀번호가 서로 다릅니다.</p>}
+    <label>현재 비밀번호<input type="password" autoComplete="current-password" required {...set('current')} /></label>
+    <div className="settings-row"><button type="submit" className="is-primary" disabled={!ready}>계정 바꾸기</button></div>
+    {msg && <p className="settings-message" role="status">{msg}</p>}
+  </form>;
 }

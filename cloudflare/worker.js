@@ -122,6 +122,24 @@ async function handleAuth(request, env, url) {
     await audit(env, u.name, 'login', null, 'desktop');
     return json({ ok: true }, 200, { 'set-cookie': cookie(request, await makeSession(env, { id: u.id, name: u.name, role: u.role }), untilMidnight()) });
   }
+  // 로그인 계정 바꾸기(2026-12-15 사용자 '아이디 비밀번호 변경' · 고른 안 '환경설정에 칸'): 로그인한 본인만, 현재 비밀번호를 맞혀야
+  // 새 아이디(이름)·새 비밀번호로 바꿈. 비밀번호는 해시로만 저장, 기록(audit)에는 아이디 바뀐 것만 남기고 비밀번호는 남기지 않음.
+  // 앱 자료는 계정 번호(uid)로 묶여 있어 아이디를 바꿔도 그대로이고, 동의서 사이트와 같은 계정이라 거기도 같이 바뀜.
+  if (path === '/auth/account') {
+    const s = await readSession(env, request); if (!s) return json({ ok: false, error: '로그인 후 이용해 주세요' }, 401);
+    const u = await env.DB.prepare('SELECT id, name, role, pw_hash FROM users WHERE id = ?').bind(s.uid).first();
+    if (!u) return json({ ok: false, error: '계정을 찾을 수 없습니다' }, 404);
+    const current = String(body.current || ''), newName = String(body.new_name ?? u.name).trim(), newPw = String(body.new_password || '');
+    if (!(await verifyPassword(current, u.pw_hash))) { await audit(env, u.name, 'account.fail', null, 'desktop'); return json({ ok: false, error: '현재 비밀번호가 맞지 않습니다' }, 401); }
+    if (!newName) return json({ ok: false, error: '아이디를 입력해 주세요' }, 400);
+    if (newName.length > 40) return json({ ok: false, error: '아이디는 40자까지입니다' }, 400);
+    if (newPw && newPw.length < 6) return json({ ok: false, error: '비밀번호는 6자 이상이어야 합니다' }, 400);
+    if (newName === u.name && !newPw) return json({ ok: false, error: '바뀐 내용이 없습니다' }, 400);
+    if (newName !== u.name && await env.DB.prepare('SELECT id FROM users WHERE name = ? AND id <> ?').bind(newName, u.id).first()) return json({ ok: false, error: '이미 쓰는 아이디입니다' }, 409);
+    await env.DB.prepare('UPDATE users SET name = ?, pw_hash = ? WHERE id = ?').bind(newName, newPw ? await hashPassword(newPw) : u.pw_hash, u.id).run();
+    await audit(env, newName, 'account.change', newName !== u.name ? `${u.name} → ${newName}` : null, newPw ? 'desktop · 비밀번호 바꿈' : 'desktop');
+    return json({ ok: true, name: newName }, 200, { 'set-cookie': cookie(request, await makeSession(env, { id: u.id, name: newName, role: u.role }), untilMidnight()) });
+  }
   if (path === '/auth/logout') return json({ ok: true }, 200, { 'set-cookie': cookie(request, '', 0) });
   return json({ ok: false, error: '없는 주소' }, 404);
 }
