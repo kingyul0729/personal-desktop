@@ -1,6 +1,6 @@
-import { rePrice, RE_RATE } from '../consultMode';
+import { RE_RATE } from '../consultMode';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
-import { Maximize2, Menu, ChevronLeft, Images, ChevronRight, Eraser, FolderInput, GripVertical, Minus, Pencil, PenLine, Plus, Printer, Trash2, Undo2, X } from 'lucide-react';
+import { Check, Maximize2, Menu, ChevronLeft, Images, ChevronRight, Eraser, FolderInput, GripVertical, Minus, Pencil, PenLine, Plus, Printer, Trash2, Undo2, X } from 'lucide-react';
 import { INK_COLORS, InkLayer, NOTE_W, type InkTool, type Stroke } from './StudyInk';
 import { createPortal } from 'react-dom';
 import { KittyDialog } from './KittyDialog';
@@ -9,8 +9,9 @@ import { LoadingBox, SavingMark } from './Feedback';
 import { announceTrash, useTrashChange } from '../trash';
 import { ProgramCompare, ProgramEditor, emptyPrograms, loadPrograms, sendPrograms, type ProgramData } from './PriceProgramCompare';
 import { type PriceFiles, type PriceFolder, type PriceImage } from '../priceFiles';
-import { TIERS, tierPrices, spotsFor, doctorPages, countOf, countSiblings, type Doc, type PriceSpot, type SpotSheet } from '../priceTier';
+import { TIERS, tierPrices, spotsFor, doctorPages, type Doc, type PriceSpot, type SpotSheet } from '../priceTier';
 import { loadGrid } from '../priceGrid';
+import { buildCatalog, cartTotals, itemBase, itemBases, itemFromSpot, itemPrice, matchItem, type CartItem } from '../tierCart';
 import { imagePdf, isHomeScreenApp, sharePdf } from '../reportPdf';
 import { manwon, tierExcluded } from '../eventCompare';
 
@@ -418,7 +419,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
       : mode === 'print' ? <SheetPrint sheets={sheets} loading={loading} pending={pending} onAdd={addSheet} onRemove={image => void removeSheet(image)} />
       : images.length ? <>{docImages && <div className="pb-docs" role="group" aria-label="원장님">
         {([['main', '대표 원장님'], ['sub', '부원장님']] as const).map(([d, n]) => <button key={d} type="button" aria-pressed={doc === d} onClick={() => current && setDocs(o => ({ ...o, [current.id]: d }))}>{n}</button>)}
-      </div>}<Pager key={pageKey} images={images} page={page} tall={tall} onPage={go} label={current?.name ?? ''} spots={hereSpots} onPics={canPics ? () => setPicsOpen(true) : undefined} /></>
+      </div>}<Pager key={pageKey} images={images} page={page} tall={tall} onPage={go} label={current?.name ?? ''} spots={hereSpots} catalog={spotSheets} onPics={canPics ? () => setPicsOpen(true) : undefined} /></>
         : <div className="pb-empty">{loading ? <LoadingBox label="가격표 불러오는 중…" /> : '가격표 없음'}</div>}
     {weeksOpen && <WeeksView label={weeksCat} images={weeksFrom ? weeksOnly(weeks, weeksCat, weeksFrom) : weeksHere} tall={tall} canEdit={files.authenticated} pending={pending} onAdd={addWeeks} onRemove={image => void removeWeeks(image)} onClose={() => { setWeeksOpen(false); setWeeksFrom(null); }} />}
     {picsOpen && <PicsView label={weeksCat} groups={pics} start={picStart(pics, weeksNames)} tall={tall} canEdit={files.authenticated && editing} pending={pending} onAdd={addPics} onRemove={image => void removePics(image)} onClose={() => setPicsOpen(false)} />}
@@ -435,7 +436,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
 
 // 넘겨 보기(2026-11-22 사용자 화면대로, 가격표 색은 손대지 않고 틀만): 탭 아래에 한 장씩(비율 유지), 좌우로 밀거나 ‹ › 로 넘김, 아래 점 + 'N / M'.
 // 그림을 한 번 누르면 꽉 찬 화면(왼쪽 메뉴·탭 없이) — 위 오른쪽 '탭 N / M · − · + · 닫기', 양옆 ‹ ›, 한 번 탭 = 버튼 숨기기/보이기, 두 번 탭 = 2.5배.
-function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [] }: { images: PriceImage[]; page: number; tall: boolean; onPage: (n: number) => void; label: string; onWeeks?: (names: string[]) => void; onPics?: () => void; spots?: PriceSpot[] }) {
+function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [], catalog = [] }: { images: PriceImage[]; page: number; tall: boolean; onPage: (n: number) => void; label: string; onWeeks?: (names: string[]) => void; onPics?: () => void; spots?: PriceSpot[]; catalog?: SpotSheet[] }) {
   const [full, setFull] = useState(false);
   const [controls, setControls] = useState(true);
   const [zoom, setZoom] = useState(1);
@@ -462,7 +463,7 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [] 
   }, [page, tall, images]);
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest('input,textarea,dialog') || document.querySelector('.pb-weeks-back, .pb-pics')) return; // 주차 창이 위에 떠 있으면 그 창만
+      if ((e.target as HTMLElement)?.closest('input,textarea,dialog') || document.querySelector('.pb-weeks-back, .pb-pics, .pb-tierpop')) return; // 주차 창이 위에 떠 있으면 그 창만
       if (e.key === 'ArrowRight') onPage(page + 1); if (e.key === 'ArrowLeft') onPage(page - 1); if (e.key === 'Escape') closeFull();
     };
     window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on);
@@ -498,7 +499,7 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [] 
         {!tool && spots.map((sp, i) => sp.base && !basesOf(spots, sp).length ? null : <button key={i} type="button" className={`pb-spot${sp.table ? ' is-table' : ''}${spotOpen === i ? ' is-on' : ''}`} aria-label={sp.table ? `${sp.label} 선결제권 적용가` : `${sp.label} ${manwon(sp.price)} 선결제권 적용가`} aria-expanded={spotOpen === i}
           style={{ left: `${sp.x0 * 100}%`, top: `${sp.y0 * 100}%`, width: `${(sp.x1 - sp.x0) * 100}%`, height: `${(sp.y1 - sp.y0) * 100}%` }} onPointerDown={stop} onPointerUp={stop} onClick={() => setSpotOpen(v => v === i ? -1 : i)} />)}
         {!tool && spots[spotOpen]?.table && <TierTable key={spotOpen} spot={spots[spotOpen]} onClose={() => setSpotOpen(-1)} />}
-        {!tool && spots[spotOpen] && !spots[spotOpen].table && <TierCompare key={spotOpen} spot={spots[spotOpen]} spots={spots} re={RE_TABS.test(label)} onClose={() => setSpotOpen(-1)} />}
+        {!tool && spots[spotOpen] && !spots[spotOpen].table && <TierCompare key={spotOpen} spot={spots[spotOpen]} spots={spots} cat={label} sheetName={image.name} catalog={catalog} re={RE_TABS.test(label)} onClose={() => setSpotOpen(-1)} />}
         {full && (tool || ink.length > 0) && <InkLayer strokes={ink} tool={tool} onChange={setInk} scroller={() => stage.current} vb={[NOTE_W, Math.round(NOTE_W * ratio)]} />}
       </div>
     </div>
@@ -530,36 +531,65 @@ const stop = (e: RPointerEvent) => e.stopPropagation();
 // 일반 결제 + 300·400·500만원권 금액과 절감액. 상자는 그림 비율이라 확대·회전에도 가격에 붙어 있음.
 // 재시술 5% 할인가(2026-12-14 사용자 '여드름·색소·흉터·홍조는 재시술 5% 할인가도, 선불권과 재시술 구분'): 그 탭 가격표의 계산기 창에만 '재시술' 칸 — 금액 = 정가 × 0.95(원 아래 올림, 프로그램 비교 재등록과 같은 `rePrice`), 선결제권 할인과 겹쳐 계산하지 않음
 export const RE_TABS = /여드름|색소|흉터|홍조|문신/; // 2026-12-16 사용자: 문신 제거도 선결제권 + 재티켓팅
-// 2026-12-16 사용자 '현재 가격표 디자인에 맞춰서': 가격 숫자를 누르면 뜨는 창 — 뒤 화면은 은은하게 어둡게, 흰 바탕 + 가격표 베이지 테두리,
-// 300·400·500만원권 세 칸(얇은 세로선), 바깥을 누르면 닫힘, 회수만 다른 가격(1·3·5·10회)은 위 [1회 | 3회]로 바로 바꿔 봄.
-// 할인 제외 가격(이벤트가·리프팅 고객가 등)은 금액과 '선결제권 중복 할인 불가'만.
-export function TierCompare({ spot, spots, re = false, onClose }: { spot: PriceSpot; spots: PriceSpot[]; re?: boolean; onClose: () => void }) {
-  const sibs = countSiblings(spots, spot);
-  const [cur, setCur] = useState(spot);
-  const [pick, setPick] = useState(0);
-  const bases = basesOf(spots, cur);
-  const base = bases[Math.min(pick, bases.length - 1)];
-  const total = cur.price + (base?.price ?? 0);
-  const below = spot.y1 < 0.62, right = (spot.x0 + spot.x1) / 2 > 0.5;
-  const style: CSSProperties = { ...(below ? { top: `calc(${spot.y1 * 100}% + 6px)` } : { bottom: `calc(${(1 - spot.y0) * 100}% + 6px)` }), ...(right ? { right: `max(2%, ${(1 - spot.x1) * 100}%)` } : { left: `max(2%, ${spot.x0 * 100}%)` }) };
+// 2026-12-16 밤 사용자 그림 '선결제권 적용 금액 비교': 가격을 누르면 화면 가운데 창(뒤 화면은 흐리게) — 그 시술 한 줄로 시작,
+// 줄마다 [1회 | 3회] 회수 바꾸기·금액·× 빼기, [+ 시술 추가]로 다른 시술을 검색·탭별로 더함(창은 아래로 늘어나고, 많아지면 목록만 밀어 봄 — 합계·할인 칸은 그대로).
+// 정상가 합계 → 300·400·500만원권 세 칸(할인율 브라운 · 적용가 네이비 · 'N만원 절약' 회색, 얇은 세로선). 할인 제외 줄(이벤트가·제모 패키지·리프팅 고객가)은 할인 없이 그대로 더함.
+// 재티켓팅 탭 시술이 있으면 아래 '재티켓팅' 한 줄(5%, 선결제권과 겹쳐 계산하지 않음). 바깥·× ·Esc로 닫힘. 이번 상담에만(저장 안 함).
+const Won = ({ v, big = false }: { v: number; big?: boolean }) => <span className={`pb-tp-won${big ? ' is-big' : ''}`}><b>{manwon(v).replace('만원', '')}</b><i>만원</i></span>;
+export function TierCompare({ spot, spots, cat = '', sheetName = '', catalog = [], re = false, onClose }: { spot: PriceSpot; spots: PriceSpot[]; cat?: string; sheetName?: string; catalog?: SpotSheet[]; re?: boolean; onClose: () => void }) {
+  const [items, setItems] = useState<CartItem[]>(() => [itemFromSpot(spot, spots, cat, sheetName)]);
+  const [adding, setAdding] = useState(false);
+  const all = useMemo(() => buildCatalog(catalog), [catalog]);
+  const sum = cartTotals(items, re ? (c => RE_TABS.test(c) || c === cat) : undefined);
+  const set = (i: number, f: (it: CartItem) => CartItem) => setItems(v => v.map((it, k) => k === i ? f(it) : it));
   const close = (e: RPointerEvent) => { e.stopPropagation(); onClose(); };
-  return <>
-    <div className="pb-tierback" aria-hidden onPointerDown={stop} onPointerUp={close} />
-    <div className="pb-tiercmp is-v2" role="dialog" aria-label={re ? '할인 적용가 비교' : '선결제권 적용가 비교'} style={style} onPointerDown={stop} onPointerUp={stop}>
-      <header>{sibs.length > 1 ? <div className="pb-tiercnt" role="group" aria-label="회수">{sibs.map(s =>
-        <button key={s.label} type="button" aria-pressed={s === cur} onClick={() => { setCur(s); setPick(0); }}>{countOf(s.label)!.n}회</button>)}</div>
-        : <b>{re ? '할인 적용가 비교' : '선결제권 적용가 비교'}</b>}
-        <button type="button" className="pb-tiercmp-x" aria-label="닫기" onClick={onClose}><X size={18} /></button></header>
-      <p className="pb-tiercmp-sub">{base ? `${base.label} + ${cur.label}` : cur.label}</p>
-      {bases.length > 1 && <div className="pb-tiercmp-bases" role="group" aria-label="더하는 프로그램">{bases.map((x, i) =>
-        <button key={x.label} type="button" aria-pressed={x === base} className={x === base ? 'is-on' : ''} onClick={() => setPick(i)}><span>{x.label}</span><b>{manwon(x.price)}</b></button>)}</div>}
-      <div className="pb-tiercmp-base"><span>{cur.blocked ? '적용가' : '정상가'}{base && <small>{manwon(base.price)} + {manwon(cur.price)}</small>}</span><b>{manwon(total)}</b></div>
-      {cur.blocked ? <p className="pb-tiercmp-no">선결제권 중복 할인 불가</p> : <>
-        <ul className="pb-tier3">{tierPrices(total).map(x => <li key={x.t}><span>{x.t}만원권</span><b>{manwon(x.won)}</b><em>{x.rate}%</em><small>{manwon(x.save)} 할인</small></li>)}</ul>
-        {re && (() => { const w = rePrice(total)!; return <div className="pb-tiercmp-re"><span>재티켓팅</span><b>{manwon(w)}</b><em>{RE_RATE}%</em><small>{manwon(total - w)} 할인</small></div>; })()}
+  useEffect(() => { const on = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); if (adding) setAdding(false); else onClose(); } };
+    window.addEventListener('keydown', on, true); return () => window.removeEventListener('keydown', on, true); }, [adding, onClose]);
+  const title = re ? '할인 적용 금액 비교' : '선결제권 적용 금액 비교';
+  const allBlocked = sum.disc === 0;
+  const node = <>
+    <div className="pb-tierback is-pop" aria-hidden onPointerDown={stop} onPointerUp={close} />
+    <div className="pb-tierpop" role="dialog" aria-modal="true" aria-label={title} onPointerDown={stop} onPointerUp={stop}>
+      <header className="pb-tp-head"><b>{title}</b><button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={24} strokeWidth={1.6} /></button></header>
+      <ul className="pb-tp-list">{items.map((it, i) => { const bases = itemBases(it), base = itemBase(it); return <li key={it.key + i} className="pb-tp-row">
+        <div className="pb-tp-name"><b>{it.name}</b>{it.sub && <small>{it.sub}</small>}{it.blocked && !allBlocked && <em>선결제권 중복 할인 불가</em>}</div>
+        <div className="pb-tp-cnt">{it.variants.length > 1 && <div className="pb-tp-seg" role="group" aria-label="회수">{it.variants.map((v, k) =>
+          <button key={v.label} type="button" aria-pressed={k === it.pick} onClick={() => set(i, x => ({ ...x, pick: k, basePick: 0 }))}>{v.n}회</button>)}</div>}</div>
+        <Won v={itemPrice(it)} />
+        {items.length > 1 ? <button type="button" className="pb-tp-del" aria-label={`${it.name} 빼기`} onClick={() => setItems(v => v.filter((_, k) => k !== i))}><X size={20} strokeWidth={1.6} /></button> : <span className="pb-tp-del" />}
+        {bases.length > 0 && <div className="pb-tp-bases" role="group" aria-label="더하는 시술">{bases.map((x, k) =>
+          <button key={x.label} type="button" aria-pressed={x === base} onClick={() => set(i, y => ({ ...y, basePick: k }))}>{x.label} <span>{manwon(x.price)}</span></button>)}</div>}
+      </li>; })}</ul>
+      <div className="pb-tp-sum">
+        <button type="button" className="pb-tp-add" onClick={() => setAdding(true)}><Plus size={18} strokeWidth={1.8} />시술 추가</button>
+        <span className="pb-tp-total"><span>정상가 합계</span><Won v={sum.total} big /></span>
+      </div>
+      {allBlocked ? <p className="pb-tp-no">선결제권 중복 할인 불가</p> : <>
+        <ul className="pb-tp-tiers">{sum.tiers.map(x => <li key={x.t}><span>{x.t}만원 <i>선결제권</i></span><em>{x.rate}% 할인</em><Won v={x.won} big /><small>{manwon(x.save)} 절약</small></li>)}</ul>
+        {sum.re && <div className="pb-tp-re"><span>재티켓팅</span><em>{RE_RATE}% 할인</em><Won v={sum.re.won} /><small>{manwon(sum.re.save)} 절약</small></div>}
       </>}
+      {adding && <AddSpot all={all} cat={cat} have={items.map(x => x.key)} onPick={it => { setItems(v => [...v, it]); setAdding(false); }} onClose={() => setAdding(false)} />}
     </div>
   </>;
+  return typeof document === 'undefined' ? node : createPortal(node, document.body);
+}
+// 시술 추가: 시술명 검색 + 탭(카테고리) 알약 → 목록(이름 · 작은 글자 · 금액), 누르면 바로 더함(회수는 더한 줄에서 바꿈)
+function AddSpot({ all, cat, have, onPick, onClose }: { all: CartItem[]; cat: string; have: string[]; onPick: (it: CartItem) => void; onClose: () => void }) {
+  const cats = useMemo(() => [...new Set(all.map(x => x.cat))], [all]);
+  const [q, setQ] = useState('');
+  const [c, setC] = useState(() => cats.includes(cat) ? cat : cats[0] ?? '');
+  const list = all.filter(x => q.trim() ? matchItem(x, q) : x.cat === c);
+  return <div className="pb-tp-pick" role="dialog" aria-label="시술 추가">
+    <header className="pb-tp-head"><b>시술 추가</b><button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={24} strokeWidth={1.6} /></button></header>
+    <input className="pb-tp-search" type="search" value={q} placeholder="시술명 검색" aria-label="시술명 검색" onChange={e => setQ(e.target.value)} />
+    {!q.trim() && <div className="pb-tp-cats" role="tablist">{cats.map(x => <button key={x} type="button" role="tab" aria-selected={x === c} onClick={() => setC(x)}>{x}</button>)}</div>}
+    <ul className="pb-tp-opts">{list.length ? list.map(x => { const on = have.includes(x.key); return <li key={x.key}>
+      <button type="button" disabled={on} onClick={() => onPick({ ...x, pick: 0, basePick: 0 })}>
+        <span className="pb-tp-name"><b>{x.name}</b>{(x.sub || q.trim()) && <small>{[q.trim() ? x.cat : '', x.sub].filter(Boolean).join(' · ')}</small>}{x.blocked && <em>선결제권 중복 할인 불가</em>}</span>
+        <span className="pb-tp-optp">{x.variants.length > 1 && <small>{x.variants[0].n}회</small>}<Won v={x.variants[0].price} /></span>
+        {on && <Check size={18} />}
+      </button></li>; }) : <li className="pb-tp-empty">기록 없음</li>}</ul>
+  </div>;
 }
 // 표 한 장 보기(2026-12-15 사용자 보톡스 '가격마다 계산기가 있으면 너무 지저분'): 표 머리 옆 계산기 하나 → 그 표 전체를 선결제권 적용가로.
 // 300·400·500만원권 알약으로 바꿔 보고(처음 300), 칸은 그림과 같은 순서(뉴럭스 국산 · 제오민 수입). 정가는 뒤 그림에 그대로 있으니 적용가만.

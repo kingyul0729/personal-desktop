@@ -48,7 +48,7 @@ export function cleanPriceSpots(raw) {
   const sheets = [];
   for (const s of raw) {
     const folder = text(s?.folder, 60), name = text(s?.name, 100);
-    if (!folder || !name || !Array.isArray(s.spots) || !s.spots.length || s.spots.length > 30) return null;
+    if (!folder || !name || !Array.isArray(s.spots) || !s.spots.length || s.spots.length > 60) return null; // 1회 시술 단가표 한 장 31곳(2026-12-16)
     const spots = [];
     for (const p of s.spots) {
       const box = spotBox(p), price = Number(p?.price), label = text(p?.label, 100);
