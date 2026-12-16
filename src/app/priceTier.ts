@@ -24,7 +24,7 @@ export function tierMatch<T extends Named>(list: T[], cat: string, name: string)
 // 선결제권 적용가 비교(2026-12-09 사용자): 정가 가격표의 가격 글자 상자(숫자 + '만원', 그림 비율) 전체가 터치 영역 → 300·400·500만원권 금액과 절감액.
 // 할인은 선결제권과 같은 prepaidDiscountRates(정가에서 한 번, 원 단위 반올림 — 선결제 가격표 PDF 숫자와 같음).
 // base = 이 가격이 더해지는 같은 그림의 가격 이름들(흉터 '양볼 시술 시 추가' 코 / 미간 등) — 비교는 그 가격 + 추가 금액으로
-export type PriceSpot = { x0: number; y0: number; x1: number; y1: number; price: number; label: string; base?: string[]; table?: SpotTable; blocked?: boolean };
+export type PriceSpot = { x0: number; y0: number; x1: number; y1: number; price: number; label: string; base?: string[]; table?: SpotTable; blocked?: boolean; group?: string }; // group = 시술 추가 창의 카테고리(1회 시술 단가표 가격마다)
 // 표 한 장 보기(2026-12-15 사용자 보톡스 '가격마다 계산기가 있으면 지저분'): 그림에 계산기 하나(표 머리 옆) → 누르면 그 표 전체의 선결제권 적용가를
 // 300·400·500만원권 알약으로 바꿔 봄. cols = 가격 칸 이름(뉴럭스 국산 · 제오민 수입), rows = 시술마다 칸별 정가(원).
 export type SpotTable = { cols: string[]; rows: { label: string; prices: number[] }[] };

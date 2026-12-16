@@ -4494,3 +4494,34 @@ body.is-pb-shield .pb-shield { display: block; position: fixed; inset: 0; z-inde
   .pb-tp-tiers .pb-tp-won b { font-size: 21px; } .pb-tp-tiers .pb-tp-won i { font-size: 12.5px; } .pb-tp-tiers small { font-size: 13px; }
 }
 @media print { .pb-tierback.is-pop, .pb-tierpop { display: none !important; } }
+
+/* 시술 추가 — 프로그램 / 개별 시술(2026-12-16 밤 사용자): 위(검색·두 칸 탭·카테고리)는 고정, 목록만 밀어 봄, 부위·회차 가격은 아래로 펼치는 연한 회청색 칸 */
+.pb-tp-pick { padding: 20px 26px 18px; }
+.pb-tp-pick .pb-tp-head { padding-bottom: 12px; }
+.pb-tp-pick .pb-tp-head b { font-size: 22px; }
+.pb-tp-pick .pb-tp-search { height: 44px; margin: 12px 0 8px; }
+.pb-tp-tabs { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 8px; padding: 4px; background: #eef0f2; border-radius: 12px; }
+.pb-tp-tabs button { height: 40px; border: 0; border-radius: 9px; background: transparent; color: #5b626b; font: inherit; font-size: 16px; font-weight: 500; cursor: pointer; }
+.pb-tp-tabs button[aria-selected="true"] { background: #1c2b3a; color: #fff; }
+.pb-tp-pick .pb-tp-cats { gap: 6px; }
+.pb-tp-pick .pb-tp-cats button { height: 34px; padding: 0 14px; font-size: 14.5px; }
+.pb-tp-pick .pb-tp-opts { margin-top: 8px; }
+.pb-tp-opts li { border-bottom: 1px solid #eef0f2; }
+.pb-tp-opts li > button { border-bottom: 0; padding: 14px 6px; }
+.pb-tp-chev { color: #8a9099; transition: transform .15s; }
+.pb-tp-opts li.is-open .pb-tp-chev { transform: rotate(90deg); }
+.pb-tp-acc { margin: 0 0 12px; padding: 4px 14px; background: #eef2f6; border-radius: 10px; }
+.pb-tp-accrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 0; }
+.pb-tp-accrow + .pb-tp-accrow { border-top: 1px solid #dfe5ec; }
+.pb-tp-acclab { font-size: 15.5px; color: #3a3f46; min-width: 0; }
+.pb-tp-acclab em { display: block; font-style: normal; font-size: 12.5px; color: #9a7b5c; margin-top: 2px; }
+.pb-tp-accp { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.pb-tp-accp button { display: inline-flex; align-items: baseline; gap: 6px; height: 38px; padding: 0 12px; border: 1px solid #d3dbe4; border-radius: 9px; background: #fff; font: inherit; cursor: pointer; white-space: nowrap; }
+.pb-tp-accp button small { font-size: 13.5px; color: #5b626b; }
+.pb-tp-accp .pb-tp-won b { font-size: 18px; } .pb-tp-accp .pb-tp-won i { font-size: 13px; }
+.pb-tp-accp button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 600px) { .pb-tp-pick { padding: 16px 16px 14px; } .pb-tp-tabs button { height: 36px; font-size: 15px; } }
+.pb-tp-opts .pb-tp-accp button { width: auto; display: inline-flex; grid-template-columns: none; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border: 1px solid #d3dbe4; border-radius: 9px; background: #fff; }
+.pb-tp-accrow { flex-wrap: nowrap; }
+.pb-tp-acclab { flex: 1 1 auto; }
+.pb-tp-accp { flex: 0 1 auto; }

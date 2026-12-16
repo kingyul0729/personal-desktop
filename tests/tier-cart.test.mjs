@@ -47,3 +47,18 @@ test('user 12-16: 시술명 검색은 띄어쓰기 무시, 재티켓팅은 재�
   const t = c.cartTotals([scar, hilo], cat => /흉터/.test(cat));
   assert.equal(t.re.won, 1672000 + 550000); assert.equal(t.re.save, 88000);
 });
+
+test('user 12-16 밤: 시술 추가 = 프로그램 | 개별 시술(1회 시술 단가표, 카테고리는 가격마다 group), 부위·회차는 한 시술로 묶어 펼침', () => {
+  const sh = [...sheets, { folder: '1회 시술 단가표', name: '1회 시술 단가표 1', spots: [
+    sp('맥스지', 330000, { group: '홍조' }), sp('맥스지 · 양볼 + 콧등 · 1회', 220000, { group: '홍조' }), sp('맥스지 · 양볼 + 콧등 · 3회', 550000, { group: '홍조' }),
+    sp('바스큐라 + 크라이오', 220000, { group: '홍조' }), sp('서브시전 · 1cm 기준', 55000, { group: '흉터·모공' })] }];
+  const g = c.groupCatalog(c.buildCatalog(sh));
+  const max = g.find(x => x.name === '맥스지');
+  assert.equal(max.tab, 'single'); assert.equal(max.cat, '홍조');
+  assert.deepEqual(max.parts.map(p => [p.sub, p.variants.map(v => [v.n, v.price])]), [['', [[null, 330000]]], ['양볼 + 콧등', [[1, 220000], [3, 550000]]]]);
+  assert.ok(!c.groupSingle(max));
+  const vas = g.find(x => x.name === '바스큐라 + 크라이오'); assert.ok(c.groupSingle(vas));
+  assert.equal(g.find(x => x.name === '서브시전').parts[0].sub, '1cm 기준');
+  const lift = g.find(x => x.name === '세르프 600샷'); assert.equal(lift.tab, 'program'); assert.deepEqual(lift.parts.map(p => p.sub), ['대표 원장님', '부원장님']);
+  assert.ok(c.PROGRAM_CATS.includes('스킨부스터') && c.SINGLE_CATS.includes('흉터·모공') && !c.PROGRAM_CATS.includes('1회 시술 단가표'));
+});

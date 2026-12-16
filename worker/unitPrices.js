@@ -73,7 +73,9 @@ export function cleanPriceSpots(raw) {
           table.rows.push({ label: rl, prices: ps });
         }
       }
-      spots.push({ ...box, price, label, ...(base ? { base } : {}), ...(table ? { table } : {}) });
+      const group = p.group == null ? null : text(p.group, 20); // 시술 추가 창 카테고리(2026-12-16 1회 시술 단가표)
+      if (p.group != null && !group) return null;
+      spots.push({ ...box, price, label, ...(base ? { base } : {}), ...(table ? { table } : {}), ...(group ? { group } : {}) });
     }
     // grid = 그림 64×90 회색 칸 값(base64) — 앱 가격표 이름이 달라도 그림으로 짝
     let grid;

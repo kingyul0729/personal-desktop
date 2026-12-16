@@ -17,9 +17,10 @@ export function splitName(label: string, dropCount = false) {
   return { name, sub };
 }
 
+export type CartTab = 'program' | 'single';
 export type CartVariant = { label: string; price: number; n: number | null; bases?: PriceSpot[] };
 export type CartItem = {
-  key: string; cat: string; name: string; sub: string; doc: string;
+  key: string; cat: string; name: string; sub: string; doc: string; tab?: CartTab;
   variants: CartVariant[]; pick: number; blocked: boolean;
   basePick?: number; // 추가 금액 가격(흉터 '양볼 시술 시 추가', 스킨부스터 + LDM)의 더하는 시술 고르기 — 회수마다 variants[].bases
 };
@@ -44,7 +45,8 @@ export function buildCatalog(sheets: SpotSheet[]): CartItem[] {
   for (const sh of sheets) {
     for (const sp of sh.spots) {
       if (sp.table) continue;
-      const it = itemFromSpot(sp, sh.spots, sh.folder, sh.name);
+      const it = itemFromSpot(sp, sh.spots, sp.group || sh.folder, sh.name);
+      it.tab = /단가표/.test(sh.folder) ? 'single' : 'program'; // 1회 시술 단가표 = 개별 시술(카테고리는 가격마다 group)
       it.variants = it.variants.map(({ bases: _b, ...v }) => v); // 목록에서는 그 시술 금액만(더하는 시술은 따로 고름)
       const was = out.get(it.key);
       if (!was) { out.set(it.key, it); continue; }
@@ -61,6 +63,23 @@ export function buildCatalog(sheets: SpotSheet[]): CartItem[] {
   }
   return list;
 }
+
+// 2026-12-16 밤 사용자 '시술 추가 — 프로그램 / 개별 시술 탭, 부위별·회차별 가격은 아코디언': 같은 탭·카테고리·이름이면 한 시술로 묶음
+// (부위·제품·원장님 = parts, 회차 = 각 part의 variants — 등록 금액 그대로). 가격이 하나뿐이면 누르면 바로 더함.
+export const PROGRAM_CATS = ['색소', '스킨부스터', '여드름', '홍조', '흉터', '리프팅', '보톡스', '제모'];
+export const SINGLE_CATS = ['색소', '홍조', '여드름', '흉터·모공', '피부관리'];
+export type CartGroup = { key: string; tab: CartTab; cat: string; name: string; parts: CartItem[] };
+export function groupCatalog(items: CartItem[]): CartGroup[] {
+  const out = new Map<string, CartGroup>();
+  for (const it of items) {
+    const tab = it.tab ?? 'program', k = `${tab}|${it.cat}|${it.name}`;
+    const g = out.get(k) ?? { key: k, tab, cat: it.cat, name: it.name, parts: [] };
+    g.parts.push(it); out.set(k, g);
+  }
+  return [...out.values()];
+}
+export const groupSingle = (g: CartGroup) => g.parts.length === 1 && g.parts[0].variants.length === 1;
+export const matchGroup = (g: CartGroup, q: string) => g.parts.some(p => matchItem(p, q));
 
 export const itemBases = (it: CartItem) => it.variants[it.pick].bases ?? [];
 export const itemBase = (it: CartItem) => { const b = itemBases(it); return b.length ? b[Math.min(it.basePick ?? 0, b.length - 1)] : undefined; };

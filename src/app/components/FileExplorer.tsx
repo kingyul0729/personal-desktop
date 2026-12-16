@@ -11,7 +11,7 @@ import { ProgramCompare, ProgramEditor, emptyPrograms, loadPrograms, sendProgram
 import { type PriceFiles, type PriceFolder, type PriceImage } from '../priceFiles';
 import { TIERS, tierPrices, spotsFor, doctorPages, type Doc, type PriceSpot, type SpotSheet } from '../priceTier';
 import { loadGrid } from '../priceGrid';
-import { buildCatalog, cartTotals, itemBase, itemBases, itemFromSpot, itemPrice, matchItem, type CartItem } from '../tierCart';
+import { buildCatalog, cartTotals, groupCatalog, groupSingle, itemBase, itemBases, itemFromSpot, itemPrice, matchGroup, PROGRAM_CATS, SINGLE_CATS, type CartItem, type CartTab } from '../tierCart';
 import { imagePdf, isHomeScreenApp, sharePdf } from '../reportPdf';
 import { manwon, tierExcluded } from '../eventCompare';
 
@@ -574,21 +574,37 @@ export function TierCompare({ spot, spots, cat = '', sheetName = '', catalog = [
   return typeof document === 'undefined' ? node : createPortal(node, document.body);
 }
 // 시술 추가: 시술명 검색 + 탭(카테고리) 알약 → 목록(이름 · 작은 글자 · 금액), 누르면 바로 더함(회수는 더한 줄에서 바꿈)
+// 시술 추가(2026-12-16 밤 사용자): 검색 → [프로그램 | 개별 시술] → 그 탭의 카테고리 알약 → 시술 목록(목록만 밀어 봄).
+// 가격이 하나인 시술은 누르면 바로 더함, 부위·회차·제품·원장님별 가격이 있으면 › → 바로 아래 연한 회청색 칸(하나만 펼침)에서 금액을 눌러 더함.
 function AddSpot({ all, cat, have, onPick, onClose }: { all: CartItem[]; cat: string; have: string[]; onPick: (it: CartItem) => void; onClose: () => void }) {
-  const cats = useMemo(() => [...new Set(all.map(x => x.cat))], [all]);
+  const groups = useMemo(() => groupCatalog(all), [all]);
+  const catsOf = (t: CartTab) => { const fixed = t === 'program' ? PROGRAM_CATS : SINGLE_CATS; const has = new Set(groups.filter(g => g.tab === t).map(g => g.cat)); return fixed.filter(c => has.has(c)); };
   const [q, setQ] = useState('');
-  const [c, setC] = useState(() => cats.includes(cat) ? cat : cats[0] ?? '');
-  const list = all.filter(x => q.trim() ? matchItem(x, q) : x.cat === c);
+  const [tab, setTab] = useState<CartTab>('program');
+  const [c, setC] = useState(() => { const cs = catsOf('program'); return cs.includes(cat) ? cat : cs[0] ?? ''; });
+  const [open, setOpen] = useState('');
+  const pickTab = (t: CartTab) => { setTab(t); setOpen(''); const cs = catsOf(t); setC(cs.includes(c) ? c : cs[0] ?? ''); };
+  const list = groups.filter(g => q.trim() ? matchGroup(g, q) : g.tab === tab && g.cat === c);
+  const add = (it: CartItem, k: number) => onPick({ ...it, pick: k, basePick: 0 });
   return <div className="pb-tp-pick" role="dialog" aria-label="시술 추가">
     <header className="pb-tp-head"><b>시술 추가</b><button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={24} strokeWidth={1.6} /></button></header>
-    <input className="pb-tp-search" type="search" value={q} placeholder="시술명 검색" aria-label="시술명 검색" onChange={e => setQ(e.target.value)} />
-    {!q.trim() && <div className="pb-tp-cats" role="tablist">{cats.map(x => <button key={x} type="button" role="tab" aria-selected={x === c} onClick={() => setC(x)}>{x}</button>)}</div>}
-    <ul className="pb-tp-opts">{list.length ? list.map(x => { const on = have.includes(x.key); return <li key={x.key}>
-      <button type="button" disabled={on} onClick={() => onPick({ ...x, pick: 0, basePick: 0 })}>
-        <span className="pb-tp-name"><b>{x.name}</b>{(x.sub || q.trim()) && <small>{[q.trim() ? x.cat : '', x.sub].filter(Boolean).join(' · ')}</small>}{x.blocked && <em>선결제권 중복 할인 불가</em>}</span>
-        <span className="pb-tp-optp">{x.variants.length > 1 && <small>{x.variants[0].n}회</small>}<Won v={x.variants[0].price} /></span>
-        {on && <Check size={18} />}
-      </button></li>; }) : <li className="pb-tp-empty">기록 없음</li>}</ul>
+    <input className="pb-tp-search" type="search" value={q} placeholder="시술명 검색" aria-label="시술명 검색" onChange={e => { setQ(e.target.value); setOpen(''); }} />
+    {!q.trim() && <>
+      <div className="pb-tp-tabs" role="tablist">{(['program', 'single'] as CartTab[]).map(t => <button key={t} type="button" role="tab" aria-selected={t === tab} onClick={() => pickTab(t)}>{t === 'program' ? '프로그램' : '개별 시술'}</button>)}</div>
+      <div className="pb-tp-cats" role="tablist">{catsOf(tab).map(x => <button key={x} type="button" role="tab" aria-selected={x === c} onClick={() => { setC(x); setOpen(''); }}>{x}</button>)}</div>
+    </>}
+    <ul className="pb-tp-opts">{list.length ? list.map(g => { const one = groupSingle(g), it0 = g.parts[0], on = one && have.includes(it0.key), isOpen = open === g.key;
+      return <li key={g.key} className={isOpen ? 'is-open' : ''}>
+        <button type="button" disabled={on} aria-expanded={one ? undefined : isOpen} onClick={() => one ? add(it0, 0) : setOpen(isOpen ? '' : g.key)}>
+          <span className="pb-tp-name"><b>{g.name}</b>{q.trim() ? <small>{g.cat}</small> : one && it0.sub ? <small>{it0.sub}</small> : null}{one && it0.blocked && <em>선결제권 중복 할인 불가</em>}</span>
+          <span className="pb-tp-optp">{one && <Won v={it0.variants[0].price} />}</span>
+          {one ? on ? <Check size={18} /> : <span /> : <ChevronRight size={18} className="pb-tp-chev" />}
+        </button>
+        {isOpen && <div className="pb-tp-acc">{g.parts.map(it => { const got = have.includes(it.key); return <div key={it.key} className="pb-tp-accrow">
+          <span className="pb-tp-acclab">{it.sub || '기본'}{it.blocked && <em>선결제권 중복 할인 불가</em>}</span>
+          <span className="pb-tp-accp">{it.variants.map((v, k) => <button key={v.label} type="button" disabled={got} onClick={() => add(it, k)}>{v.n != null && <small>{v.n}회</small>}<Won v={v.price} /></button>)}</span>
+        </div>; })}</div>}
+      </li>; }) : <li className="pb-tp-empty">기록 없음</li>}</ul>
   </div>;
 }
 // 표 한 장 보기(2026-12-15 사용자 보톡스 '가격마다 계산기가 있으면 너무 지저분'): 표 머리 옆 계산기 하나 → 그 표 전체를 선결제권 적용가로.
