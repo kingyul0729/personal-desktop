@@ -5,7 +5,7 @@ import { prepaidDiscountRates, type PrepaidTier } from './prepaid.ts';
 export const TIERS = ['300', '400', '500'] as const;
 export type Tier = typeof TIERS[number];
 type Named = { name: string };
-const docOf = (s: string) => /부원장/.test(s) ? 'sub' : /대표/.test(s) ? 'main' : '';
+export const docOf = (s: string) => /부원장/.test(s) ? 'sub' : /대표/.test(s) ? 'main' : '';
 // 원장님 이름과 탭 이름(예 '리프팅')은 낱말 수에 넣지 않음 — 원장님은 따로 맞춰 봄
 const nameTokens = (s: string, cat: string) => s.split(/[\s·+&()\[\]•,]+/).filter(t => t && !/원장/.test(t) && t !== cat).map(t => t.replace(/^0(\d)/, '$1'));
 const strip = (name: string, cat: string) => name.startsWith(`${cat} `) ? name.slice(cat.length + 1) : name;
@@ -71,4 +71,13 @@ export function spotsFor(sheets: SpotSheet[], folder: string, name: string, grid
     if ((inter === want.length || inter === have.length) && inter > top) { top = inter; best = s; }
   }
   return best?.spots ?? [];
+}
+
+// 2026-12-16 사용자 '리프팅처럼 원장님이 둘로 나뉜 가격표가 헷갈려': 한 탭에 대표·부원장 가격표가 둘 다 있으면
+// [대표 원장님][부원장님]으로 나눠 봄 — 이름에 원장님이 없는 장은 양쪽 모두에 보임. 둘 다 있지 않으면 null(버튼 없음).
+export type Doc = 'main' | 'sub';
+export function doctorPages<T extends { name: string }>(images: T[], doc: Doc): T[] | null {
+  const ds = images.map(x => docOf(x.name));
+  if (!ds.includes('main') || !ds.includes('sub')) return null;
+  return images.filter((_, i) => !ds[i] || ds[i] === doc);
 }

@@ -9,7 +9,7 @@ import { LoadingBox, SavingMark } from './Feedback';
 import { announceTrash, useTrashChange } from '../trash';
 import { ProgramCompare, ProgramEditor, emptyPrograms, loadPrograms, sendPrograms, type ProgramData } from './PriceProgramCompare';
 import { type PriceFiles, type PriceFolder, type PriceImage } from '../priceFiles';
-import { TIERS, tierPrices, spotsFor, type PriceSpot, type SpotSheet } from '../priceTier';
+import { TIERS, tierPrices, spotsFor, doctorPages, type Doc, type PriceSpot, type SpotSheet } from '../priceTier';
 import { loadGrid } from '../priceGrid';
 import { imagePdf, isHomeScreenApp, sharePdf } from '../reportPdf';
 import { manwon, tierExcluded } from '../eventCompare';
@@ -186,7 +186,10 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   useEffect(() => { if (goto) setTab(goto.id); }, [goto?.n]);
   const baseImages = useMemo(() => files.images.filter(i => i.folderId === current?.id), [files.images, current?.id]);
   // 가격 기준(정가 · 300 · 400 · 500): 이 탭에 선결제 가격표가 있을 때만 버튼, 상담마다 새로 고르게 기기에 기억하지 않음
-  const images = baseImages;
+  const [docs, setDocs] = useState<Record<string, Doc>>({});
+  const doc: Doc = docs[current?.id ?? ''] ?? 'main';
+  const docImages = editing ? null : doctorPages(baseImages, doc);
+  const images = docImages ?? baseImages;
   const tierGone = useRef(false);
   useEffect(() => {
     if (tierGone.current || !files.authenticated) return;
@@ -200,7 +203,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   useEffect(() => { fetch('/api/unit-prices?kind=spots', { cache: 'no-store' }).then(r => r.ok ? r.json() : { sheets: [] }).then(d => setSpotSheets(Array.isArray(d.sheets) ? d.sheets : []), () => undefined); }, []);
   const weeksCat = mode === 'compare' ? compareCat : current?.name ?? '';
   const weeks = weeksFor(allWeeks, weeksCat);
-  const pageKey = current?.id ?? '';
+  const pageKey = `${current?.id ?? ''}${docImages ? `:${doc}` : ''}`;
   const page = Math.min(pages[pageKey] ?? 0, Math.max(0, images.length - 1));
   const weeksNames = mode === 'compare' ? compareNames : images[page] ? [images[page].name] : [];
   const weeksHere = weeksOnly(weeks, weeksCat, weeksNames);
@@ -413,7 +416,9 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
     </div>
       : mode === 'compare' ? <ProgramCompare onCategory={(c, names) => { setCompareCat(c); setCompareNames(names); }} />
       : mode === 'print' ? <SheetPrint sheets={sheets} loading={loading} pending={pending} onAdd={addSheet} onRemove={image => void removeSheet(image)} />
-      : images.length ? <Pager key={pageKey} images={images} page={page} tall={tall} onPage={go} label={current?.name ?? ''} spots={hereSpots} onPics={canPics ? () => setPicsOpen(true) : undefined} />
+      : images.length ? <>{docImages && <div className="pb-docs" role="group" aria-label="원장님">
+        {([['main', '대표 원장님'], ['sub', '부원장님']] as const).map(([d, n]) => <button key={d} type="button" aria-pressed={doc === d} onClick={() => current && setDocs(o => ({ ...o, [current.id]: d }))}>{n}</button>)}
+      </div>}<Pager key={pageKey} images={images} page={page} tall={tall} onPage={go} label={current?.name ?? ''} spots={hereSpots} onPics={canPics ? () => setPicsOpen(true) : undefined} /></>
         : <div className="pb-empty">{loading ? <LoadingBox label="가격표 불러오는 중…" /> : '가격표 없음'}</div>}
     {weeksOpen && <WeeksView label={weeksCat} images={weeksFrom ? weeksOnly(weeks, weeksCat, weeksFrom) : weeksHere} tall={tall} canEdit={files.authenticated} pending={pending} onAdd={addWeeks} onRemove={image => void removeWeeks(image)} onClose={() => { setWeeksOpen(false); setWeeksFrom(null); }} />}
     {picsOpen && <PicsView label={weeksCat} groups={pics} start={picStart(pics, weeksNames)} tall={tall} canEdit={files.authenticated && editing} pending={pending} onAdd={addPics} onRemove={image => void removePics(image)} onClose={() => setPicsOpen(false)} />}

@@ -63,3 +63,11 @@ test('user 12-15: 같은 그림을 화면 위치만 달리 뽑은 장이 여럿�
   const sheets = [{ folder: '보톡스', name: '보톡스', grid: near, spots: [{ price: 1 }] }, { folder: '보톡스', name: '보톡스', grid: same, spots: [{ price: 2 }] }];
   assert.equal(spotsFor(sheets, '보톡스', '보톡스', live)[0].price, 2);
 });
+
+test('user 12-16: 대표·부원장 가격표가 함께 있는 탭만 원장님으로 나눔, 원장님 없는 장은 양쪽에', async () => {
+  const { doctorPages } = await import('../src/app/priceTier.ts');
+  const pages = [{ name: '올리지오 (대표 원장님)' }, { name: '올리지오 (부원장님)' }, { name: '울쎄라' }, { name: '세르프 (대표 원장님)' }];
+  assert.deepEqual(doctorPages(pages, 'main').map(x => x.name), ['올리지오 (대표 원장님)', '울쎄라', '세르프 (대표 원장님)']);
+  assert.deepEqual(doctorPages(pages, 'sub').map(x => x.name), ['올리지오 (부원장님)', '울쎄라']);
+  assert.equal(doctorPages([{ name: '스페셜 토닝 01' }, { name: '세르프 (대표 원장님)' }], 'main'), null);
+});
