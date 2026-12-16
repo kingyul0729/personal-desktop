@@ -1,6 +1,6 @@
 import { RE_RATE } from '../consultMode';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
-import { Check, Maximize2, Menu, ChevronLeft, Images, ChevronRight, Eraser, FolderInput, GripVertical, Minus, Pencil, PenLine, Plus, Printer, Trash2, Undo2, X } from 'lucide-react';
+import { Check, ChevronDown, Maximize2, Menu, ChevronLeft, Images, ChevronRight, Eraser, FolderInput, GripVertical, Minus, Pencil, PenLine, Plus, Printer, Trash2, Undo2, X } from 'lucide-react';
 import { INK_COLORS, InkLayer, NOTE_W, type InkTool, type Stroke } from './StudyInk';
 import { createPortal } from 'react-dom';
 import { KittyDialog } from './KittyDialog';
@@ -549,7 +549,7 @@ export function TierCompare({ spot, spots, cat = '', sheetName = '', catalog = [
   const allBlocked = sum.disc === 0;
   const node = <>
     <div className="pb-tierback is-pop" aria-hidden onPointerDown={stop} onPointerUp={close} />
-    <div className="pb-tierpop" role="dialog" aria-modal="true" aria-label={title} onPointerDown={stop} onPointerUp={stop}>
+    <div className={`pb-tierpop${adding ? ' is-adding' : ''}`} role="dialog" aria-modal="true" aria-label={title} onPointerDown={stop} onPointerUp={stop}>
       <header className="pb-tp-head"><b>{title}</b><button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={24} strokeWidth={1.6} /></button></header>
       <ul className="pb-tp-list">{items.map((it, i) => { const bases = itemBases(it), base = itemBase(it); return <li key={it.key + i} className="pb-tp-row">
         <div className="pb-tp-name"><b>{it.name}</b>{it.sub && <small>{it.sub}</small>}{it.blocked && !allBlocked && <em>선결제권 중복 할인 불가</em>}</div>
@@ -568,8 +568,8 @@ export function TierCompare({ spot, spots, cat = '', sheetName = '', catalog = [
         <ul className="pb-tp-tiers">{sum.tiers.map(x => <li key={x.t}><span>{x.t}만원 <i>선결제권</i></span><em>{x.rate}% 할인</em><Won v={x.won} big /><small>{manwon(x.save)} 절약</small></li>)}</ul>
         {sum.re && <div className="pb-tp-re"><span>재티켓팅</span><em>{RE_RATE}% 할인</em><Won v={sum.re.won} /><small>{manwon(sum.re.save)} 절약</small></div>}
       </>}
-      {adding && <AddSpot all={all} cat={cat} have={items.map(x => x.key)} onPick={it => { setItems(v => [...v, it]); setAdding(false); }} onClose={() => setAdding(false)} />}
     </div>
+    {adding && <AddSpot all={all} cat={cat} have={items.map(x => x.key)} onPick={it => { setItems(v => [...v, it]); setAdding(false); }} onClose={() => setAdding(false)} />}
   </>;
   return typeof document === 'undefined' ? node : createPortal(node, document.body);
 }
@@ -578,7 +578,7 @@ export function TierCompare({ spot, spots, cat = '', sheetName = '', catalog = [
 // 가격이 하나인 시술은 누르면 바로 더함, 부위·회차·제품·원장님별 가격이 있으면 › → 바로 아래 연한 회청색 칸(하나만 펼침)에서 금액을 눌러 더함.
 function AddSpot({ all, cat, have, onPick, onClose }: { all: CartItem[]; cat: string; have: string[]; onPick: (it: CartItem) => void; onClose: () => void }) {
   const groups = useMemo(() => groupCatalog(all), [all]);
-  const catsOf = (t: CartTab) => { const fixed = t === 'program' ? PROGRAM_CATS : SINGLE_CATS; const has = new Set(groups.filter(g => g.tab === t).map(g => g.cat)); return fixed.filter(c => has.has(c)); };
+  const catsOf = (t: CartTab) => t === 'program' ? PROGRAM_CATS : SINGLE_CATS;
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<CartTab>('program');
   const [c, setC] = useState(() => { const cs = catsOf('program'); return cs.includes(cat) ? cat : cs[0] ?? ''; });
@@ -586,7 +586,7 @@ function AddSpot({ all, cat, have, onPick, onClose }: { all: CartItem[]; cat: st
   const pickTab = (t: CartTab) => { setTab(t); setOpen(''); const cs = catsOf(t); setC(cs.includes(c) ? c : cs[0] ?? ''); };
   const list = groups.filter(g => q.trim() ? matchGroup(g, q) : g.tab === tab && g.cat === c);
   const add = (it: CartItem, k: number) => onPick({ ...it, pick: k, basePick: 0 });
-  return <div className="pb-tp-pick" role="dialog" aria-label="시술 추가">
+  return <div className="pb-tp-pick" role="dialog" aria-label="시술 추가" onPointerDown={stop} onPointerUp={stop}>
     <header className="pb-tp-head"><b>시술 추가</b><button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={24} strokeWidth={1.6} /></button></header>
     <input className="pb-tp-search" type="search" value={q} placeholder="시술명 검색" aria-label="시술명 검색" onChange={e => { setQ(e.target.value); setOpen(''); }} />
     {!q.trim() && <>
@@ -597,12 +597,13 @@ function AddSpot({ all, cat, have, onPick, onClose }: { all: CartItem[]; cat: st
       return <li key={g.key} className={isOpen ? 'is-open' : ''}>
         <button type="button" disabled={on} aria-expanded={one ? undefined : isOpen} onClick={() => one ? add(it0, 0) : setOpen(isOpen ? '' : g.key)}>
           <span className="pb-tp-name"><b>{g.name}</b>{q.trim() ? <small>{g.cat}</small> : one && it0.sub ? <small>{it0.sub}</small> : null}{one && it0.blocked && <em>선결제권 중복 할인 불가</em>}</span>
-          <span className="pb-tp-optp">{one && <Won v={it0.variants[0].price} />}</span>
-          {one ? on ? <Check size={18} /> : <span /> : <ChevronRight size={18} className="pb-tp-chev" />}
+          <span className="pb-tp-optp">{(() => { const b = one ? it0 : g.parts.find(p => !p.sub); return b ? <Won v={b.variants[0].price} /> : null; })()}</span>
+          {one ? on ? <Check size={18} /> : <span /> : <ChevronDown size={20} strokeWidth={1.6} className="pb-tp-chev" />}
         </button>
         {isOpen && <div className="pb-tp-acc">{g.parts.map(it => { const got = have.includes(it.key); return <div key={it.key} className="pb-tp-accrow">
           <span className="pb-tp-acclab">{it.sub || '기본'}{it.blocked && <em>선결제권 중복 할인 불가</em>}</span>
           <span className="pb-tp-accp">{it.variants.map((v, k) => <button key={v.label} type="button" disabled={got} onClick={() => add(it, k)}>{v.n != null && <small>{v.n}회</small>}<Won v={v.price} /></button>)}</span>
+          <span />
         </div>; })}</div>}
       </li>; }) : <li className="pb-tp-empty">기록 없음</li>}</ul>
   </div>;
