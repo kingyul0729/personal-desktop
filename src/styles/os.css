@@ -4379,3 +4379,36 @@ body.is-pb-shield .pb-shield { display: block; position: fixed; inset: 0; z-inde
 .pb-docs button { height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid transparent; background: none; font: inherit; font-size: 14px; color: #6b727c; cursor: pointer; white-space: nowrap; }
 .pb-docs button[aria-pressed="true"] { background: #eef0f4; border-color: #d3d5d9; color: #1b1f27; font-weight: 700; }
 @media print { .pb-docs { display: none !important; } }
+
+/* 가격 누르면 할인 비교(2026-12-16 사용자 '현재 가격표 디자인에 맞춰서' — 계산기 아이콘 없이 가격 자체가 누르는 자리): 뒤 화면 은은하게 어둡게, 흰 바탕 + 가격표 베이지 테두리 #e3d9cd,
+   할인 적용가 = 가격표 네이비 #1c2b3a, 할인율 = 차분한 베이지 브라운, 절약 금액 = 작은 회색, 세 칸은 얇은 세로선 */
+.pb-inkbox .pb-spot { background: transparent; }
+.pb-inkbox .pb-spot.is-on { background: rgba(28,43,58,.05); }
+.pb-tierback { position: fixed; inset: 0; z-index: 3; background: rgba(20,26,34,.16); cursor: default; }
+.pb-tiercmp.is-v2 { z-index: 4; width: min(400px, 92%); padding: 14px 18px 16px; border: 1px solid #e3d9cd; border-radius: 14px; background: #fff; box-shadow: 0 8px 24px rgba(28,43,58,.10); color: #1c2b3a; }
+.pb-tiercmp.is-v2 header { min-height: 32px; }
+.pb-tiercmp.is-v2 header > b { font-size: 15px; font-weight: 600; color: #3a3f46; }
+.pb-tiercmp.is-v2 .pb-tiercmp-x { width: 32px; height: 32px; margin: -6px -8px -6px auto; border: 0; border-radius: 8px; background: none; color: #8a9099; display: grid; place-items: center; cursor: pointer; }
+.pb-tiercnt { display: inline-flex; padding: 3px; border: 1px solid #e3d9cd; border-radius: 999px; }
+.pb-tiercnt button { min-width: 56px; height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 14px; font-weight: 500; color: #7d838b; cursor: pointer; }
+.pb-tiercnt button + button { position: relative; }
+.pb-tiercnt button[aria-pressed="true"] { background: #f5f0ea; color: #1c2b3a; font-weight: 600; }
+.pb-tiercmp.is-v2 .pb-tiercmp-sub { margin: 6px 0 10px; font-size: 13px; color: #7d838b; }
+.pb-tiercmp.is-v2 .pb-tiercmp-base { padding: 0 0 10px; border-radius: 0; background: none; border-bottom: 1px solid #efe8df; font-size: 13px; color: #7d838b; }
+.pb-tiercmp.is-v2 .pb-tiercmp-base b { font-size: 17px; font-weight: 600; color: #1c2b3a; }
+.pb-tiercmp.is-v2 .pb-tiercmp-bases button { border-color: #e3d9cd; }
+.pb-tiercmp.is-v2 .pb-tiercmp-bases button.is-on { border-color: #1c2b3a; background: #fbf8f4; }
+.pb-tiercmp.is-v2 .pb-tier3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 12px 0 0; padding: 0; list-style: none; }
+.pb-tiercmp.is-v2 .pb-tier3 li { display: grid; justify-items: center; gap: 3px; padding: 4px 4px; border: 0; border-radius: 0; text-align: center; }
+.pb-tiercmp.is-v2 .pb-tier3 li + li { border-left: 1px solid #ebe3d8; }
+.pb-tiercmp.is-v2 .pb-tier3 span { font-size: 13px; font-weight: 500; color: #3a3f46; white-space: nowrap; }
+.pb-tiercmp.is-v2 .pb-tier3 b { margin-top: 2px; font-size: 19px; font-weight: 600; color: #1c2b3a; white-space: nowrap; }
+.pb-tiercmp.is-v2 .pb-tier3 em { font-style: normal; font-size: 13px; font-weight: 600; color: #9a7b5c; }
+.pb-tiercmp.is-v2 .pb-tier3 small { font-size: 12px; color: #8a9099; white-space: nowrap; }
+.pb-tiercmp.is-v2 .pb-tiercmp-re { grid-template-columns: auto 1fr auto auto; align-items: baseline; gap: 10px; margin-top: 12px; padding: 10px 2px 0; border: 0; border-top: 1px solid #efe8df; border-radius: 0; }
+.pb-tiercmp.is-v2 .pb-tiercmp-re span { font-size: 13px; font-weight: 500; color: #3a3f46; }
+.pb-tiercmp.is-v2 .pb-tiercmp-re b { justify-self: end; font-size: 17px; font-weight: 600; color: #1c2b3a; }
+.pb-tiercmp.is-v2 .pb-tiercmp-re em { font-style: normal; font-size: 13px; font-weight: 600; color: #9a7b5c; }
+.pb-tiercmp.is-v2 .pb-tiercmp-re small { font-size: 12px; font-weight: 400; color: #8a9099; }
+.pb-tiercmp-no { margin: 12px 0 2px; font-size: 13px; color: #9a7b5c; font-weight: 500; }
+@media print { .pb-tierback { display: none !important; } }

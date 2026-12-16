@@ -1,6 +1,6 @@
 import { rePrice, RE_RATE } from '../consultMode';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
-import { Calculator, Maximize2, Menu, ChevronLeft, Images, ChevronRight, Eraser, FolderInput, GripVertical, Minus, Pencil, PenLine, Plus, Printer, Trash2, Undo2, X } from 'lucide-react';
+import { Maximize2, Menu, ChevronLeft, Images, ChevronRight, Eraser, FolderInput, GripVertical, Minus, Pencil, PenLine, Plus, Printer, Trash2, Undo2, X } from 'lucide-react';
 import { INK_COLORS, InkLayer, NOTE_W, type InkTool, type Stroke } from './StudyInk';
 import { createPortal } from 'react-dom';
 import { KittyDialog } from './KittyDialog';
@@ -9,7 +9,7 @@ import { LoadingBox, SavingMark } from './Feedback';
 import { announceTrash, useTrashChange } from '../trash';
 import { ProgramCompare, ProgramEditor, emptyPrograms, loadPrograms, sendPrograms, type ProgramData } from './PriceProgramCompare';
 import { type PriceFiles, type PriceFolder, type PriceImage } from '../priceFiles';
-import { TIERS, tierPrices, spotsFor, doctorPages, type Doc, type PriceSpot, type SpotSheet } from '../priceTier';
+import { TIERS, tierPrices, spotsFor, doctorPages, countOf, countSiblings, type Doc, type PriceSpot, type SpotSheet } from '../priceTier';
 import { loadGrid } from '../priceGrid';
 import { imagePdf, isHomeScreenApp, sharePdf } from '../reportPdf';
 import { manwon, tierExcluded } from '../eventCompare';
@@ -217,7 +217,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   const gridSrc = images[page] ? sideOf(images[page], tall) : '';
   const gridWait = spotSheets.some(s => s.grid) && !grids[gridSrc];
   useEffect(() => { if (!gridSrc || !spotSheets.some(s => s.grid) || grids[gridSrc]) return; let live = true; void loadGrid(gridSrc).then(g => { if (live && g) setGrids(m => ({ ...m, [gridSrc]: g })); }); return () => { live = false; }; }, [gridSrc, spotSheets]);
-  const hereSpots: PriceSpot[] = current && images[page] && !gridWait ? spotsFor(spotSheets, current.name, images[page].name, grids[gridSrc]).filter(sp => !tierExcluded({ category: current.name, name: sp.label })) : []; // 할인 제외 상품(이벤트가·제모 패키지·리프팅 고객가)은 아이콘 없음
+  const hereSpots: PriceSpot[] = current && images[page] && !gridWait ? spotsFor(spotSheets, current.name, images[page].name, grids[gridSrc]).map(sp => tierExcluded({ category: current.name, name: sp.label }) ? { ...sp, blocked: true } : sp) : []; // 할인 제외 상품(이벤트가·제모 패키지·리프팅 고객가)은 눌러도 '중복 할인 불가'만 (2026-12-16 사용자)
 
   const run = async (job: () => Promise<PriceFiles>, done = '') => {
     setPending(true); setError(''); setNotice('');
@@ -496,9 +496,9 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [] 
         <img key={image.id + String(tall)} src={src} alt={image.name} draggable={false}
           onLoad={e => { const im = e.currentTarget; if (im.naturalWidth) setRatio(im.naturalHeight / im.naturalWidth); }} />
         {!tool && spots.map((sp, i) => sp.base && !basesOf(spots, sp).length ? null : <button key={i} type="button" className={`pb-spot${sp.table ? ' is-table' : ''}${spotOpen === i ? ' is-on' : ''}`} aria-label={sp.table ? `${sp.label} 선결제권 적용가` : `${sp.label} ${manwon(sp.price)} 선결제권 적용가`} aria-expanded={spotOpen === i}
-          style={{ left: `${sp.x0 * 100}%`, top: `${sp.y0 * 100}%`, width: `${(sp.x1 - sp.x0) * 100}%`, height: `${(sp.y1 - sp.y0) * 100}%` }} onPointerDown={stop} onPointerUp={stop} onClick={() => setSpotOpen(v => v === i ? -1 : i)}><Calculator strokeWidth={1.6} aria-hidden /></button>)}
+          style={{ left: `${sp.x0 * 100}%`, top: `${sp.y0 * 100}%`, width: `${(sp.x1 - sp.x0) * 100}%`, height: `${(sp.y1 - sp.y0) * 100}%` }} onPointerDown={stop} onPointerUp={stop} onClick={() => setSpotOpen(v => v === i ? -1 : i)} />)}
         {!tool && spots[spotOpen]?.table && <TierTable key={spotOpen} spot={spots[spotOpen]} onClose={() => setSpotOpen(-1)} />}
-        {!tool && spots[spotOpen] && !spots[spotOpen].table && <TierCompare key={spotOpen} spot={spots[spotOpen]} bases={basesOf(spots, spots[spotOpen])} re={RE_TABS.test(label)} onClose={() => setSpotOpen(-1)} />}
+        {!tool && spots[spotOpen] && !spots[spotOpen].table && <TierCompare key={spotOpen} spot={spots[spotOpen]} spots={spots} re={RE_TABS.test(label)} onClose={() => setSpotOpen(-1)} />}
         {full && (tool || ink.length > 0) && <InkLayer strokes={ink} tool={tool} onChange={setInk} scroller={() => stage.current} vb={[NOTE_W, Math.round(NOTE_W * ratio)]} />}
       </div>
     </div>
@@ -530,24 +530,36 @@ const stop = (e: RPointerEvent) => e.stopPropagation();
 // 일반 결제 + 300·400·500만원권 금액과 절감액. 상자는 그림 비율이라 확대·회전에도 가격에 붙어 있음.
 // 재시술 5% 할인가(2026-12-14 사용자 '여드름·색소·흉터·홍조는 재시술 5% 할인가도, 선불권과 재시술 구분'): 그 탭 가격표의 계산기 창에만 '재시술' 칸 — 금액 = 정가 × 0.95(원 아래 올림, 프로그램 비교 재등록과 같은 `rePrice`), 선결제권 할인과 겹쳐 계산하지 않음
 export const RE_TABS = /여드름|색소|흉터|홍조|문신/; // 2026-12-16 사용자: 문신 제거도 선결제권 + 재티켓팅
-export function TierCompare({ spot, bases, re = false, onClose }: { spot: PriceSpot; bases: PriceSpot[]; re?: boolean; onClose: () => void }) {
+// 2026-12-16 사용자 '현재 가격표 디자인에 맞춰서': 가격 숫자를 누르면 뜨는 창 — 뒤 화면은 은은하게 어둡게, 흰 바탕 + 가격표 베이지 테두리,
+// 300·400·500만원권 세 칸(얇은 세로선), 바깥을 누르면 닫힘, 회수만 다른 가격(1·3·5·10회)은 위 [1회 | 3회]로 바로 바꿔 봄.
+// 할인 제외 가격(이벤트가·리프팅 고객가 등)은 금액과 '선결제권 중복 할인 불가'만.
+export function TierCompare({ spot, spots, re = false, onClose }: { spot: PriceSpot; spots: PriceSpot[]; re?: boolean; onClose: () => void }) {
+  const sibs = countSiblings(spots, spot);
+  const [cur, setCur] = useState(spot);
   const [pick, setPick] = useState(0);
-  const base = bases[pick];
-  const total = spot.price + (base?.price ?? 0);
+  const bases = basesOf(spots, cur);
+  const base = bases[Math.min(pick, bases.length - 1)];
+  const total = cur.price + (base?.price ?? 0);
   const below = spot.y1 < 0.62, right = (spot.x0 + spot.x1) / 2 > 0.5;
   const style: CSSProperties = { ...(below ? { top: `calc(${spot.y1 * 100}% + 6px)` } : { bottom: `calc(${(1 - spot.y0) * 100}% + 6px)` }), ...(right ? { right: `max(2%, ${(1 - spot.x1) * 100}%)` } : { left: `max(2%, ${spot.x0 * 100}%)` }) };
-  return <div className="pb-tiercmp" role="dialog" aria-label={re ? '할인 적용가 비교' : '선결제권 적용가 비교'} style={style} onPointerDown={stop} onPointerUp={stop}>
-    <header><b>{re ? '할인 적용가 비교' : '선결제권 적용가 비교'}</b><button type="button" aria-label="닫기" onClick={onClose}><X size={18} /></button></header>
-    <p className="pb-tiercmp-sub">{base ? `${base.label} + ${spot.label}` : spot.label} · 시술 구성 동일</p>
-    {bases.length > 1 && <div className="pb-tiercmp-bases" role="group" aria-label="더하는 프로그램">{bases.map((x, i) =>
-      <button key={x.label} type="button" aria-pressed={i === pick} className={i === pick ? 'is-on' : ''} onClick={() => setPick(i)}><span>{x.label}</span><b>{manwon(x.price)}</b></button>)}</div>}
-    <div className="pb-tiercmp-base"><span>일반 결제{base && <small>{manwon(base.price)} + {manwon(spot.price)}</small>}</span><b>{manwon(total)}</b></div>
-    <h4 className="pb-tiercmp-h">선결제권</h4>
-    <ul>{tierPrices(total).map(x => <li key={x.t}><span>{x.t}만원권</span><b>{manwon(x.won)}</b><small>{manwon(x.save)} 할인 ({x.rate}%)</small></li>)}</ul>
-    {re && (() => { const w = rePrice(total)!; return <>
-      <div className="pb-tiercmp-re"><span>재티켓팅</span><b>{manwon(w)}</b><small>{manwon(total - w)} 할인 ({RE_RATE}%)</small></div>
-    </>; })()}
-  </div>;
+  const close = (e: RPointerEvent) => { e.stopPropagation(); onClose(); };
+  return <>
+    <div className="pb-tierback" aria-hidden onPointerDown={stop} onPointerUp={close} />
+    <div className="pb-tiercmp is-v2" role="dialog" aria-label={re ? '할인 적용가 비교' : '선결제권 적용가 비교'} style={style} onPointerDown={stop} onPointerUp={stop}>
+      <header>{sibs.length > 1 ? <div className="pb-tiercnt" role="group" aria-label="회수">{sibs.map(s =>
+        <button key={s.label} type="button" aria-pressed={s === cur} onClick={() => { setCur(s); setPick(0); }}>{countOf(s.label)!.n}회</button>)}</div>
+        : <b>{re ? '할인 적용가 비교' : '선결제권 적용가 비교'}</b>}
+        <button type="button" className="pb-tiercmp-x" aria-label="닫기" onClick={onClose}><X size={18} /></button></header>
+      <p className="pb-tiercmp-sub">{base ? `${base.label} + ${cur.label}` : cur.label}</p>
+      {bases.length > 1 && <div className="pb-tiercmp-bases" role="group" aria-label="더하는 프로그램">{bases.map((x, i) =>
+        <button key={x.label} type="button" aria-pressed={x === base} className={x === base ? 'is-on' : ''} onClick={() => setPick(i)}><span>{x.label}</span><b>{manwon(x.price)}</b></button>)}</div>}
+      <div className="pb-tiercmp-base"><span>{cur.blocked ? '적용가' : '정상가'}{base && <small>{manwon(base.price)} + {manwon(cur.price)}</small>}</span><b>{manwon(total)}</b></div>
+      {cur.blocked ? <p className="pb-tiercmp-no">선결제권 중복 할인 불가</p> : <>
+        <ul className="pb-tier3">{tierPrices(total).map(x => <li key={x.t}><span>{x.t}만원권</span><b>{manwon(x.won)}</b><em>{x.rate}%</em><small>{manwon(x.save)} 할인</small></li>)}</ul>
+        {re && (() => { const w = rePrice(total)!; return <div className="pb-tiercmp-re"><span>재티켓팅</span><b>{manwon(w)}</b><em>{RE_RATE}%</em><small>{manwon(total - w)} 할인</small></div>; })()}
+      </>}
+    </div>
+  </>;
 }
 // 표 한 장 보기(2026-12-15 사용자 보톡스 '가격마다 계산기가 있으면 너무 지저분'): 표 머리 옆 계산기 하나 → 그 표 전체를 선결제권 적용가로.
 // 300·400·500만원권 알약으로 바꿔 보고(처음 300), 칸은 그림과 같은 순서(뉴럭스 국산 · 제오민 수입). 정가는 뒤 그림에 그대로 있으니 적용가만.
