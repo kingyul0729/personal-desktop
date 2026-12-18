@@ -11,7 +11,7 @@ import { ProgramCompare, ProgramEditor, emptyPrograms, loadPrograms, sendProgram
 import { type PriceFiles, type PriceFolder, type PriceImage } from '../priceFiles';
 import { TIERS, tierPrices, spotsFor, doctorPages, type Doc, type PriceSpot, type SpotSheet } from '../priceTier';
 import { loadGrid } from '../priceGrid';
-import { reOk, payCalc, type PayRate, buildCatalog, cartTotals, groupCatalog, groupSingle, itemBase, itemBases, itemFromSpot, itemPrice, matchGroup, PROGRAM_CATS, SINGLE_CATS, type CartItem, type CartTab } from '../tierCart';
+import { reOk, payCalc, hairPkg, type PayRate, buildCatalog, cartTotals, groupCatalog, groupSingle, itemBase, itemBases, itemFromSpot, itemPrice, matchGroup, PROGRAM_CATS, SINGLE_CATS, type CartItem, type CartTab } from '../tierCart';
 import { imagePdf, isHomeScreenApp, sharePdf } from '../reportPdf';
 import { manwon, tierExcluded } from '../eventCompare';
 
@@ -549,13 +549,23 @@ export function TierCompare({ spot, spots, cat = '', sheetName = '', catalog = [
     window.addEventListener('keydown', on, true); return () => window.removeEventListener('keydown', on, true); }, [adding, paying, onClose]);
   const title = re ? '할인 적용 금액 비교' : '선결제권 적용 금액 비교';
   const allBlocked = sum.disc === 0;
+  const pkg = hairPkg(items);
+  // 제모 부위 패키지 화면(2026-12-18 사용자 그림): 담은 시술이 모두 제모이고 패키지가 되면 — 제목 'N성 제모', 줄 이름은 부위만,
+  // '+ 부위 추가' · 정상가 합계 작게 → 패키지 상자(이름 · 할인 · 금액) → [결제 금액 확인 ›]. 선결제권과 겹치지 않아 선결제권·재티켓팅 칸은 숨김.
+  const hair = !!pkg && items.every(it => /제모/.test(it.cat));
+  const hairTitle = '제모 패키지'; // 2026-12-18 사용자 '제목을 제모패키지로'
+  // 패키지 화면의 '+ 부위 추가'는 패키지 부위만(2026-12-18 사용자 '인중·겨드랑이 제외하고 추가'): 제모 5회 가격, 겨드랑이·인중·입술 밑·패키지 장(할인 제외) 뺌
+  const hairAll = useMemo(() => all.filter(it => /제모/.test(it.cat) && !it.blocked && !/겨드랑이|인중|입술/.test(it.name))
+    .filter(it => hairV5(it) >= 0), [all]);
+  const partName = (n: string) => n.replace(/^(여성|남성)\s+/, '').replace(/\s*제모$/, '');
+  const openPay = () => { if (pkg && pay.rate === 0) setPay(p => ({ ...p, rate: 'pkg' })); setPaying(true); };
   const node = <>
     <div className="pb-tierback is-pop" aria-hidden onPointerDown={stop} onPointerUp={close} />
     <div className={`pb-tierpop${adding ? ' is-adding' : ''}`} role="dialog" aria-modal="true" aria-label={title} onPointerDown={stop} onPointerUp={stop}>
       {paying ? <PayView items={items} pay={pay} setPay={setPay} reTab={c => RE_TABS.test(c) || (re && c === cat)} onBack={() => setPaying(false)} onClose={onClose} /> : <>
-      <header className="pb-tp-head"><b>{title}</b><button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={24} strokeWidth={1.6} /></button></header>
+      <header className="pb-tp-head"><b>{hair ? hairTitle : title}</b><button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={24} strokeWidth={1.6} /></button></header>
       <ul className="pb-tp-list">{items.map((it, i) => { const bases = itemBases(it), base = itemBase(it); return <li key={it.key + i} className="pb-tp-row">
-        <div className="pb-tp-name"><b>{it.name}</b>{it.sub && <small>{it.sub}</small>}{it.blocked && !allBlocked && <em>선결제권 중복 할인 불가</em>}{re && !it.blocked && !reOk(it) && <em>재티켓팅 할인 불가</em>}</div>
+        <div className="pb-tp-name"><b>{hair ? partName(it.name) : it.name}</b>{it.sub && <small>{it.sub}</small>}{it.blocked && !allBlocked && <em>선결제권 중복 할인 불가</em>}{re && !it.blocked && !reOk(it) && <em>재티켓팅 할인 불가</em>}</div>
         <div className="pb-tp-cnt">{it.variants.length > 1 && <div className="pb-tp-seg" role="group" aria-label="회수">{it.variants.map((v, k) =>
           <button key={v.label} type="button" aria-pressed={k === it.pick} onClick={() => set(i, x => ({ ...x, pick: k, basePick: 0 }))}>{v.n}회</button>)}</div>}</div>
         <Won v={itemPrice(it)} />
@@ -563,18 +573,26 @@ export function TierCompare({ spot, spots, cat = '', sheetName = '', catalog = [
         {bases.length > 0 && <div className="pb-tp-bases" role="group" aria-label="더하는 시술">{bases.map((x, k) =>
           <button key={x.label} type="button" aria-pressed={x === base} onClick={() => set(i, y => ({ ...y, basePick: k }))}>{x.label} <span>{manwon(x.price)}</span></button>)}</div>}
       </li>; })}</ul>
+      {hair && pkg ? <>
+        <div className="pb-tp-sum pb-hp-sum"><button type="button" className="pb-hp-add" onClick={() => setAdding(true)}><Plus size={18} strokeWidth={1.8} />부위 추가</button>
+          <span className="pb-hp-total">정상가 합계 <b>{manwon(sum.total)}</b></span></div>
+        <div className="pb-hp-box"><span className="pb-hp-lab"><b>{pkg.n}부위 패키지</b><em>{pkg.rate}% 할인</em></span><Won v={pkg.won} big /></div>
+        <div className="pb-hp-foot"><button type="button" className="pb-hp-go" onClick={openPay}>결제 금액 확인<ChevronRight size={20} strokeWidth={1.8} /></button></div>
+      </> : <>
       <div className="pb-tp-sum">
         <span className="pb-tp-acts"><button type="button" className="pb-tp-add" onClick={() => setAdding(true)}><Plus size={18} strokeWidth={1.8} />시술 추가</button>
-        <button type="button" className="pb-tp-add pb-tp-go" onClick={() => setPaying(true)}>결제 금액<ChevronRight size={18} strokeWidth={1.8} /></button></span>
+        <button type="button" className="pb-tp-add pb-tp-go" onClick={openPay}>결제 금액<ChevronRight size={18} strokeWidth={1.8} /></button></span>
         <span className="pb-tp-total"><span>정상가 합계</span><Won v={sum.total} big /></span>
       </div>
       {allBlocked ? <p className="pb-tp-no">선결제권 중복 할인 불가</p> : <>
+        {pkg && <div className="pb-tp-re pb-tp-pkg"><span>{pkg.n}부위 패키지</span><em>{pkg.rate}% 할인</em><Won v={pkg.won} /><small>{manwon(pkg.save)} 절약</small></div>}
         <ul className="pb-tp-tiers">{sum.tiers.map(x => <li key={x.t}><span>{x.t}만원 <i>선결제권</i></span><em>{x.rate}% 할인</em><Won v={x.won} big /><small>{manwon(x.save)} 절약</small></li>)}</ul>
-        {sum.re && <div className="pb-tp-re"><span>재티켓팅</span><em>{RE_RATE}% 할인</em><Won v={sum.re.won} /><small>{manwon(sum.re.save)} 절약</small></div>}
+        {sum.re && !pkg && <div className="pb-tp-re"><span>재티켓팅</span><em>{RE_RATE}% 할인</em><Won v={sum.re.won} /><small>{manwon(sum.re.save)} 절약</small></div>}
+      </>}
       </>}
       </>}
     </div>
-    {adding && <AddSpot all={all} cat={cat} have={items.map(x => x.key)} onPick={it => { setItems(v => [...v, it]); setAdding(false); }} onClose={() => setAdding(false)} />}
+    {adding && <AddSpot all={hair ? hairAll : all} only={hair} cat={cat} have={items.map(x => x.key)} onPick={it => { setItems(v => [...v, it]); setAdding(false); }} onClose={() => setAdding(false)} />}
   </>;
   return typeof document === 'undefined' ? node : createPortal(node, document.body);
 }
@@ -585,7 +603,11 @@ const PAY_RATES: [PayRate, string, string][] = [[0, '없음', ''], ['re', '5%', 
 const CHARGES = [0, 3000000, 4000000, 5000000];
 function PayView({ items, pay, setPay, reTab, onBack, onClose }: { items: CartItem[]; pay: { bal: string; rate: PayRate; charge: number }; setPay: (f: (p: { bal: string; rate: PayRate; charge: number }) => { bal: string; rate: PayRate; charge: number }) => void; reTab: (c: string) => boolean; onBack: () => void; onClose: () => void }) {
   const bal = Math.round((Number(pay.bal.replace(/[^\d.]/g, '')) || 0) * 10000);
-  const r = payCalc(items, pay.rate, bal, pay.charge, reTab);
+  const pkg = hairPkg(items);
+  // 부위 패키지가 되면 '5% 재등록' 자리에 패키지(재등록과 겹치지 않고 패키지가 늘 더 큼)
+  const rates = PAY_RATES.map(x => x[0] === 're' && pkg ? ['pkg', `${pkg.rate}%`, `${pkg.n}부위 패키지`] as [PayRate, string, string] : x);
+  const rate = pay.rate === 'pkg' && !pkg ? 0 : pay.rate === 're' && pkg ? 'pkg' : pay.rate;
+  const r = payCalc(items, rate, bal, pay.charge, reTab);
   return <>
     <header className="pb-tp-head pb-pay-head">
       <button type="button" className="pb-pay-back" onClick={onBack}><ChevronLeft size={22} strokeWidth={1.8} />비교</button>
@@ -597,7 +619,7 @@ function PayView({ items, pay, setPay, reTab, onBack, onClose }: { items: CartIt
       <div className="pb-pay-row"><span className="pb-pay-lab">시술</span><span className="pb-pay-sum"><span className="pb-pay-cnt">{items.length}건</span><Won v={r.total} /></span></div>
       <label className="pb-pay-row"><span className="pb-pay-lab">기존 선결제권 잔액</span><span className="pb-pay-in"><input inputMode="decimal" value={pay.bal} placeholder="0" aria-label="기존 선결제권 잔액(만원)" onChange={e => { const v = e.target.value.replace(/[^\d.]/g, ''); setPay(p => ({ ...p, bal: v })); }} /><i>만원</i></span></label>
       <div className="pb-pay-block"><span className="pb-pay-lab">할인</span>
-        <div className="pb-pay-seg" role="group" aria-label="할인">{PAY_RATES.map(([k, a, b]) => <button key={String(k)} type="button" aria-pressed={pay.rate === k} onClick={() => setPay(p => ({ ...p, rate: k }))}>{a}{b && <small>{b}</small>}</button>)}</div></div>
+        <div className="pb-pay-seg" role="group" aria-label="할인">{rates.map(([k, a, b]) => <button key={String(k)} type="button" aria-pressed={rate === k} onClick={() => setPay(p => ({ ...p, rate: k }))}>{a}{b && <small>{b}</small>}</button>)}</div></div>
       <div className="pb-pay-block"><span className="pb-pay-lab">추가 충전</span>
         <div className="pb-pay-seg" role="group" aria-label="추가 충전">{CHARGES.map(v => <button key={v} type="button" aria-pressed={pay.charge === v} onClick={() => setPay(p => ({ ...p, charge: v }))}>{v ? `${v / 10000}만원` : '없음'}</button>)}</div></div>
       <div className="pb-pay-line"><span>할인 금액</span><em>{r.discount ? `−${manwon(r.discount)}` : '0원'}</em></div>
@@ -610,7 +632,10 @@ function PayView({ items, pay, setPay, reTab, onBack, onClose }: { items: CartIt
 // 시술 추가: 시술명 검색 + 탭(카테고리) 알약 → 목록(이름 · 작은 글자 · 금액), 누르면 바로 더함(회수는 더한 줄에서 바꿈)
 // 시술 추가(2026-12-16 밤 사용자): 검색 → [프로그램 | 개별 시술] → 그 탭의 카테고리 알약 → 시술 목록(목록만 밀어 봄).
 // 가격이 하나인 시술은 누르면 바로 더함, 부위·회차·제품·원장님별 가격이 있으면 › → 바로 아래 연한 회청색 칸(하나만 펼침)에서 금액을 눌러 더함.
-function AddSpot({ all, cat, have, onPick, onClose }: { all: CartItem[]; cat: string; have: string[]; onPick: (it: CartItem) => void; onClose: () => void }) {
+// 제모 패키지 '부위 추가'(2026-12-18 사용자 '1회 기준 가격으로 보여 주고, 고르면 패키지니까 5회 가격'): 목록엔 1회 가격, 담을 땐 5회
+const hairV5 = (it: CartItem) => it.variants.findIndex(v => v.n === 5 || /(^|[^\d])5회/.test(v.label));
+const hairV1 = (it: CartItem) => { const i = it.variants.findIndex(v => v.n === 1 || /(^|[^\d])1회/.test(v.label)); return i < 0 ? hairV5(it) : i; };
+function AddSpot({ all, cat, have, onPick, onClose, only = false }: { all: CartItem[]; cat: string; have: string[]; onPick: (it: CartItem) => void; onClose: () => void; only?: boolean }) {
   const groups = useMemo(() => groupCatalog(all), [all]);
   const catsOf = (t: CartTab) => t === 'program' ? PROGRAM_CATS : SINGLE_CATS;
   const [q, setQ] = useState('');
@@ -618,25 +643,25 @@ function AddSpot({ all, cat, have, onPick, onClose }: { all: CartItem[]; cat: st
   const [c, setC] = useState(() => { const cs = catsOf('program'); return cs.includes(cat) ? cat : cs[0] ?? ''; });
   const [open, setOpen] = useState('');
   const pickTab = (t: CartTab) => { setTab(t); setOpen(''); const cs = catsOf(t); setC(cs.includes(c) ? c : cs[0] ?? ''); };
-  const list = groups.filter(g => q.trim() ? matchGroup(g, q) : g.tab === tab && g.cat === c);
+  const list = groups.filter(g => q.trim() ? matchGroup(g, q) : only || (g.tab === tab && g.cat === c)); // only = 제모 패키지 부위만(탭·카테고리 없이 한 목록)
   const add = (it: CartItem, k: number) => onPick({ ...it, pick: k, basePick: 0 });
-  return <div className="pb-tp-pick" role="dialog" aria-label="시술 추가" onPointerDown={stop} onPointerUp={stop}>
-    <header className="pb-tp-head"><b>시술 추가</b><button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={24} strokeWidth={1.6} /></button></header>
+  return <div className="pb-tp-pick" role="dialog" aria-label={only ? '부위 추가' : '시술 추가'} onPointerDown={stop} onPointerUp={stop}>
+    <header className="pb-tp-head"><b>{only ? '부위 추가' : '시술 추가'}</b><button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={24} strokeWidth={1.6} /></button></header>
     <input className="pb-tp-search" type="search" value={q} placeholder="시술명 검색" aria-label="시술명 검색" onChange={e => { setQ(e.target.value); setOpen(''); }} />
-    {!q.trim() && <>
+    {!q.trim() && !only && <>
       <div className="pb-tp-tabs" role="tablist">{(['program', 'single'] as CartTab[]).map(t => <button key={t} type="button" role="tab" aria-selected={t === tab} onClick={() => pickTab(t)}>{t === 'program' ? '프로그램' : '개별 시술'}</button>)}</div>
       <div className="pb-tp-cats" role="tablist">{catsOf(tab).map(x => <button key={x} type="button" role="tab" aria-selected={x === c} onClick={() => { setC(x); setOpen(''); }}>{x}</button>)}</div>
     </>}
-    <ul className="pb-tp-opts">{list.length ? list.map(g => { const one = groupSingle(g), it0 = g.parts[0], on = one && have.includes(it0.key), isOpen = open === g.key;
+    <ul className="pb-tp-opts">{list.length ? list.map(g => { const one = only ? g.parts.length === 1 : groupSingle(g), it0 = g.parts[0], on = one && have.includes(it0.key) && !/각각/.test(it0.name), isOpen = open === g.key;
       return <li key={g.key} className={isOpen ? 'is-open' : ''}>
-        <button type="button" disabled={on} aria-expanded={one ? undefined : isOpen} onClick={() => one ? add(it0, 0) : setOpen(isOpen ? '' : g.key)}>
+        <button type="button" disabled={on} aria-expanded={one ? undefined : isOpen} onClick={() => one ? add(it0, only ? hairV5(it0) : 0) : setOpen(isOpen ? '' : g.key)}>
           <span className="pb-tp-name"><b>{g.name}</b>{q.trim() ? <small>{g.cat}</small> : one && it0.sub ? <small>{it0.sub}</small> : null}{one && it0.blocked && <em>선결제권 중복 할인 불가</em>}</span>
-          <span className="pb-tp-optp">{(() => { const b = one ? it0 : g.parts.find(p => !p.sub); return b ? <Won v={b.variants[0].price} /> : null; })()}</span>
+          <span className="pb-tp-optp">{(() => { const b = one ? it0 : g.parts.find(p => !p.sub); return b ? <Won v={b.variants[only ? hairV1(b) : 0].price} /> : null; })()}</span>
           {one ? on ? <Check size={18} /> : <span /> : <ChevronDown size={20} strokeWidth={1.6} className="pb-tp-chev" />}
         </button>
-        {isOpen && <div className="pb-tp-acc">{g.parts.map(it => { const got = have.includes(it.key); return <div key={it.key} className="pb-tp-accrow">
+        {isOpen && <div className="pb-tp-acc">{g.parts.map(it => { const got = have.includes(it.key) && !/각각/.test(it.name); return <div key={it.key} className="pb-tp-accrow">
           <span className="pb-tp-acclab">{it.sub || '기본'}{it.blocked && <em>선결제권 중복 할인 불가</em>}</span>
-          <span className="pb-tp-accp">{it.variants.map((v, k) => <button key={v.label} type="button" disabled={got} onClick={() => add(it, k)}>{v.n != null && <small>{v.n}회</small>}<Won v={v.price} /></button>)}</span>
+          <span className="pb-tp-accp">{only ? <button type="button" disabled={got} onClick={() => add(it, hairV5(it))}><Won v={it.variants[hairV1(it)].price} /></button> : it.variants.map((v, k) => <button key={v.label} type="button" disabled={got} onClick={() => add(it, k)}>{v.n != null && <small>{v.n}회</small>}<Won v={v.price} /></button>)}</span>
           <span />
         </div>; })}</div>}
       </li>; }) : <li className="pb-tp-empty">기록 없음</li>}</ul>

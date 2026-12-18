@@ -4568,3 +4568,15 @@ body.is-pb-shield .pb-shield { display: block; position: fixed; inset: 0; z-inde
 .pb-pay-final > span:first-child { font-size: 18px; font-weight: 600; color: #1c2b3a; }
 .pb-pay-final .pb-tp-won.is-big b { font-size: 42px; }
 @container (max-width: 520px) { .pb-pay-seg button { font-size: 15px; } .pb-pay-seg button small { font-size: 10.5px; } }
+
+/* 제모 부위 패키지(2026-12-18 사용자 '화면이 너무 복잡해'): 선결제권 세 칸 위 한 줄, 재티켓팅 줄은 숨김 */
+.pb-tp-re.pb-tp-pkg { margin-top: 4px; padding: 0 0 18px; border-top: 0; border-bottom: 1px solid #eef0f2; margin-bottom: 4px; }
+.pb-tp-re.pb-tp-pkg > span:first-child { font-weight: 600; color: #1c2b3a; }
+/* 제모 부위 패키지 화면(사용자 그림): 선결제권 칸 없이 패키지 상자 + 결제 금액 확인 */
+.pb-hp-sum { border-bottom: 0; padding: 18px 6px 14px; }
+.pb-hp-add { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 6px; border: 0; background: none; color: #2b3038; font: inherit; font-size: 18px; cursor: pointer; }
+.pb-hp-total { font-size: 17px; color: #737b87; white-space: nowrap; } .pb-hp-total b { margin-left: 8px; font-weight: 500; color: #2b3038; }
+.pb-hp-box { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 28px; background: #f8f5f0; border-radius: 14px; white-space: nowrap; }
+.pb-hp-box > .pb-hp-lab { display: inline-flex; align-items: baseline; gap: 18px; } .pb-hp-box b { font-size: 21px; font-weight: 700; color: #1c2b3a; } .pb-hp-box em { font-style: normal; font-size: 19px; color: #9a7b5c; }
+.pb-hp-foot { flex: none; display: flex; justify-content: flex-end; margin-top: 26px; }
+.pb-hp-go { display: inline-flex; align-items: center; gap: 12px; height: 56px; padding: 0 34px; border: 0; border-radius: 10px; background: #1c2b3a; color: #fff; font: inherit; font-size: 19px; font-weight: 600; cursor: pointer; }

@@ -110,3 +110,29 @@ test('user 12-18 결제 금액: 할인과 추가 충전 따로 — 충전 없이
   assert.equal(c.payCalc([a], 're', 0, 0).discount, 38500);
   assert.equal(c.payCalc([a, b], 0, 0, 0).discount, 0);
 });
+
+test('user 12-18 제모 부위 패키지: 5회 부위 2개 10% · 3개 20%, 겨드랑이·인중·입술 밑·1회·패키지 장은 셈에서 빠짐, 4부위 이상 없음', () => {
+  const face = { folder: '제모', name: '여성 얼굴 제모', spots: [sp('여성 헤어라인 제모 · 1회', 88000), sp('여성 헤어라인 제모 · 5회', 330000), sp('여성 이마 제모 · 5회', 330000), sp('여성 구렛나루 제모 · 5회', 165000), sp('여성 인중 제모 · 5회', 88000)] };
+  const body = { folder: '제모', name: '신체 제모', spots: [sp('팔 (상완 / 하완 각각) 제모 · 1회', 77000), sp('팔 (상완 / 하완 각각) 제모 · 5회', 330000), sp('여성 겨드랑이 제모 · 5회', 88000)] };
+  const pk = { folder: '제모', name: '제모 패키지 할인', spots: [sp('제모 2부위 패키지 · 팔 전체', 594000)] };
+  const it = (sh, i) => c.itemFromSpot(sh.spots[i], sh.spots, sh.folder, sh.name);
+  const hair5 = it(face, 1), fore = it(face, 2), side = it(face, 3), injung = it(face, 4), arm5 = it(body, 1), pit = it(body, 2);
+  assert.equal(c.hairPkg([hair5]), null);
+  // 헤어라인 + 이마 = 66만 → 10% 6.6만
+  assert.deepEqual(c.hairPkg([hair5, fore]), { n: 2, rate: 10, save: 66000, won: 594000 });
+  // 헤어라인 + 구레나룻 + 이마 = 82.5만 → 20%
+  assert.deepEqual(c.hairPkg([hair5, side, fore]), { n: 3, rate: 20, save: 165000, won: 660000 });
+  // 얼굴 + 신체 섞어도 됨, 팔 상완·하완은 같은 줄 두 번
+  assert.equal(c.hairPkg([arm5, arm5]).won, 594000);
+  assert.equal(c.hairPkg([hair5, arm5]).rate, 10);
+  // 인중·겨드랑이는 셈에서 빼고 그대로 더함
+  assert.deepEqual(c.hairPkg([hair5, fore, injung, pit]), { n: 2, rate: 10, save: 66000, won: 594000 + 88000 + 88000 });
+  // 1회는 안 셈, 패키지 장(할인 제외)도 안 셈
+  assert.equal(c.hairPkg([{ ...hair5, pick: 0 }, fore]), null);
+  assert.equal(c.hairPkg([it(pk, 0), fore]), null);
+  // 4부위 이상 = 패키지 없음
+  assert.equal(c.hairPkg([hair5, fore, side, arm5]), null);
+  // 결제 금액 화면 '부위 패키지'
+  const r = c.payCalc([hair5, fore], 'pkg', 0, 0);
+  assert.deepEqual([r.discount, r.today], [66000, 594000]);
+});

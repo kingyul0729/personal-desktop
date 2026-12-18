@@ -88,6 +88,18 @@ export const itemPrice = (it: CartItem) => it.variants[it.pick].price + (itemBas
 // 재티켓팅 5%가 되는 줄(2026-12-18 사용자): 할인 제외(blocked)·1회 시술 단가표·1회·추가 관리·여드름 4회·토닝 + 비타민 관리는 안 됨 — 고른 회수의 이름으로
 export const reOk = (it: CartItem) => !it.blocked && !it.single && !reNameBlocked(it.variants[it.pick].label);
 
+// 제모 부위 패키지(2026-12-18 사용자 '정해진 패키지만이 아니라 여러 조합'): 제모 5회 부위가 2개면 합에서 10%, 3개면 20%(4부위 이상은 패키지 없음).
+// 얼굴·신체 섞어도 됨, 겨드랑이·인중·입술 밑이 든 부위는 셈에서 빼고 할인도 안 함. 선결제권·재티켓팅과 겹치지 않음 — 따로 보여 주고 상담 때 고름.
+export const pkgPart = (it: CartItem) => { const v = it.variants[it.pick];
+  return /제모/.test(it.cat) && !it.blocked && (v.n === 5 || /(^|[^\d])5회/.test(v.label)) && !/겨드랑이|인중|입술/.test(v.label); };
+export function hairPkg(items: CartItem[]) {
+  const parts = items.filter(pkgPart), rate = parts.length === 2 ? 10 : parts.length === 3 ? 20 : 0;
+  if (!rate) return null;
+  const save = Math.round(parts.reduce((s, it) => s + itemPrice(it), 0) * rate / 100);
+  const total = items.reduce((s, it) => s + itemPrice(it), 0);
+  return { n: parts.length, rate, save, won: total - save };
+}
+
 // 합계와 권종별 적용가: 할인되는 줄 합에 한 번(원 단위 반올림), 할인 제외 줄은 그대로.
 // 재티켓팅 5%는 재티켓팅 탭(reTab) 시술 줄에만 — 나머지는 그대로.
 export function cartTotals(items: CartItem[], reTab?: (cat: string) => boolean) {
@@ -106,11 +118,11 @@ export const matchItem = (it: CartItem, q: string) => !q.trim() || flat(`${it.na
 // 결제 금액 화면(2026-12-18 사용자 '할인 적용과 추가 충전 분리'): 할인(없음·재등록 5%·선결제 10·15·20%)과 추가 충전(없음·300·400·500만원)은 따로 고름.
 // 할인은 할인 대상 줄 합에 한 번(선결제권 = tierExcluded 뺀 줄 · 재등록 = 재티켓팅 되는 줄 reOk), 비교 화면과 같은 계산(tierPrice 반올림·rePrice 올림).
 // 사용 가능 잔액 = 기존 잔액 + 추가 충전 → 차감 = min(잔액, 할인 후 금액) · 시술 후 잔액 = max(잔액 − 할인 후, 0) · 부족 = max(할인 후 − 잔액, 0) · 오늘 결제 = 추가 충전 + 부족. 모두 원 단위.
-export type PayRate = 0 | 're' | 300 | 400 | 500;
+export type PayRate = 0 | 're' | 'pkg' | 300 | 400 | 500;
 export function payCalc(items: CartItem[], rate: PayRate, balance: number, charge: number, reTab: (cat: string) => boolean = () => true) {
   const total = items.reduce((s, it) => s + itemPrice(it), 0);
-  const target = rate === 0 ? 0 : items.filter(it => rate === 're' ? reOk(it) && reTab(it.cat) : !it.blocked).reduce((s, it) => s + itemPrice(it), 0);
-  const discount = !target ? 0 : rate === 're' ? target - rePrice(target)! : target - tierPrices(target)[rate === 300 ? 0 : rate === 400 ? 1 : 2].won;
+  const target = rate === 0 || rate === 'pkg' ? 0 : items.filter(it => rate === 're' ? reOk(it) && reTab(it.cat) : !it.blocked).reduce((s, it) => s + itemPrice(it), 0);
+  const discount = rate === 'pkg' ? hairPkg(items)?.save ?? 0 : !target ? 0 : rate === 're' ? target - rePrice(target)! : target - tierPrices(target)[rate === 300 ? 0 : rate === 400 ? 1 : 2].won;
   const after = total - discount;
   const usable = Math.max(0, balance) + charge;
   const deduct = Math.min(usable, after);
