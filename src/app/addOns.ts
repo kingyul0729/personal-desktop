@@ -3,7 +3,7 @@
 import { rePrice } from './consultMode.ts';
 import { tierExcluded, tierPrice } from './eventCompare.ts';
 import type { PrepaidTier } from './prepaid.ts';
-import { RE_EXCLUDED } from './consultMode.ts';
+import { RE_EXCLUDED, reNameBlocked } from './consultMode.ts';
 
 type Item = { name: string; qty: number | null; label?: string };
 export type Prog = { id: string; name: string; category: string; line?: string | null; price: number | null; items?: Item[] | null };
@@ -38,7 +38,7 @@ export const mergeItems = (base: Item[] | null | undefined, adds: Add[]) => [...
 //  · 선결제권: tierExcluded(이벤트·제모 패키지·리프팅 고객/병행) 제외, 병행 고객가로 넣은 것도 제외
 export type Part = { price: number | null; category?: string; name?: string; line?: string | null; joint?: boolean };
 export type Rule = { kind: 'none' } | { kind: 're' } | { kind: 'tier'; tier: PrepaidTier | 0 };
-const offFor = (p: Part, r: Rule) => r.kind === 're' ? RE_EXCLUDED.has(p.category ?? '') || !!p.joint || /리프팅\s*(고객|병행)/.test(p.name ?? '')
+const offFor = (p: Part, r: Rule) => r.kind === 're' ? RE_EXCLUDED.has(p.category ?? '') || !!p.joint || tierExcluded({ category: p.category, name: p.name, line: p.line ?? undefined }) || reNameBlocked(p.name)
   : r.kind === 'tier' ? !r.tier || !!p.joint || tierExcluded({ category: p.category, name: p.name, line: p.line ?? undefined }) : true;
 export function priceOf(parts: Part[], r: Rule): { full: number | null; final: number | null; discounted: boolean } {
   if (!parts.length || parts.some(p => p.price == null)) return { full: null, final: null, discounted: false };

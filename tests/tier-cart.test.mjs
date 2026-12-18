@@ -62,3 +62,30 @@ test('user 12-16 밤: 시술 추가 = 프로그램 | 개별 시술(1회 시술 �
   const lift = g.find(x => x.name === '세르프 600샷'); assert.equal(lift.tab, 'program'); assert.deepEqual(lift.parts.map(p => p.sub), ['대표 원장님', '부원장님']);
   assert.ok(c.PROGRAM_CATS.includes('스킨부스터') && c.SINGLE_CATS.includes('흉터·모공') && !c.PROGRAM_CATS.includes('1회 시술 단가표'));
 });
+
+test('user 12-18: 재티켓팅 5% 안 되는 관리 — 1회 · 추가 · 여드름 4회(카프리 4회는 됨) · 문신 제거 · 토닝 + 비타민 관리 · 제모 부위 패키지 · 1회 시술 단가표, 토닝 + 비타민 관리는 선결제권도 안 됨', () => {
+  const sh = [
+    { folder: '제모', name: '여성 얼굴 제모', spots: [sp('여성 이마 제모 · 1회', 88000), sp('여성 이마 제모 · 5회', 330000)] },
+    { folder: '제모', name: '제모 패키지 할인', spots: [sp('제모 2부위 패키지 · 팔 전체', 594000)] },
+    { folder: '색소', name: '토닝 프로그램', spots: [sp('토닝 + 비타민 관리', 990000), sp('토닝 + LDM 트리플', 1540000)] },
+    { folder: '여드름', name: '여드름 프로그램', spots: [sp('여드름 프로그램 4회', 385000), sp('여드름 프로그램 6회', 770000)] },
+    { folder: '1회 시술 단가표', name: '1회 시술 단가표 3', spots: [sp('알렉스', 220000, { group: '색소' })] },
+    { folder: '여드름', name: '여드름 + 카프리', spots: [sp('여드름 프로그램 4회 + 카프리 레이저 2회 · 부분', 561000)] },
+    { folder: '색소', name: '문신 제거', spots: [sp('눈썹 문신 · 1회', 220000), sp('눈썹 문신 · 3회', 550000)] },
+  ];
+  const one = (s, sp0) => c.itemFromSpot(sp0, s.spots, s.folder, s.name);
+  const [face, pkg, ton, acne, single, capri, tattoo] = sh;
+  assert.equal(c.reOk(one(capri, capri.spots[0])), true); // 카프리를 더한 4회는 5% 됨
+  const t3 = one(tattoo, tattoo.spots[1]); assert.equal(c.reOk({ ...t3, pick: 1 }), false); assert.equal(t3.blocked, false); // 문신 제거는 선결제권만
+  const f1 = one(face, face.spots[0]), f5 = { ...f1, pick: 1 };
+  assert.equal(c.reOk(f1), false); assert.equal(c.reOk(f5), true);
+  assert.equal(c.reOk(one(pkg, pkg.spots[0])), false);
+  const vit = one(ton, ton.spots[0]);
+  assert.equal(vit.blocked, true); assert.equal(c.reOk(vit), false);
+  assert.equal(c.reOk(one(ton, ton.spots[1])), true);
+  assert.equal(c.reOk(one(acne, acne.spots[0])), false); assert.equal(c.reOk(one(acne, acne.spots[1])), true);
+  assert.equal(c.reOk(one(single, single.spots[0])), false);
+  const sum = c.cartTotals([f5, vit], () => true);
+  assert.equal(sum.re.won, Math.ceil(330000 * 0.95) + 990000);
+  assert.equal(sum.disc, 330000);
+});

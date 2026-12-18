@@ -20,7 +20,8 @@ const ui = await import(`data:text/javascript;base64,${Buffer.from(bundled.outpu
 const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
 test('user 12-14: 여드름·색소·흉터·홍조 = 선결제권 | 재티켓팅(정가 × 0.95) 따로, 그 밖 탭은 선결제권만', () => {
-  for (const t of ['여드름', '색소', '흉터', '홍조', '문신']) assert.ok(ui.RE_TABS.test(t));
+  for (const t of ['여드름', '색소', '흉터', '홍조', '제모', '스킨부스터']) assert.ok(ui.RE_TABS.test(t));
+  assert.ok(!ui.RE_TABS.test('문신 제거')); // 2026-12-18 사용자: 문신 제거는 재티켓팅 안 됨
   for (const t of ['리프팅', '스킨부스터', '보톡스', '필러', '제모']) assert.ok(!ui.RE_TABS.test(t));
   const on = text(ui.cmp(1760000, true));
   assert.match(on, /할인 적용 금액 비교/);
@@ -38,7 +39,7 @@ test('user 12-16 그림: 가운데 창 — 줄마다 [1회 | 3회]·금액, 시�
   assert.match(html, /aria-pressed="true"[^>]*>3회/);
   assert.match(text(html), /눈썹 문신 1회 3회 55 만원 .*시술 추가 정상가 합계 55 만원/);
   const one = text(ui.cmpOf(c, [a, b, c], true));
-  assert.match(one, /^할인 적용 금액 비교 아이라인 문신 1회 22 만원/);
+  assert.match(one, /^할인 적용 금액 비교 아이라인 문신 .*22 만원/);
   const no = text(ui.cmpOf({ ...at, price: 550000, label: '벨로테로 리바이브 2cc · 1회 · 리프팅 고객', blocked: true }, [], false));
   assert.match(no, /벨로테로 리바이브 2cc · 1회 · 리프팅 고객 55 만원 .*정상가 합계 55 만원 선결제권 중복 할인 불가/);
   assert.doesNotMatch(no, /300만원 선결제권/);

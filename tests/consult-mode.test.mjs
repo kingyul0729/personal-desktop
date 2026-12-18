@@ -10,8 +10,9 @@ test('user 12-10: 재등록 할인 5% — 끝자리 버리지 않고 다 받음'
   assert.equal(rePrice(1650000), 1567500);
   assert.equal(rePrice(1234567), 1172839); // 1,172,838.65 → 올려서 원 단위
   assert.equal(rePrice(null), null);
-  for (const k of ['필러', '보톡스', '제모', '이벤트', '선결제']) assert.ok(RE_EXCLUDED.has(k));
+  for (const k of ['필러', '보톡스', '이벤트', '선결제']) assert.ok(RE_EXCLUDED.has(k));
   assert.ok(!RE_EXCLUDED.has('색소'));
+  assert.ok(!RE_EXCLUDED.has('제모')); // 2026-12-18 사용자: 제모도 재티켓팅(1회·부위 패키지 빼고)
 });
 
 test('user 12-10: 차이 나는 줄만 · 강조 위치(첫 등록 좌우 / 재등록 오른쪽만)', () => {

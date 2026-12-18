@@ -36,6 +36,7 @@ export function tierExcluded(p: { category?: string; name?: string; line?: strin
   const text = `${p.name ?? ''} ${p.line ?? ''}`;
   if (p.category === EVENT_CAT) return true;
   if (p.category === '제모' && /패키지/.test(text)) return true;
+  if (/^토닝\s*\+\s*비타민\s*관리/.test(p.name ?? '')) return true; // 2026-12-18 사용자: 토닝 + 비타민 관리 99만원은 중복 할인 안 됨
   return /리프팅\s*(고객|병행)/.test(p.name ?? '');
 }
 export const tierPriceFor = (p: { category?: string; name?: string; line?: string; price: number | null } | null | undefined, tier: PrepaidTier | 0) =>

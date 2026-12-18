@@ -4,7 +4,7 @@
 // 금액은 모두 가격표 위치 자료(/api/unit-prices?kind=spots)에서 — 코드에 금액 없음.
 import { countOf, countSiblings, docOf, tierPrices, type PriceSpot, type SpotSheet } from './priceTier';
 import { tierExcluded } from './eventCompare';
-import { rePrice } from './consultMode';
+import { rePrice, reNameBlocked } from './consultMode';
 
 // 줄 이름: 회수 묶음이면 회수를 뺀 이름, ' · ' 뒤는 작은 회색(부위·제품), 끝 '2cc'·'600샷'도 작은 글자
 export function splitName(label: string, dropCount = false) {
@@ -21,7 +21,7 @@ export type CartTab = 'program' | 'single';
 export type CartVariant = { label: string; price: number; n: number | null; bases?: PriceSpot[] };
 export type CartItem = {
   key: string; cat: string; name: string; sub: string; doc: string; tab?: CartTab;
-  variants: CartVariant[]; pick: number; blocked: boolean;
+  variants: CartVariant[]; pick: number; blocked: boolean; single?: boolean; // single = 1회 시술 단가표(1회라 재티켓팅 없음)
   basePick?: number; // 추가 금액 가격(흉터 '양볼 시술 시 추가', 스킨부스터 + LDM)의 더하는 시술 고르기 — 회수마다 variants[].bases
 };
 
@@ -35,7 +35,7 @@ export function itemFromSpot(spot: PriceSpot, spots: PriceSpot[], cat: string, s
   const { name, sub } = splitName(spot.label, sibs.length > 1);
   const doc = docOf(sheetName);
   return { key: `${cat}|${doc}|${sibs.length > 1 ? countOf(spot.label)!.key : spot.label}`, cat, name, sub: [docName(doc), sub].filter(Boolean).join(' · '), doc,
-    variants: variantsOf(sibs, spots), pick: Math.max(0, sibs.indexOf(spot)), blocked: !!spot.blocked || tierExcluded({ category: cat, name: spot.label }), basePick: 0 };
+    variants: variantsOf(sibs, spots), pick: Math.max(0, sibs.indexOf(spot)), blocked: !!spot.blocked || tierExcluded({ category: cat, name: spot.label }), basePick: 0, ...(/단가표/.test(sheetName) ? { single: true } : {}) };
 }
 
 // 더할 수 있는 시술 목록: 모든 가격표 위치 자료에서 — 가로·세로 같은 가격은 하나로, 회수만 다른 가격은 한 줄(회수 바꾸기),
@@ -85,13 +85,16 @@ export const itemBases = (it: CartItem) => it.variants[it.pick].bases ?? [];
 export const itemBase = (it: CartItem) => { const b = itemBases(it); return b.length ? b[Math.min(it.basePick ?? 0, b.length - 1)] : undefined; };
 export const itemPrice = (it: CartItem) => it.variants[it.pick].price + (itemBase(it)?.price ?? 0);
 
+// 재티켓팅 5%가 되는 줄(2026-12-18 사용자): 할인 제외(blocked)·1회 시술 단가표·1회·추가 관리·여드름 4회·토닝 + 비타민 관리는 안 됨 — 고른 회수의 이름으로
+export const reOk = (it: CartItem) => !it.blocked && !it.single && !reNameBlocked(it.variants[it.pick].label);
+
 // 합계와 권종별 적용가: 할인되는 줄 합에 한 번(원 단위 반올림), 할인 제외 줄은 그대로.
 // 재티켓팅 5%는 재티켓팅 탭(reTab) 시술 줄에만 — 나머지는 그대로.
 export function cartTotals(items: CartItem[], reTab?: (cat: string) => boolean) {
   const total = items.reduce((s, it) => s + itemPrice(it), 0);
   const disc = items.filter(it => !it.blocked).reduce((s, it) => s + itemPrice(it), 0);
   const tiers = disc > 0 ? tierPrices(disc).map(x => ({ ...x, won: x.won + total - disc })) : [];
-  const reBase = reTab ? items.filter(it => !it.blocked && reTab(it.cat)).reduce((s, it) => s + itemPrice(it), 0) : 0;
+  const reBase = reTab ? items.filter(it => reOk(it) && reTab(it.cat)).reduce((s, it) => s + itemPrice(it), 0) : 0;
   const re = reBase > 0 ? { won: rePrice(reBase)! + total - reBase, save: reBase - rePrice(reBase)! } : null;
   return { total, disc, tiers, re };
 }

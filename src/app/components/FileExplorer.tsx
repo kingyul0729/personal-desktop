@@ -11,7 +11,7 @@ import { ProgramCompare, ProgramEditor, emptyPrograms, loadPrograms, sendProgram
 import { type PriceFiles, type PriceFolder, type PriceImage } from '../priceFiles';
 import { TIERS, tierPrices, spotsFor, doctorPages, type Doc, type PriceSpot, type SpotSheet } from '../priceTier';
 import { loadGrid } from '../priceGrid';
-import { buildCatalog, cartTotals, groupCatalog, groupSingle, itemBase, itemBases, itemFromSpot, itemPrice, matchGroup, PROGRAM_CATS, SINGLE_CATS, type CartItem, type CartTab } from '../tierCart';
+import { reOk, buildCatalog, cartTotals, groupCatalog, groupSingle, itemBase, itemBases, itemFromSpot, itemPrice, matchGroup, PROGRAM_CATS, SINGLE_CATS, type CartItem, type CartTab } from '../tierCart';
 import { imagePdf, isHomeScreenApp, sharePdf } from '../reportPdf';
 import { manwon, tierExcluded } from '../eventCompare';
 
@@ -530,7 +530,7 @@ const stop = (e: RPointerEvent) => e.stopPropagation();
 // 선결제권 적용가 비교(2026-12-09 사용자): 가격 글자 상자(숫자 + '만원') 전체를 누르면 그 가격 바로 아래(아래 자리가 모자라면 위)에 작은 창 —
 // 일반 결제 + 300·400·500만원권 금액과 절감액. 상자는 그림 비율이라 확대·회전에도 가격에 붙어 있음.
 // 재시술 5% 할인가(2026-12-14 사용자 '여드름·색소·흉터·홍조는 재시술 5% 할인가도, 선불권과 재시술 구분'): 그 탭 가격표의 계산기 창에만 '재시술' 칸 — 금액 = 정가 × 0.95(원 아래 올림, 프로그램 비교 재등록과 같은 `rePrice`), 선결제권 할인과 겹쳐 계산하지 않음
-export const RE_TABS = /여드름|색소|흉터|홍조|문신/; // 2026-12-16 사용자: 문신 제거도 선결제권 + 재티켓팅
+export const RE_TABS = /여드름|색소|흉터|홍조|제모|스킨부스터/; // 2026-12-18 사용자: 제모·스킨부스터도(1회·부위 패키지·리프팅 고객가 빼고, tierCart reOk), 문신 제거는 재티켓팅 안 됨(선결제권만 — 위치 자료 폴더가 '색소'라 이름으로도 뺌)
 // 2026-12-16 밤 사용자 그림 '선결제권 적용 금액 비교': 가격을 누르면 화면 가운데 창(뒤 화면은 흐리게) — 그 시술 한 줄로 시작,
 // 줄마다 [1회 | 3회] 회수 바꾸기·금액·× 빼기, [+ 시술 추가]로 다른 시술을 검색·탭별로 더함(창은 아래로 늘어나고, 많아지면 목록만 밀어 봄 — 합계·할인 칸은 그대로).
 // 정상가 합계 → 300·400·500만원권 세 칸(할인율 브라운 · 적용가 네이비 · 'N만원 절약' 회색, 얇은 세로선). 할인 제외 줄(이벤트가·제모 패키지·리프팅 고객가)은 할인 없이 그대로 더함.
@@ -552,7 +552,7 @@ export function TierCompare({ spot, spots, cat = '', sheetName = '', catalog = [
     <div className={`pb-tierpop${adding ? ' is-adding' : ''}`} role="dialog" aria-modal="true" aria-label={title} onPointerDown={stop} onPointerUp={stop}>
       <header className="pb-tp-head"><b>{title}</b><button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={24} strokeWidth={1.6} /></button></header>
       <ul className="pb-tp-list">{items.map((it, i) => { const bases = itemBases(it), base = itemBase(it); return <li key={it.key + i} className="pb-tp-row">
-        <div className="pb-tp-name"><b>{it.name}</b>{it.sub && <small>{it.sub}</small>}{it.blocked && !allBlocked && <em>선결제권 중복 할인 불가</em>}</div>
+        <div className="pb-tp-name"><b>{it.name}</b>{it.sub && <small>{it.sub}</small>}{it.blocked && !allBlocked && <em>선결제권 중복 할인 불가</em>}{re && !it.blocked && !reOk(it) && <em>재티켓팅 할인 불가</em>}</div>
         <div className="pb-tp-cnt">{it.variants.length > 1 && <div className="pb-tp-seg" role="group" aria-label="회수">{it.variants.map((v, k) =>
           <button key={v.label} type="button" aria-pressed={k === it.pick} onClick={() => set(i, x => ({ ...x, pick: k, basePick: 0 }))}>{v.n}회</button>)}</div>}</div>
         <Won v={itemPrice(it)} />

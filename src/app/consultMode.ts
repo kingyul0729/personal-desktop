@@ -7,8 +7,11 @@ import { cellDiff, rowDiff } from './eventCompare.ts';
 
 export type Consult = 'first' | 're';
 export const RE_RATE = 5;
-// 재등록 할인 제외(사용자): 필러 · 보톡스 · 제모 · 이벤트 · 선결제권
-export const RE_EXCLUDED = new Set(['필러', '보톡스', '제모', '이벤트', '선결제']);
+// 재등록 할인 제외(사용자): 필러 · 보톡스 · 이벤트 · 선결제권 — 제모는 2026-12-18 사용자 '제모 전체(부위 패키지 할인·1회 빼고) 재티켓팅 5%'로 뺌
+export const RE_EXCLUDED = new Set(['필러', '보톡스', '이벤트', '선결제']);
+// 재티켓팅 5% 안 되는 관리(2026-12-18 사용자 '할인이 들어간 관리·추가관리·1회는 5% 안 됨'): 모든 1회(제모·스킨부스터 포함) · 추가 관리 ·
+// 여드름 4주(여드름 프로그램 4회 — 카프리 레이저를 더한 4회는 됨) · 문신 제거 · 토닝 + 비타민 관리(99만원). 할인이 들어간 것(이벤트가·제모 부위 패키지·리프팅 고객가)은 tierExcluded로 따로 빠짐
+export const reNameBlocked = (name = '') => /(^|[^\d.])1회/.test(name) || /추가/.test(name) || /^여드름\s*프로그램\s*4회(?!\s*\+)/.test(name) || /문신/.test(name) || /^토닝\s*\+\s*비타민\s*관리/.test(name);
 // 끝자리를 버리거나 반올림하지 않고 다 받음(사용자 '반올림하지 말고 다 받아야') — 원 아래가 생기면 올려서 원 단위
 export const rePrice = (price: number | null) => (price == null ? null : Math.ceil((price * (100 - RE_RATE)) / 100 - 1e-9));
 
