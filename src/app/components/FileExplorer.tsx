@@ -537,25 +537,27 @@ export const RE_TABS = /여드름|색소|흉터|홍조|제모|스킨부스터/; 
 // 재티켓팅 탭 시술이 있으면 아래 '재티켓팅' 한 줄(5%, 선결제권과 겹쳐 계산하지 않음). 바깥·× ·Esc로 닫힘. 이번 상담에만(저장 안 함).
 const Won = ({ v, big = false }: { v: number; big?: boolean }) => <span className={`pb-tp-won${big ? ' is-big' : ''}`}><b>{manwon(v).replace('만원', '')}</b><i>만원</i></span>;
 export function TierCompare({ spot, spots, cat = '', sheetName = '', catalog = [], re = false, onClose }: { spot: PriceSpot; spots: PriceSpot[]; cat?: string; sheetName?: string; catalog?: SpotSheet[]; re?: boolean; onClose: () => void }) {
-  const [items, setItems] = useState<CartItem[]>(() => [itemFromSpot(spot, spots, cat, sheetName)]);
-  const [adding, setAdding] = useState(false);
+  // '제모 패키지 할인' 장의 가격(2026-12-18 사용자 '정해진 2·3부위 패키지 기준은 없어, 부위는 내가 고르게'): 그 금액을 담지 않고 빈 제모 패키지 창 + 부위 추가부터
+  const pkgSheet = /\d부위 패키지/.test(spot.label ?? '');
+  const [items, setItems] = useState<CartItem[]>(() => pkgSheet ? [] : [itemFromSpot(spot, spots, cat, sheetName)]);
+  const [adding, setAdding] = useState(pkgSheet);
   const [paying, setPaying] = useState(false);
   const [pay, setPay] = useState<{ bal: string; rate: PayRate; charge: number }>({ bal: '', rate: 0, charge: 0 }); // 결제 금액 화면 — 비교 화면을 오가도 그대로, 창을 닫으면 지움
   const all = useMemo(() => buildCatalog(catalog), [catalog]);
   const sum = cartTotals(items, re ? (c => RE_TABS.test(c) || c === cat) : undefined);
   const set = (i: number, f: (it: CartItem) => CartItem) => setItems(v => v.map((it, k) => k === i ? f(it) : it));
   const close = (e: RPointerEvent) => { e.stopPropagation(); onClose(); };
-  useEffect(() => { const on = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); if (adding) setAdding(false); else if (paying) setPaying(false); else onClose(); } };
-    window.addEventListener('keydown', on, true); return () => window.removeEventListener('keydown', on, true); }, [adding, paying, onClose]);
+  useEffect(() => { const on = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); if (adding) { if (pkgSheet && !items.length) onClose(); else setAdding(false); } else if (paying) setPaying(false); else onClose(); } };
+    window.addEventListener('keydown', on, true); return () => window.removeEventListener('keydown', on, true); }, [adding, paying, onClose, pkgSheet, items.length]);
   const title = re ? '할인 적용 금액 비교' : '선결제권 적용 금액 비교';
   const allBlocked = sum.disc === 0;
   const pkg = hairPkg(items);
   // 제모 부위 패키지 화면(2026-12-18 사용자 그림): 담은 시술이 모두 제모이고 패키지가 되면 — 제목 'N성 제모', 줄 이름은 부위만,
   // '+ 부위 추가' · 정상가 합계 작게 → 패키지 상자(이름 · 할인 · 금액) → [결제 금액 확인 ›]. 선결제권과 겹치지 않아 선결제권·재티켓팅 칸은 숨김.
-  const hair = !!pkg && items.every(it => /제모/.test(it.cat));
+  const hair = pkgSheet ? items.every(it => /제모/.test(it.cat)) : !!pkg && items.every(it => /제모/.test(it.cat));
   const hairTitle = '제모 패키지'; // 2026-12-18 사용자 '제목을 제모패키지로'
   // 패키지 화면의 '+ 부위 추가'는 패키지 부위만(2026-12-18 사용자 '인중·겨드랑이 제외하고 추가'): 제모 5회 가격, 겨드랑이·인중·입술 밑·패키지 장(할인 제외) 뺌
-  const hairAll = useMemo(() => all.filter(it => /제모/.test(it.cat) && !it.blocked && !/겨드랑이|인중|입술/.test(it.name))
+  const hairAll = useMemo(() => all.filter(it => /제모/.test(it.cat) && !it.blocked && !/겨드랑이|인중|입술|\d부위 패키지/.test(it.name))
     .filter(it => hairV5(it) >= 0), [all]);
   const partName = (n: string) => n.replace(/^(여성|남성)\s+/, '').replace(/\s*제모$/, '');
   const openPay = () => { if (pkg && pay.rate === 0) setPay(p => ({ ...p, rate: 'pkg' })); setPaying(true); };
@@ -573,11 +575,11 @@ export function TierCompare({ spot, spots, cat = '', sheetName = '', catalog = [
         {bases.length > 0 && <div className="pb-tp-bases" role="group" aria-label="더하는 시술">{bases.map((x, k) =>
           <button key={x.label} type="button" aria-pressed={x === base} onClick={() => set(i, y => ({ ...y, basePick: k }))}>{x.label} <span>{manwon(x.price)}</span></button>)}</div>}
       </li>; })}</ul>
-      {hair && pkg ? <>
+      {hair && (pkg || pkgSheet) ? <>
         <div className="pb-tp-sum pb-hp-sum"><button type="button" className="pb-hp-add" onClick={() => setAdding(true)}><Plus size={18} strokeWidth={1.8} />부위 추가</button>
           <span className="pb-hp-total">정상가 합계 <b>{manwon(sum.total)}</b></span></div>
-        <div className="pb-hp-box"><span className="pb-hp-lab"><b>{pkg.n}부위 패키지</b><em>{pkg.rate}% 할인</em></span><Won v={pkg.won} big /></div>
-        <div className="pb-hp-foot"><button type="button" className="pb-hp-go" onClick={openPay}>결제 금액 확인<ChevronRight size={20} strokeWidth={1.8} /></button></div>
+        {pkg && <div className="pb-hp-box"><span className="pb-hp-lab"><b>{pkg.n}부위 패키지</b><em>{pkg.rate}% 할인</em></span><Won v={pkg.won} big /></div>}
+        {items.length > 0 && <div className="pb-hp-foot"><button type="button" className="pb-hp-go" onClick={openPay}>결제 금액 확인<ChevronRight size={20} strokeWidth={1.8} /></button></div>}
       </> : <>
       <div className="pb-tp-sum">
         <span className="pb-tp-acts"><button type="button" className="pb-tp-add" onClick={() => setAdding(true)}><Plus size={18} strokeWidth={1.8} />시술 추가</button>
@@ -592,7 +594,7 @@ export function TierCompare({ spot, spots, cat = '', sheetName = '', catalog = [
       </>}
       </>}
     </div>
-    {adding && <AddSpot all={hair ? hairAll : all} only={hair} cat={cat} have={items.map(x => x.key)} onPick={it => { setItems(v => [...v, it]); setAdding(false); }} onClose={() => setAdding(false)} />}
+    {adding && <AddSpot all={hair ? hairAll : all} only={hair} cat={cat} have={items.map(x => x.key)} onPick={it => { setItems(v => [...v, it]); setAdding(false); }} onClose={() => pkgSheet && !items.length ? onClose() : setAdding(false)} />}
   </>;
   return typeof document === 'undefined' ? node : createPortal(node, document.body);
 }
