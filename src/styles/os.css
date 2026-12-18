@@ -4694,3 +4694,28 @@ body.is-pb-shield .pb-shield { display: block; position: fixed; inset: 0; z-inde
 .lf:has(.lf-rows.is-dense) .lf-foot { margin-top: 12px; }
 .lf-adds.is-ghost { visibility: hidden; }
 .lf-adds { line-height: 20px; height: 20px; }
+
+/* 선결제권 잔액 계산(2026-12-18 밤 사용자 그림 — 앞 '결제 금액 화면' 모양 대체, 계산 그대로): 줄마다 이름 왼쪽 · 값 오른쪽, 할인·충전은 한 줄 네 칸, 맨 아래 연한 회청색 띠 */
+.pb-pay-head { gap: 6px; }
+.pb-pay-head b { font-size: 26px; font-weight: 700; color: #0f2238; }
+.pb-pay-back { margin-left: -10px; padding: 0 6px; color: #1c2b3a; }
+.pb-pay-row { min-height: 72px; padding: 12px 4px; }
+.pb-pay-lab { font-size: 19px; font-weight: 600; color: #1c2b3a; }
+.pb-pay-lab.is-thin { font-weight: 500; }
+.pb-pay-row > .pb-tp-won.is-big b { font-size: 40px; }
+.pb-pay-in { position: relative; }
+.pb-pay-in input { width: 230px; height: 52px; padding: 0 62px 0 14px; border: 1.5px solid #c9ced6; border-radius: 12px; font-size: 22px; }
+.pb-pay-in i { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 18px; color: #1c2b3a; }
+.pb-pay-row .pb-pay-seg { flex: 0 1 470px; padding: 0; gap: 0; background: #edf0f4; border-radius: 12px; overflow: hidden; }
+.pb-pay-row .pb-pay-seg button { min-height: 52px; border-radius: 12px; font-size: 18px; font-weight: 500; color: #1c2b3a; position: relative; }
+.pb-pay-row .pb-pay-seg button + button::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: #d9dee5; }
+.pb-pay-row .pb-pay-seg button[aria-pressed="true"], .pb-pay-row .pb-pay-seg button[aria-pressed="true"] + button { }
+.pb-pay-row .pb-pay-seg button[aria-pressed="true"]::before, .pb-pay-row .pb-pay-seg button[aria-pressed="true"] + button::before { display: none; }
+.pb-pay-row .pb-pay-seg button[aria-pressed="true"] { background: #0c2540; color: #fff; font-weight: 600; }
+.pb-pay-sums { padding: 10px 4px 4px; }
+.pb-pay-line { align-items: center; padding: 10px 0; font-size: 19px; font-weight: 600; color: #1c2b3a; }
+.pb-pay-line .pb-tp-won b { font-size: 25px; font-weight: 700; }
+.pb-pay-final { align-items: center; margin-top: 10px; padding: 18px 22px; background: #eef2f7; border-radius: 12px; }
+.pb-pay-final > span:first-child { font-size: 21px; font-weight: 700; color: #0f2238; }
+.pb-pay-final .pb-tp-won.is-big b { font-size: 44px; }
+@container (max-width: 640px) { .pb-pay-row { flex-wrap: wrap; } .pb-pay-row .pb-pay-seg { flex: 1 1 100%; } }

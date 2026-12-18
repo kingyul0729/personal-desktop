@@ -601,33 +601,36 @@ export function TierCompare({ spot, spots, cat = '', sheetName = '', catalog = [
 // 결제 금액(2026-12-18 사용자): 비교 창 안에서 화면만 바뀜(‹ 비교로 돌아감). 시술 건수·합계 → 기존 선결제권 잔액(만원 입력, 기본 0) →
 // 할인 하나(없음·5% 재등록·10/15/20% 선결제) → 추가 충전 하나(없음·300·400·500만원, 할인과 따로) → 할인 금액 · 선결제권 차감 · 시술 후 잔액 → 오늘 결제 금액(강조).
 // 상담 계산만 — 저장하지 않음. 계산은 tierCart.payCalc(원 단위).
-const PAY_RATES: [PayRate, string, string][] = [[0, '없음', ''], ['re', '5%', '재등록'], [300, '10%', '선결제 300만'], [400, '15%', '선결제 400만'], [500, '20%', '선결제 500만']];
+// 결제 금액 → '선결제권 잔액 계산'(2026-12-18 밤 사용자 그림): 선택 시술 · 기존 잔액 · 할인 적용 없음/10/15/20% · 추가 충전 → 할인 후 금액 · 선결제권 사용 · 추가 결제 금액.
+// 재등록 5% 버튼은 그림에 없어 뺌(재티켓팅은 비교 화면 한 줄 그대로), 제모 부위 패키지가 되면 '없음' 옆에 패키지 할인 버튼. 계산은 payCalc 그대로.
+const PAY_RATES: [PayRate, string][] = [[0, '없음'], [300, '10%'], [400, '15%'], [500, '20%']];
 const CHARGES = [0, 3000000, 4000000, 5000000];
-function PayView({ items, pay, setPay, reTab, onBack, onClose }: { items: CartItem[]; pay: { bal: string; rate: PayRate; charge: number }; setPay: (f: (p: { bal: string; rate: PayRate; charge: number }) => { bal: string; rate: PayRate; charge: number }) => void; reTab: (c: string) => boolean; onBack: () => void; onClose: () => void }) {
+export function PayView({ items, pay, setPay, reTab, onBack, onClose }: { items: CartItem[]; pay: { bal: string; rate: PayRate; charge: number }; setPay: (f: (p: { bal: string; rate: PayRate; charge: number }) => { bal: string; rate: PayRate; charge: number }) => void; reTab: (c: string) => boolean; onBack: () => void; onClose: () => void }) {
   const bal = Math.round((Number(pay.bal.replace(/[^\d.]/g, '')) || 0) * 10000);
   const pkg = hairPkg(items);
-  // 부위 패키지가 되면 '5% 재등록' 자리에 패키지(재등록과 겹치지 않고 패키지가 늘 더 큼)
-  const rates = PAY_RATES.map(x => x[0] === 're' && pkg ? ['pkg', `${pkg.rate}%`, `${pkg.n}부위 패키지`] as [PayRate, string, string] : x);
-  const rate = pay.rate === 'pkg' && !pkg ? 0 : pay.rate === 're' && pkg ? 'pkg' : pay.rate;
+  const rates: [PayRate, string][] = pkg ? [PAY_RATES[0], ['pkg', `패키지 ${pkg.rate}%`], ...PAY_RATES.slice(1)] : PAY_RATES;
+  const rate: PayRate = pay.rate === 'pkg' && !pkg ? 0 : pay.rate === 're' ? (pkg ? 'pkg' : 0) : pay.rate;
   const r = payCalc(items, rate, bal, pay.charge, reTab);
+  const man = (w: number) => manwon(w);
   return <>
     <header className="pb-tp-head pb-pay-head">
-      <button type="button" className="pb-pay-back" onClick={onBack}><ChevronLeft size={22} strokeWidth={1.8} />비교</button>
-      <b>결제 금액</b>
-      <button type="button" className="pb-pay-reset" onClick={() => setPay(() => ({ bal: '', rate: 0, charge: 0 }))}>초기화</button>
+      <button type="button" className="pb-pay-back" aria-label="비교로 돌아가기" onClick={onBack}><ChevronLeft size={26} strokeWidth={1.8} /></button>
+      <b>선결제권 잔액 계산</b>
       <button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={24} strokeWidth={1.6} /></button>
     </header>
     <div className="pb-pay">
-      <div className="pb-pay-row"><span className="pb-pay-lab">시술</span><span className="pb-pay-sum"><span className="pb-pay-cnt">{items.length}건</span><Won v={r.total} /></span></div>
-      <label className="pb-pay-row"><span className="pb-pay-lab">기존 선결제권 잔액</span><span className="pb-pay-in"><input inputMode="decimal" value={pay.bal} placeholder="0" aria-label="기존 선결제권 잔액(만원)" onChange={e => { const v = e.target.value.replace(/[^\d.]/g, ''); setPay(p => ({ ...p, bal: v })); }} /><i>만원</i></span></label>
-      <div className="pb-pay-block"><span className="pb-pay-lab">할인</span>
-        <div className="pb-pay-seg" role="group" aria-label="할인">{rates.map(([k, a, b]) => <button key={String(k)} type="button" aria-pressed={rate === k} onClick={() => setPay(p => ({ ...p, rate: k }))}>{a}{b && <small>{b}</small>}</button>)}</div></div>
-      <div className="pb-pay-block"><span className="pb-pay-lab">추가 충전</span>
+      <div className="pb-pay-row"><span className="pb-pay-lab">선택 시술 {items.length}건</span><Won v={r.total} big /></div>
+      <label className="pb-pay-row"><span className="pb-pay-lab is-thin">기존 잔액</span><span className="pb-pay-in"><input inputMode="decimal" value={pay.bal} placeholder="0" aria-label="기존 잔액(만원)" onChange={e => { const v = e.target.value.replace(/[^\d.]/g, ''); setPay(p => ({ ...p, bal: v })); }} /><i>만원</i></span></label>
+      <div className="pb-pay-row"><span className="pb-pay-lab is-thin">할인 적용</span>
+        <div className="pb-pay-seg" role="group" aria-label="할인 적용">{rates.map(([k, a]) => <button key={String(k)} type="button" aria-pressed={rate === k} onClick={() => setPay(p => ({ ...p, rate: k }))}>{a}</button>)}</div></div>
+      <div className="pb-pay-row"><span className="pb-pay-lab is-thin">추가 충전</span>
         <div className="pb-pay-seg" role="group" aria-label="추가 충전">{CHARGES.map(v => <button key={v} type="button" aria-pressed={pay.charge === v} onClick={() => setPay(p => ({ ...p, charge: v }))}>{v ? `${v / 10000}만원` : '없음'}</button>)}</div></div>
-      <div className="pb-pay-line"><span>할인 금액</span><em>{r.discount ? `−${manwon(r.discount)}` : '0원'}</em></div>
-      <div className="pb-pay-line"><span>선결제권 차감</span><b>{r.deduct ? manwon(r.deduct) : '0원'}</b></div>
-      <div className="pb-pay-line"><span>시술 후 잔액</span><b>{r.remain ? manwon(r.remain) : '0원'}</b></div>
-      <div className="pb-pay-final"><span>오늘 결제 금액</span>{r.today ? <Won v={r.today} big /> : <span className="pb-tp-won is-big"><b>0</b><i>원</i></span>}</div>
+      <div className="pb-pay-sums">
+        <div className="pb-pay-line"><span>할인 후 금액</span><Won v={r.after} /></div>
+        <div className="pb-pay-line"><span>선결제권 사용</span>{r.deduct ? <span className="pb-tp-won"><b>−{man(r.deduct).replace('만원', '')}</b><i>만원</i></span> : <span className="pb-tp-won"><b>0</b><i>원</i></span>}</div>
+        {r.remain > 0 && <div className="pb-pay-line"><span>시술 후 잔액</span><Won v={r.remain} /></div>}
+      </div>
+      <div className="pb-pay-final"><span>추가 결제 금액</span>{r.today ? <Won v={r.today} big /> : <span className="pb-tp-won is-big"><b>0</b><i>원</i></span>}</div>
     </div>
   </>;
 }
