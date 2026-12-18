@@ -565,7 +565,11 @@ export function TierCompare({ spot, spots, cat = '', sheetName = '', catalog = [
     <div className="pb-tierback is-pop" aria-hidden onPointerDown={stop} onPointerUp={close} />
     <div className={`pb-tierpop${adding ? ' is-adding' : ''}`} role="dialog" aria-modal="true" aria-label={title} onPointerDown={stop} onPointerUp={stop}>
       {paying ? <PayView items={items} pay={pay} setPay={setPay} reTab={c => RE_TABS.test(c) || (re && c === cat)} onBack={() => setPaying(false)} onClose={onClose} /> : <>
-      <header className="pb-tp-head"><b>{hair ? hairTitle : title}</b><button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={24} strokeWidth={1.6} /></button></header>
+      {/* 2026-12-18 밤 사용자 그림: '+ 시술 추가 | 결제 금액 ›'는 제목 줄 오른쪽 글자 버튼(테두리 상자·정상가 합계 줄 없음 — 합계는 시술이 둘 이상일 때만 작은 줄) */}
+      <header className="pb-tp-head"><b>{hair ? hairTitle : title}</b>
+        {!hair && <span className="pb-tp-hacts"><button type="button" onClick={() => setAdding(true)}><Plus size={18} strokeWidth={1.6} />시술 추가</button><i aria-hidden />
+          <button type="button" onClick={openPay}>결제 금액<ChevronRight size={18} strokeWidth={1.6} /></button></span>}
+        <button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={24} strokeWidth={1.6} /></button></header>
       <ul className="pb-tp-list">{items.map((it, i) => { const bases = itemBases(it), base = itemBase(it); return <li key={it.key + i} className="pb-tp-row">
         <div className="pb-tp-name"><b>{hair ? partName(it.name) : it.name}</b>{it.sub && <small>{it.sub}</small>}{it.blocked && !allBlocked && <em>선결제권 중복 할인 불가</em>}{re && !it.blocked && !reOk(it) && <em>재티켓팅 할인 불가</em>}</div>
         <div className="pb-tp-cnt">{it.variants.length > 1 && <div className="pb-tp-seg" role="group" aria-label="회수">{it.variants.map((v, k) =>
@@ -581,11 +585,7 @@ export function TierCompare({ spot, spots, cat = '', sheetName = '', catalog = [
         {pkg && <div className="pb-hp-box"><span className="pb-hp-lab"><b>{pkg.n}부위 패키지</b><em>{pkg.rate}% 할인</em></span><Won v={pkg.won} big /></div>}
         {items.length > 0 && <div className="pb-hp-foot"><button type="button" className="pb-hp-go" onClick={openPay}>결제 금액 확인<ChevronRight size={20} strokeWidth={1.8} /></button></div>}
       </> : <>
-      <div className="pb-tp-sum">
-        <span className="pb-tp-acts"><button type="button" className="pb-tp-add" onClick={() => setAdding(true)}><Plus size={18} strokeWidth={1.8} />시술 추가</button>
-        <button type="button" className="pb-tp-add pb-tp-go" onClick={openPay}>결제 금액<ChevronRight size={18} strokeWidth={1.8} /></button></span>
-        <span className="pb-tp-total"><span>정상가 합계</span><Won v={sum.total} big /></span>
-      </div>
+      {items.length > 1 && <div className="pb-tp-sum is-mini"><span className="pb-tp-total"><span>정상가 합계</span><Won v={sum.total} /></span></div>}
       {allBlocked ? <p className="pb-tp-no">선결제권 중복 할인 불가</p> : <>
         {pkg && <div className="pb-tp-re pb-tp-pkg"><span>{pkg.n}부위 패키지</span><em>{pkg.rate}% 할인</em><Won v={pkg.won} /><small>{manwon(pkg.save)} 절약</small></div>}
         <ul className="pb-tp-tiers">{sum.tiers.map(x => <li key={x.t}><span>{x.t}만원 <i>선결제권</i></span><em>{x.rate}% 할인</em><Won v={x.won} big /><small>{manwon(x.save)} 절약</small></li>)}</ul>
