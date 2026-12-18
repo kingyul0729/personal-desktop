@@ -8,10 +8,12 @@ import { askConfirm } from './AlertDialog';
 import { LoadingBox, SavingMark } from './Feedback';
 import { announceTrash, useTrashChange } from '../trash';
 import { ProgramCompare, ProgramEditor, emptyPrograms, loadPrograms, sendPrograms, type CompareStart, type ProgramData } from './PriceProgramCompare';
-import { EMPTY_COST, costMenu, docHint, looseName, type CostData, type CostRow } from '../costPairs';
+import { EMPTY_COST, costMenu, docHint, looseName, pickProgram, type CostData, type CostRow } from '../costPairs';
 import { type PriceFiles, type PriceFolder, type PriceImage } from '../priceFiles';
 import { TIERS, tierPrices, spotsFor, doctorPages, type Doc, type PriceSpot, type SpotSheet } from '../priceTier';
 import { loadGrid } from '../priceGrid';
+import { lentigoSizes, toneOf, toneSets, tonePrice } from '../lentigoCompare';
+import { LentigoLive, LIVE_START, type LiveState } from './LentigoLive';
 import { reOk, payCalc, hairPkg, type PayRate, buildCatalog, cartTotals, groupCatalog, groupSingle, itemBase, itemBases, itemFromSpot, itemPrice, matchGroup, PROGRAM_CATS, SINGLE_CATS, type CartItem, type CartTab } from '../tierCart';
 import { imagePdf, isHomeScreenApp, sharePdf } from '../reportPdf';
 import { manwon, tierExcluded } from '../eventCompare';
@@ -588,11 +590,31 @@ function CostPage({ start, pics, tall, onClose }: { start: CompareStart; pics: {
     return () => { if (!own.current) return; try { if (d.fullscreenElement) void d.exitFullscreen().catch(() => {}); else if (d.webkitFullscreenElement) d.webkitExitFullscreen?.(); } catch { /* */ } }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const at = useRef<{ x: number; y: number } | null>(null);
   const step = (n: number) => setK(v => (v + n + pics.length) % pics.length);
+  // 흑자 집중 치료 비교 그림이면 등록된 흑자 크기별 금액·오른쪽 스페셜 토닝 금액을 받아 그림 위에서 바로 계산(2026-12-19 사용자)
+  const lentigoPic = pics.some(x => /흑자 집중 치료/.test(x.image.name));
+  const [progs, setProgs] = useState<ProgramData | null>(null);
+  const [live, setLive] = useState<LiveState>(LIVE_START);
+  const [ratio, setRatio] = useState(2980 / 2108);
+  useEffect(() => { if (lentigoPic) loadPrograms().then(setProgs, () => setProgs(null)); }, [lentigoPic]);
+  const liveOf = (name: string) => {
+    if (!progs || !/흑자 집중 치료/.test(name)) return null;
+    const sizes = lentigoSizes(progs.programs);
+    const m = start.members.find(x => !/흑자/.test(x.find));
+    const p = m && pickProgram(progs.programs, m.find, start.doc);
+    const t = p && toneOf(toneSets(progs.programs), p.id);
+    const right = t ? tonePrice(t, { lentigo: true, co2: /CO₂|CO2/i.test(name) }) : null;
+    return sizes.length && right != null && m ? { sizes, right, rightName: m.label } : null;
+  };
+  const lv = pic ? liveOf(pic.image.name) : null;
   if (pic) return createPortal(<div className="pb-costpage is-pic" role="dialog" aria-label="비용 비교"
     onPointerDown={e => { at.current = { x: e.clientX, y: e.clientY }; }}
     onPointerUp={e => { const a = at.current; at.current = null; if (!a || pics.length < 2 || (e.target as HTMLElement).closest('button')) return; const mx = e.clientX - a.x, my = e.clientY - a.y;
       if (Math.abs(mx) > 50 && Math.abs(mx) > Math.abs(my) * 1.3) step(mx < 0 ? 1 : -1); else if (Math.abs(mx) < 10 && Math.abs(my) < 10) step(1); }}>
-    <img key={pic.image.id + String(tall)} src={sideOf(pic.image, tall)} alt={pic.label || pic.image.name} draggable={false} onContextMenu={e => e.preventDefault()} />
+    <div className="pb-cost-stage" style={{ '--r': ratio } as CSSProperties}>
+      <img key={pic.image.id + String(tall)} src={sideOf(pic.image, tall)} alt={pic.label || pic.image.name} draggable={false} onContextMenu={e => e.preventDefault()}
+        onLoad={e => { const im = e.currentTarget; if (im.naturalWidth) setRatio(im.naturalWidth / im.naturalHeight); }} />
+      {lv && <LentigoLive sizes={lv.sizes} right={lv.right} rightName={lv.rightName} state={live} onState={setLive} />}
+    </div>
     <div className="pb-costpage-bar">{pics.length > 1 && <span>{k + 1} / {pics.length}</span>}<button type="button" aria-label="닫기" onClick={onClose}><X size={22} strokeWidth={1.6} /></button></div>
   </div>, document.body);
   return createPortal(<div className="pb-costpage" role="dialog" aria-label="비용 비교">
