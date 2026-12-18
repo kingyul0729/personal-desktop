@@ -4768,11 +4768,10 @@ body.is-pb-shield .pb-shield { display: block; position: fixed; inset: 0; z-inde
 body:has(.pb-costpage) .pp-scrim, body:has(.pb-costpage) .lf-scrim, body:has(.pb-costpage) .ap-scrim { z-index: 1000010; }
 body:has(.pb-costpage) .pp-pop, body:has(.pb-costpage) .ap-panel { z-index: 1000011; }
 body:has(.pb-costpage) .mac-alert-back { z-index: 1000020; }
-/* 만들어 둔 비용 비교 그림(2026-12-19 사용자 '이미지처럼 그대로') — 페이지 가운데 그림 한 장, 화면에 맞게 통째로(비율 그대로), 둘 이상이면 위 작은 알약 */
-.pb-costpage-body.is-pic { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px; box-sizing: border-box; overflow: hidden; }
-.pb-costpage-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; flex: none; }
-.pb-costpage-tabs button { min-height: 40px; padding: 0 18px; border: 1px solid #dfe3e8; border-radius: 999px; background: #fff; color: #4a515b; font: inherit; font-size: 15px; cursor: pointer; }
-.pb-costpage-tabs button[aria-pressed="true"] { background: #1b1f27; border-color: #1b1f27; color: #fff; }
-.pb-costpage-pic { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
-.pb-costpage-pic img { max-width: 100%; max-height: 100%; object-fit: contain; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; pointer-events: none; }
-@media print { .pb-costpage-pic img { visibility: hidden; } }
+/* 만들어 둔 비용 비교 그림(2026-12-19 사용자 '상단 탭 없이 전체 화면으로') — 위 줄·알약 없이 그림만 화면 가득(비율 그대로), 오른쪽 아래 조용한 'N / M' · × */
+.pb-costpage.is-pic { background: var(--app-bg, #f9fafb); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); box-sizing: border-box; align-items: center; justify-content: center; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.pb-costpage.is-pic > img { width: 100%; height: 100%; object-fit: contain; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; pointer-events: none; }
+.pb-costpage-bar { position: absolute; right: calc(8px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 2px; color: #8a9099; font-size: 14px; }
+.pb-costpage-bar span { padding: 0 6px; font-variant-numeric: tabular-nums; }
+.pb-costpage-bar button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: transparent; color: #8a9099; cursor: pointer; }
+@media print { .pb-costpage.is-pic > img { visibility: hidden; } }

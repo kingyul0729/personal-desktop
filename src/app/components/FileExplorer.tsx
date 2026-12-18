@@ -499,9 +499,15 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, onHold, spo
     const r = el.getBoundingClientRect(); const fx = x === undefined ? 0.5 : (x - r.left) / r.width, fy = y === undefined ? 0.5 : (y - r.top) / r.height;
     requestAnimationFrame(() => { el.scrollLeft = fx * el.scrollWidth - r.width / 2; el.scrollTop = fy * el.scrollHeight - r.height / 2; });
   };
-  const onDown = (e: RPointerEvent) => { if (tool || (e.pointerType === 'mouse' && e.button !== 0)) return; touch.current = { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId }; };
-  const onMove = (e: RPointerEvent) => { const s = touch.current; if (!s || s.id !== e.pointerId || zoom > 1) return; const mx = e.clientX - s.x; if (Math.abs(mx) > Math.abs(e.clientY - s.y)) setDx(mx); };
+  // 꽉 찬 화면에서는 가격표 그림 아무 데나 0.6초 길게 눌러도 비용 비교(2026-12-19 사용자 '전체화면일 때도 내가 보여지게' — 위 줄이 숨겨져 있어도 됨)
+  const holdT = useRef<number>(), held = useRef(false);
+  const holdOff = () => window.clearTimeout(holdT.current);
+  useEffect(() => holdOff, []);
+  const onDown = (e: RPointerEvent) => { if (tool || (e.pointerType === 'mouse' && e.button !== 0)) return; touch.current = { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId };
+    held.current = false; holdOff(); if (full && onHold) holdT.current = window.setTimeout(() => { held.current = true; touch.current = null; setDx(0); onHold(); }, HOLD_MS); };
+  const onMove = (e: RPointerEvent) => { const s = touch.current; if (!s || s.id !== e.pointerId) return; if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > 10) holdOff(); if (zoom > 1) return; const mx = e.clientX - s.x; if (Math.abs(mx) > Math.abs(e.clientY - s.y)) setDx(mx); };
   const onUp = (e: RPointerEvent) => {
+    holdOff(); if (held.current) { held.current = false; return; }
     const s = touch.current; touch.current = null; if (!s || s.id !== e.pointerId) return;
     const mx = e.clientX - s.x, my = e.clientY - s.y; setDx(0);
     if (zoom === 1 && Math.abs(mx) > 50 && Math.abs(mx) > Math.abs(my) * 1.3) { onPage(page + (mx < 0 ? 1 : -1)); return; }
@@ -517,7 +523,7 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, onHold, spo
   </>;
   const body = <div className={full ? 'pb-full' : 'pb-view'} role={full ? 'dialog' : undefined} aria-label={full ? `${label} 가격표 크게 보기` : undefined}>
     <div ref={stage} className={`pb-stage${zoom > 1 ? ' is-zoom' : ''}`} style={{ touchAction: zoom > 1 ? 'pan-x pan-y' : 'pan-y' }}
-      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { touch.current = null; setDx(0); }}>
+      onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { holdOff(); touch.current = null; setDx(0); }} onContextMenu={full && onHold ? (e => e.preventDefault()) : undefined}>
       <div className="pb-inkbox" style={zoom > 1 ? { width: `${zoom * 100}%` } : { transform: dx ? `translateX(${dx}px)` : undefined }}>
         <img key={image.id + String(tall)} src={src} alt={image.name} draggable={false}
           onLoad={e => { const im = e.currentTarget; if (im.naturalWidth) setRatio(im.naturalHeight / im.naturalWidth); }} />
@@ -570,13 +576,28 @@ function useHold(onHold?: () => void) {
 // 비용 비교 페이지(2026-12-19 사용자 '프로그램 비교로 바로 안 넘어가게, 다른 개념이니 개별 페이지'): 가격표 위를 통째로 덮는 따로 된 화면 — 위 줄 '‹ 가격표' · '비용 비교', 안은 고른 조합의 비교(탭 고르기 없음), 닫으면(‹ · Esc) 보던 가격표 그대로(꽉 찬 화면이었으면 꽉 찬 화면)
 function CostPage({ start, pics, tall, onClose }: { start: CompareStart; pics: { label: string; image: PriceImage }[]; tall: boolean; onClose: () => void }) {
   const [k, setK] = useState(0), pic = pics[Math.min(k, pics.length - 1)];
-  useEffect(() => { const on = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.pc-pop, .pp-pop, .lf-pop, [role="dialog"]:not(.pb-costpage)')) { e.stopPropagation(); onClose(); } }; window.addEventListener('keydown', on, true); return () => window.removeEventListener('keydown', on, true); }, [onClose]);
+  useEffect(() => { const on = (e: KeyboardEvent) => { if (!document.querySelector('.pc-pop, .pp-pop, .lf-pop, [role="dialog"]:not(.pb-costpage):not(.pb-full)')) {
+    if (e.key === 'Escape') { e.stopPropagation(); onClose(); } else if (pics.length > 1 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.stopPropagation(); setK(v => (v + (e.key === 'ArrowRight' ? 1 : pics.length - 1)) % pics.length); } } };
+    window.addEventListener('keydown', on, true); return () => window.removeEventListener('keydown', on, true); }, [onClose, pics.length]);
+  // 만들어 둔 그림(2026-12-19 사용자 '상단 탭 없이 전체 화면으로'): 위 줄·알약 없이 그림만 화면 가득, 기기 전체 화면도 요청(이미 전체 화면이면 그대로, 닫을 때 이 화면이 켠 것만 끔) —
+  // 그림을 누르거나 밀면 다음 구성(흑자 제거 ↔ 흑자 + CO₂ 제거), 오른쪽 아래 조용한 'N / M' · ×
+  const own = useRef(false);
+  useEffect(() => { if (!pic) return; const d = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
+    if (!d.fullscreenElement && !d.webkitFullscreenElement) { const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
+      try { const r = el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen?.(); own.current = true; if (r && typeof (r as Promise<void>).catch === 'function') (r as Promise<void>).catch(() => { own.current = false; }); } catch { own.current = false; } }
+    return () => { if (!own.current) return; try { if (d.fullscreenElement) void d.exitFullscreen().catch(() => {}); else if (d.webkitFullscreenElement) d.webkitExitFullscreen?.(); } catch { /* */ } }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const at = useRef<{ x: number; y: number } | null>(null);
+  const step = (n: number) => setK(v => (v + n + pics.length) % pics.length);
+  if (pic) return createPortal(<div className="pb-costpage is-pic" role="dialog" aria-label="비용 비교"
+    onPointerDown={e => { at.current = { x: e.clientX, y: e.clientY }; }}
+    onPointerUp={e => { const a = at.current; at.current = null; if (!a || pics.length < 2 || (e.target as HTMLElement).closest('button')) return; const mx = e.clientX - a.x, my = e.clientY - a.y;
+      if (Math.abs(mx) > 50 && Math.abs(mx) > Math.abs(my) * 1.3) step(mx < 0 ? 1 : -1); else if (Math.abs(mx) < 10 && Math.abs(my) < 10) step(1); }}>
+    <img key={pic.image.id + String(tall)} src={sideOf(pic.image, tall)} alt={pic.label || pic.image.name} draggable={false} onContextMenu={e => e.preventDefault()} />
+    <div className="pb-costpage-bar">{pics.length > 1 && <span>{k + 1} / {pics.length}</span>}<button type="button" aria-label="닫기" onClick={onClose}><X size={22} strokeWidth={1.6} /></button></div>
+  </div>, document.body);
   return createPortal(<div className="pb-costpage" role="dialog" aria-label="비용 비교">
     <header><button type="button" onClick={onClose}><ChevronLeft size={20} />가격표</button><b>비용 비교</b><span /></header>
-    {pic ? <div className="pb-costpage-body is-pic">
-      {pics.length > 1 && <nav className="pb-costpage-tabs" aria-label="비교 구성">{pics.map((x, i) => <button key={x.image.id} type="button" aria-pressed={i === k} onClick={() => setK(i)}>{x.label || x.image.name}</button>)}</nav>}
-      <div className="pb-costpage-pic"><img key={pic.image.id + String(tall)} src={sideOf(pic.image, tall)} alt={pic.image.name} draggable={false} onContextMenu={e => e.preventDefault()} /></div>
-    </div> : <div className="pb-costpage-body"><ProgramCompare bare start={start} /></div>}
+    <div className="pb-costpage-body"><ProgramCompare bare start={start} /></div>
   </div>, document.body);
 }
 // 비용 비교 고르기 창(2026-12-19 사용자 그림): 가운데 흰 카드 '비용 비교' + × · 아래 지금 프로그램 이름 한 번(한 프로그램 장만) · 줄마다 상대 이름(여러 프로그램 장은 조합 전체 이름) ›, 누르면 바로 비교 화면, ×·바깥은 가격표 그대로
