@@ -200,3 +200,26 @@ function AcnePop({ set, weeks, opt, onClose, onApply }: { set: AcneSet; weeks: n
     </div>
   </PopShell>;
 }
+
+// 3종 비교(2026-12-19 사용자 '스킨부스터 3종 비교' 조합): 같은 표 모양에 네 칸(이름 · 세 프로그램) — 맨 위 금액 띠, 아래 등록 구성 줄(없으면 '—')
+type TripleProg = { id: string; name: string; price: number | null; items: { name: string; qty: number | null; label?: string }[] };
+const cellOf = (it?: TripleProg['items'][number]) => (!it ? null : it.qty != null ? `${it.qty}회` : it.label || '포함');
+export function TripleCompare({ nav, title, progs }: { nav: ReactNode; title: string; progs: TripleProg[] }) {
+  const names = Array.from(new Set(progs.flatMap(p => p.items.map(i => i.name))));
+  return <div className="pc-wrap">
+    <div className="lf lf-3">
+      <div className="lf-nav">{nav}</div>
+      <header className="lf-top"><h3>{title}</h3></header>
+      <div className="lf-band lf-cols">
+        <div className="lf-lab"><b>치료 금액</b><small>VAT 포함</small></div>
+        {progs.map(p => <div key={p.id} className="lf-prog"><span className="lf-name3">{p.name}</span><Won v={p.price} /></div>)}
+      </div>
+      <div className="lf-rows">
+        {names.map(n => <div key={n} className="lf-row lf-cols">
+          <span className="lf-k">{n}</span>
+          {progs.map(p => { const c = cellOf(p.items.find(i => i.name === n)); return <span key={p.id} className={c == null ? 'lf-v is-none' : 'lf-v'}>{c ?? '—'}</span>; })}
+        </div>)}
+      </div>
+    </div>
+  </div>;
+}

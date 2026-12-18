@@ -4735,3 +4735,23 @@ body.is-pb-shield .pb-shield { display: block; position: fixed; inset: 0; z-inde
 .pb-tierpop .pb-tp-tiers { margin-top: 22px; }
 @container (max-width: 640px) { .pb-tp-hacts button { padding: 0 8px; font-size: 15px; } }
 @media (max-width: 640px) { .pb-tp-hacts button { padding: 0 6px; font-size: 15px; } .pb-tp-hacts button svg { display: none; } }
+
+/* 비용 비교 고르기 창(2026-12-19 사용자 그림): 아래 페이지 표시 바 0.6초 길게 누르기 → 가운데 흰 카드, 줄마다 'A ↔ B' › */
+.pb-dots { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.pb-costpick { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1000003; box-sizing: border-box; width: min(688px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); overflow-y: auto; padding: 28px 44px 22px; background: #fff; border-radius: 28px; color: #20252d; }
+.pb-costpick header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 22px; border-bottom: 1px solid #dfe2e6; }
+.pb-costpick header b { font-size: 30px; font-weight: 700; letter-spacing: -0.01em; }
+.pb-costpick ul { margin: 0; padding: 0; list-style: none; }
+.pb-costpick li + li { border-top: 1px solid #dfe2e6; }
+.pb-costpick li button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 98px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 24px; font-weight: 600; text-align: left; cursor: pointer; }
+.pb-costpick li button svg { flex: none; color: #737b87; }
+.pb-costpick li button:active { background: #f6f7f9; }
+@media (max-width: 640px) { .pb-costpick { padding: 20px 20px 14px; border-radius: 20px; } .pb-costpick header b { font-size: 22px; } .pb-costpick li button { min-height: 64px; font-size: 17px; } }
+.pb-costpick header > div { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pb-costpick header small { font-size: 21px; font-weight: 500; color: #5b6472; }
+
+/* 3종 비교(2026-12-19 사용자 '스킨부스터 3종 비교'): 흑자·여드름 비용 비교와 같은 표, 칸만 네 개 */
+.lf-3 .lf-cols { grid-template-columns: 25% 25% 25% 25%; }
+.lf-name3 { font-size: 21px; font-weight: 600; color: var(--lf-main); line-height: 1.3; }
+@container pb (max-width: 760px) { .lf-name3 { font-size: 17px; } .lf-3 .lf-won b { font-size: 26px; } .lf-3 .lf-won small { font-size: 17px; } }
+.pb-costpick header:has(small) { align-items: flex-start; }

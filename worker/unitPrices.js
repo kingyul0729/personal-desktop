@@ -86,10 +86,55 @@ export function cleanPriceSpots(raw) {
   }
   return sheets;
 }
+// 가격표 장마다 연결한 비용 비교(2026-12-19 사용자): 프로그램(key·label·cat·find) · 조합(keys 2~3개, label) · 장(folder·sheet·keys)
+export function cleanComparePairs(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const str = (v, n) => (typeof v === 'string' && v.trim() && v.trim().length <= n ? v.trim() : null);
+  const { programs, combos, sheets } = raw;
+  if (!Array.isArray(programs) || !Array.isArray(combos) || !Array.isArray(sheets) || programs.length > 200 || combos.length > 300 || sheets.length > 300) return null;
+  const P = [], keys = new Set();
+  for (const p of programs) {
+    const key = str(p?.key, 40), label = str(p?.label, 100), cat = str(p?.cat, 100), find = str(p?.find, 100);
+    if (!key || !label || !cat || !find || keys.has(key)) return null;
+    keys.add(key); P.push({ key, label, cat, find });
+  }
+  const keyList = (v, min, max) => (Array.isArray(v) && v.length >= min && v.length <= max && v.every(k => keys.has(k)) && new Set(v).size === v.length ? [...v] : null);
+  const C = [];
+  for (const c of combos) {
+    const ks = keyList(c?.keys, 2, 3);
+    if (!ks) return null;
+    const label = c.label == null || c.label === '' ? null : str(c.label, 60);
+    if (c.label != null && c.label !== '' && !label) return null;
+    C.push(label ? { keys: ks, label } : { keys: ks });
+  }
+  const S = [];
+  for (const x of sheets) {
+    const folder = str(x?.folder, 100), sheet = str(x?.sheet, 100), ks = keyList(x?.keys, 1, 10);
+    if (!folder || !sheet || !ks) return null;
+    S.push({ folder, sheet, keys: ks });
+  }
+  return { programs: P, combos: C, sheets: S };
+}
+
 export async function handleUnitPrices(request, env, owner) {
   const db = env.INV_DB;
   if (!db) return json({ error: '저장소가 연결되지 않았습니다.' }, 503);
   await ensure(db);
+  if (new URL(request.url).searchParams.get('kind') === 'pairs') { // 비용 비교 짝 — 같은 표 id 4(새 표 없음)
+    if (request.method === 'GET') {
+      const row = await db.prepare('SELECT data FROM calc_unit_prices WHERE id = 4').first();
+      const data = row ? JSON.parse(row.data) : null;
+      return json({ data: data && !Array.isArray(data) ? data : { programs: [], combos: [], sheets: [] } });
+    }
+    if (request.method !== 'POST') return json({ error: '요청한 기능을 찾을 수 없습니다.' }, 404);
+    const body = await request.json().catch(() => null);
+    if (body?.format !== 'dachaeum-compare-pairs') return json({ error: '비용 비교 파일이 아닙니다.' }, 400);
+    const pairs = cleanComparePairs(body);
+    if (!pairs) return json({ error: '비용 비교 목록을 확인할 수 없습니다.' }, 400);
+    await db.prepare('INSERT INTO calc_unit_prices (id, data, updated_by, updated_at) VALUES (4, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_by = excluded.updated_by, updated_at = excluded.updated_at')
+      .bind(JSON.stringify(pairs), owner || null, Date.now()).run();
+    return json({ data: pairs });
+  }
   if (new URL(request.url).searchParams.get('kind') === 'spots') {
     if (request.method === 'GET') {
       const row = await db.prepare('SELECT data FROM calc_unit_prices WHERE id = 3').first();

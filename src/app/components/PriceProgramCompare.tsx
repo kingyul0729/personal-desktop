@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeftRight, ArrowRight, ChevronDown, Minus, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { KittyDialog } from './KittyDialog';
 import { askConfirm } from './AlertDialog';
@@ -8,10 +8,11 @@ import { AddPanel } from './AddPanel';
 import { addPool, dupWith, isLifting, mergeItems, priceOf, resolveAdd, type Add, type Part, type Rule } from '../addOns';
 import { LIFT_DEV, boostDesc, compareRows, type Cell, type CompareRow } from '../programCompare';
 import { EVENT_CAT, PREPAID_CAT, HIDDEN, TIERS, eventGroups, includeOnly, liveEvents, manwon } from '../eventCompare';
+import { pickProgram, type CostProg } from '../costPairs';
 import { RE_RATE, diffRows, marksOf, skipComp, type Consult } from '../consultMode';
 import { prepaidDiscountRates, type PrepaidTier } from '../prepaid';
 import { FOCUS_DEFAULT, LENTIGO_ID, PICO_ROW, addonPair, toneOf, toneSets, type ToneCond, lentigoCount, lentigoProgram, lentigoSizes, lentigoTotal, picoQty, withLentigo, withPicoRow, type FocusCond } from '../lentigoCompare';
-import { AcneFocus, LentigoFocus } from './FocusCompare';
+import { AcneFocus, LentigoFocus, TripleCompare } from './FocusCompare';
 import { acneSet, isAcne4, isAcne6, type AcneOpt } from '../acneFocus';
 
 // 프로그램 비교(2026-11-26 사용자 그림·밤 공통 기준, 상담용): 탭 고르기 → 가운데 제목 → 프로그램 카드 둘(이름 = 고르기, 가격 알약, 라인이 다르면 라인 이름표 —
@@ -67,7 +68,8 @@ function useAdds(programs: Program[] | null) {
 const addNames = (xs: Add[]) => xs.map(x => <small key={x.id} className="pcz-boostname">+ {svName(x.name)}</small>);
 const partOf = (p: { price: number | null; category?: string; name?: string; line?: string | null } | null | undefined, joint = false): Part => ({ price: p?.price ?? null, category: p?.category, name: p?.name, line: p?.line, joint });
 
-export function ProgramCompare({ onCategory }: { onCategory?: (cat: string, names: string[]) => void } = {}) {
+export type CompareStart = { members: CostProg[]; label?: string; doc?: string | null; n: number };
+export function ProgramCompare({ onCategory, start }: { onCategory?: (cat: string, names: string[]) => void; start?: CompareStart | null } = {}) {
   const [data, setData] = useState<ProgramData | null>(null);
   const programs = data?.programs ?? null;
   const [error, setError] = useState('');
@@ -101,9 +103,37 @@ export function ProgramCompare({ onCategory }: { onCategory?: (cat: string, name
   const baseOf = (p?: Program) => (p?.name ?? '').replace(/\s*\([^()]*\)$/, '');
   const listA = origin ? list.filter(kr) : list;
   const listB = origin ? list.filter(im) : list;
-  const a = listA.find(p => p.id === pick[0]) ?? listA[0];
-  const b = listB.find(p => p.id === pick[1]) ?? (origin ? listB.find(p => baseOf(p) === baseOf(a)) ?? listB[0] : listB === list ? list[1] ?? list[0] : listB[0]);
-  useEffect(() => { onCategory?.(category, [a?.name, b?.name].filter((x): x is string => !!x)); }, [category, a?.name, b?.name]); // 주차 창이 지금 탭·고른 프로그램의 주차 그림을 먼저 보이게(2026-12-02)
+  // 가격표에서 길게 눌러 고른 비교가 이 탭 고르기 목록에 없는 프로그램이면(다른 탭·국산/수입 칸 밖) 그 프로그램을 그대로 그 자리에 — 고르기로 바꾸면 풀림
+  const [xo, setXo] = useState<[Program | null, Program | null]>([null, null]);
+  const [triple, setTriple] = useState<{ label?: string; progs: Program[] } | null>(null); // 3종 비교(스킨부스터 3종)
+  const a = xo[0] ?? listA.find(p => p.id === pick[0]) ?? listA[0];
+  const b = xo[1] ?? listB.find(p => p.id === pick[1]) ?? (origin ? listB.find(p => baseOf(p) === baseOf(a)) ?? listB[0] : listB === list ? list[1] ?? list[0] : listB[0]);
+  useEffect(() => { onCategory?.(category, [a?.name, b?.name].filter((x): x is string => !!x)); }, [category, a?.name, b?.name]);
+  // 가격표 아래 페이지 표시 바를 길게 눌러 고른 비용 비교(2026-12-19 사용자): 그 탭으로 바꾸고 두 프로그램을 이름으로 골라 둠 — 흑자·여드름 4/6주는 전용 화면이 저절로
+  const seen = useRef(0), [want, setWant] = useState<CompareStart | null>(null);
+  useEffect(() => {
+    if (!start || !programs || start.n === seen.current || !start.members.length) return;
+    seen.current = start.n; setCat(start.members[0].cat); setPick(['', '']); setXo([null, null]); add.clear(); setFocus(FOCUS_DEFAULT); setTone(null); setAcneOpt('none'); setTriple(null);
+    if (start.members.length > 2) { // 3종 비교: 등록 프로그램을 이름 낱말로 찾아 세 칸
+      const pool = programs.filter(p => !BOOST.test(p.name));
+      const progs = start.members.map(m => pickProgram(pool.filter(p => p.category === m.cat), m.find, start.doc) ?? pickProgram(pool, m.find, start.doc)).filter((p): p is Program => !!p);
+      if (progs.length === start.members.length) setTriple({ label: start.label, progs });
+      return;
+    }
+    setWant(start);
+  }, [start?.n, programs]);
+  useEffect(() => {
+    if (!want || category !== want.members[0].cat || !programs) return;
+    setWant(null);
+    const ids: [string, string] = ['', ''], over: [Program | null, Program | null] = [null, null];
+    want.members.slice(0, 2).forEach((m, i) => {
+      const side = m.cat === category ? pickProgram(i ? listB : listA, m.find, want.doc) : undefined;
+      if (side) { ids[i] = side.id; return; }
+      const inCat = m.cat === category ? list : programs.filter(p => p.category === m.cat && !BOOST.test(p.name));
+      over[i] = pickProgram(inCat, m.find, want.doc) ?? pickProgram(programs.filter(p => !BOOST.test(p.name)), m.find, want.doc) ?? (m.cat === category ? null : inCat[0] ?? null);
+    });
+    setPick(ids); setXo(over);
+  }, [want, category]);
   // 카드의 라인 이름표는 없앰(2026-11-28 사용자 그림 '삭제')
   // 구성 없는 프로그램끼리(보톡스, 2026-11-27 사용자 그림): 시술 구성 상자·카드 라인 이름표 없이, 설명 제목 = 시술 이름 + 라인 이름, 마지막 설명 묶음(톡신 설명)에 밑줄
   const noItems = !a?.items?.length && !b?.items?.length && a?.id !== LENTIGO_ID && b?.id !== LENTIGO_ID;
@@ -111,11 +141,11 @@ export function ProgramCompare({ onCategory }: { onCategory?: (cat: string, name
   const tsets = toneSets(raw);
   const tplus = tsets[0]?.plus1;
   const acne = category === '여드름' ? acneSet(raw) : null; // 여드름 4주를 고르면 6주가 저절로 반대쪽에(2026-12-18 사용자)
-  const choose = (i: 0 | 1, id: string) => setPick(() => { const n: [string, string] = [a?.id ?? '', b?.id ?? '']; n[i] = id; if (origin && i === 0) n[1] = ''; if (id !== LENTIGO_ID) setTone(null); if (id === LENTIGO_ID && tplus && sizesOk) return [LENTIGO_ID, tplus.id]; if (acne && id === acne.a4.id) return [acne.a4.id, acne.a6.id]; return n; });
+  const choose = (i: 0 | 1, id: string) => { setXo(o => (i ? [o[0], null] : [null, o[1]])); setPick(() => { const n: [string, string] = [a?.id ?? '', b?.id ?? '']; n[i] = id; if (origin && i === 0) n[1] = ''; if (id !== LENTIGO_ID) setTone(null); if (id === LENTIGO_ID && tplus && sizesOk) return [LENTIGO_ID, tplus.id]; if (acne && id === acne.a4.id) return [acne.a4.id, acne.a6.id]; return n; }); };
 
   if (error) return <div className="pb-empty">{error}</div>;
   if (!programs) return <div className="pb-empty"><SavingMark /></div>;
-  const toCat = (c: string) => { setCat(c); setPick(['', '']); add.clear(); setFocus(FOCUS_DEFAULT); setTone(null); setAcneOpt('none'); };
+  const toCat = (c: string) => { setCat(c); setPick(['', '']); setXo([null, null]); setTriple(null); add.clear(); setFocus(FOCUS_DEFAULT); setTone(null); setAcneOpt('none'); };
   if (category === PREPAID_CAT) return <PrepaidCompare programs={programs} cats={cats} onCat={toCat} />;
   if (category === EVENT_CAT) return <EventCompare programs={programs} lines={data?.lines ?? []} onData={setData} cats={cats} onCat={toCat} />;
   if (!list.length) return <div className="pb-empty">기록 없음</div>;
@@ -130,6 +160,7 @@ export function ProgramCompare({ onCategory }: { onCategory?: (cat: string, name
   const tset = li < 0 ? undefined : toneOf(tsets, (li ? a : b)?.id);
   const pickOf = (i: 0 | 1) => (children: ReactNode) => <ProgramPicker label={`프로그램 ${i + 1}`} value={sel[i]} onChange={v => choose(i, v)} show={svName} options={pickOpts(category, i ? listB : listA)}><b>{children}</b></ProgramPicker>;
   const catNav = <ListPicker className="pc-catbtn" label="탭" title="탭 선택" value={category} onChange={toCat} options={cats.map(c => ({ value: c, label: c }))}><span>{category}</span><ChevronDown size={16} /></ListPicker>;
+  if (triple) return <TripleCompare nav={catNav} title={triple.label || triple.progs.map(p => svName(p.name)).join(' · ')} progs={triple.progs.map(p => ({ ...p, name: svName(p.name) }))} />;
   if (li >= 0 && sizesOk && tset) {
     // 처음엔 고른 프로그램대로(기본형·추가 관리(1개) = 흑자 제거, 추가 관리(2개) = 둘 다) — 사용자 '최초 비교 진입 시 165만원 상태'
     const oid = (li ? a : b)?.id;

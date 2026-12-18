@@ -7,7 +7,8 @@ import { KittyDialog } from './KittyDialog';
 import { askConfirm } from './AlertDialog';
 import { LoadingBox, SavingMark } from './Feedback';
 import { announceTrash, useTrashChange } from '../trash';
-import { ProgramCompare, ProgramEditor, emptyPrograms, loadPrograms, sendPrograms, type ProgramData } from './PriceProgramCompare';
+import { ProgramCompare, ProgramEditor, emptyPrograms, loadPrograms, sendPrograms, type CompareStart, type ProgramData } from './PriceProgramCompare';
+import { EMPTY_COST, costMenu, docHint, type CostData, type CostRow } from '../costPairs';
 import { type PriceFiles, type PriceFolder, type PriceImage } from '../priceFiles';
 import { TIERS, tierPrices, spotsFor, doctorPages, type Doc, type PriceSpot, type SpotSheet } from '../priceTier';
 import { loadGrid } from '../priceGrid';
@@ -202,6 +203,11 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   // 선결제가 위치(가격 옆 선물 카드) — 그림마다 가격 자리·정가, /api/unit-prices?kind=spots(코드에 금액 없음)
   const [spotSheets, setSpotSheets] = useState<SpotSheet[]>([]);
   useEffect(() => { fetch('/api/unit-prices?kind=spots', { cache: 'no-store' }).then(r => r.ok ? r.json() : { sheets: [] }).then(d => setSpotSheets(Array.isArray(d.sheets) ? d.sheets : []), () => undefined); }, []);
+  // 가격표 장마다 연결한 비용 비교(2026-12-19 사용자) — 아래 페이지 표시 바를 0.6초 길게 누르면 1개는 바로, 2개 이상은 가운데 고르기 창
+  const [costData, setCostData] = useState<CostData>(EMPTY_COST);
+  useEffect(() => { fetch('/api/unit-prices?kind=pairs', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => { if (d?.data?.programs) setCostData(d.data); }, () => undefined); }, []);
+  const [cmpStart, setCmpStart] = useState<CompareStart | null>(null), [cmpPick, setCmpPick] = useState<{ title: string | null; rows: CostRow[] } | null>(null);
+  const openCost = (r: CostRow) => { setCmpPick(null); setCmpStart({ members: r.members, label: r.label, doc: docHint(images[page]?.name ?? ''), n: Date.now() }); setMode('compare'); };
   const weeksCat = mode === 'compare' ? compareCat : current?.name ?? '';
   const weeks = weeksFor(allWeeks, weeksCat);
   const pageKey = `${current?.id ?? ''}${docImages ? `:${doc}` : ''}`;
@@ -284,6 +290,14 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
     const toFile = (name: string, x: { type?: string; data: string }) => { const type = x.type || 'image/webp'; return new File([Uint8Array.from(atob(x.data), c => c.charCodeAt(0))], `${name}.${type.split('/')[1]}`, { type }); };
     try {
       const j = JSON.parse(await file.text());
+      if (j?.format === 'dachaeum-compare-pairs') { // 비용 비교 조합 파일도 같은 버튼으로(통째로 바뀜)
+        const r = await fetch('/api/unit-prices?kind=pairs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(j) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || '비용 비교를 저장하지 못했습니다.');
+        const data = d.data as CostData;
+        const miss = data.sheets.filter(sh => !now.images.some(im => { const fo = now.folders.find(x => x.id === im.folderId); return fo && costMenu({ ...data, sheets: [sh] }, fo.name, im.name).rows.length; })).map(sh => `${sh.folder} ${sh.sheet}`);
+        setCostData(data); setNotice(miss.length ? `비용 비교 ${data.combos.length}개 · 맞는 가격표 없음: ${miss.join(', ')}` : `비용 비교 ${data.combos.length}개`); return;
+      }
       if (j?.format === 'dachaeum-price-spots') { // 선결제가 위치 파일도 같은 버튼으로
         const r = await fetch('/api/unit-prices?kind=spots', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(j) });
         const d = await r.json().catch(() => ({}));
@@ -415,12 +429,14 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
       {current && <button type="button" className="pb-add" disabled={pending} onClick={() => pick(IMG, f => { if (!tooBig(f)) openDialog({ type: 'add', file: f }); })}><Plus size={16} />가격표 추가</button>}
       {current && <ProgramEditor category={current.name} data={programs} onChange={setPrograms} />}
     </div>
-      : mode === 'compare' ? <ProgramCompare onCategory={(c, names) => { setCompareCat(c); setCompareNames(names); }} />
+      : mode === 'compare' ? <ProgramCompare start={cmpStart} onCategory={(c, names) => { setCompareCat(c); setCompareNames(names); }} />
       : mode === 'print' ? <SheetPrint sheets={sheets} loading={loading} pending={pending} onAdd={addSheet} onRemove={image => void removeSheet(image)} />
       : images.length ? <>{docImages && <div className="pb-docs" role="group" aria-label="원장님">
         {([['main', '대표 원장님'], ['sub', '부원장님']] as const).map(([d, n]) => <button key={d} type="button" aria-pressed={doc === d} onClick={() => current && setDocs(o => ({ ...o, [current.id]: d }))}>{n}</button>)}
-      </div>}<Pager key={pageKey} images={images} page={page} tall={tall} onPage={go} label={current?.name ?? ''} spots={hereSpots} catalog={spotSheets} onPics={canPics ? () => setPicsOpen(true) : undefined} /></>
+      </div>}<Pager key={pageKey} images={images} page={page} tall={tall} onPage={go} label={current?.name ?? ''} spots={hereSpots} catalog={spotSheets} onPics={canPics ? () => setPicsOpen(true) : undefined}
+        onHold={() => { const m = current && images[page] ? costMenu(costData, current.name, images[page].name) : null; if (!m?.rows.length) return; if (m.rows.length === 1) openCost(m.rows[0]); else setCmpPick(m); }} /></>
         : <div className="pb-empty">{loading ? <LoadingBox label="가격표 불러오는 중…" /> : '가격표 없음'}</div>}
+    {cmpPick && <CostPick title={cmpPick.title} rows={cmpPick.rows} onPick={openCost} onClose={() => setCmpPick(null)} />}
     {weeksOpen && <WeeksView label={weeksCat} images={weeksFrom ? weeksOnly(weeks, weeksCat, weeksFrom) : weeksHere} tall={tall} canEdit={files.authenticated} pending={pending} onAdd={addWeeks} onRemove={image => void removeWeeks(image)} onClose={() => { setWeeksOpen(false); setWeeksFrom(null); }} />}
     {picsOpen && <PicsView label={weeksCat} groups={pics} start={picStart(pics, weeksNames)} tall={tall} canEdit={files.authenticated && editing} pending={pending} onAdd={addPics} onRemove={image => void removePics(image)} onClose={() => setPicsOpen(false)} />}
     <input ref={picker} type="file" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) pickFor.current?.(f); }} />
@@ -436,7 +452,8 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
 
 // 넘겨 보기(2026-11-22 사용자 화면대로, 가격표 색은 손대지 않고 틀만): 탭 아래에 한 장씩(비율 유지), 좌우로 밀거나 ‹ › 로 넘김, 아래 점 + 'N / M'.
 // 그림을 한 번 누르면 꽉 찬 화면(왼쪽 메뉴·탭 없이) — 위 오른쪽 '탭 N / M · − · + · 닫기', 양옆 ‹ ›, 한 번 탭 = 버튼 숨기기/보이기, 두 번 탭 = 2.5배.
-function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [], catalog = [] }: { images: PriceImage[]; page: number; tall: boolean; onPage: (n: number) => void; label: string; onWeeks?: (names: string[]) => void; onPics?: () => void; spots?: PriceSpot[]; catalog?: SpotSheet[] }) {
+function Pager({ images, page, tall, onPage, label, onWeeks, onPics, onHold, spots = [], catalog = [] }: { images: PriceImage[]; page: number; tall: boolean; onPage: (n: number) => void; label: string; onWeeks?: (names: string[]) => void; onPics?: () => void; onHold?: () => void; spots?: PriceSpot[]; catalog?: SpotSheet[] }) {
+  const hold = useHold(onHold);
   const [full, setFull] = useState(false);
   const [controls, setControls] = useState(true);
   const [zoom, setZoom] = useState(1);
@@ -520,13 +537,40 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, spots = [],
       {nav}
     </> : <>
       {nav}
-      <div className="pb-dots" aria-label={`${page + 1} / ${images.length}`}>{images.length <= 12 && images.map((x, i) => <button key={x.id} type="button" aria-label={x.name} className={i === page ? 'is-on' : ''} onClick={() => onPage(i)} />)}<span>{page + 1} / {images.length}</span></div>
+      <div className="pb-dots" aria-label={`${page + 1} / ${images.length}`} {...hold}>{images.length <= 12 && images.map((x, i) => <button key={x.id} type="button" aria-label={x.name} className={i === page ? 'is-on' : ''} onClick={() => onPage(i)} />)}<span>{page + 1} / {images.length}</span></div>
     </>}
   </div>;
   return full ? <>{createPortal(body, document.body)}<div className="pb-view" /></> : body;
 }
 
 const stop = (e: RPointerEvent) => e.stopPropagation();
+// 0.6초 길게 누르기(2026-12-19 사용자 — 아래 페이지 표시 바): 손가락이 10px 넘게 움직이거나 일찍 떼면 취소, 길게 누른 뒤의 점 누르기(장 넘김)는 막음
+export const HOLD_MS = 600;
+function useHold(onHold?: () => void) {
+  const t = useRef<number>(), at = useRef<{ x: number; y: number } | null>(null), fired = useRef(false);
+  const clear = () => { window.clearTimeout(t.current); at.current = null; };
+  useEffect(() => clear, []);
+  if (!onHold) return {};
+  return {
+    onPointerDown: (e: RPointerEvent) => { if (e.pointerType === 'mouse' && e.button !== 0) return; fired.current = false; at.current = { x: e.clientX, y: e.clientY }; window.clearTimeout(t.current); t.current = window.setTimeout(() => { fired.current = true; at.current = null; onHold(); }, HOLD_MS); },
+    onPointerMove: (e: RPointerEvent) => { const a = at.current; if (a && Math.hypot(e.clientX - a.x, e.clientY - a.y) > 10) clear(); },
+    onPointerUp: clear, onPointerCancel: clear, onPointerLeave: clear,
+    onClickCapture: (e: { stopPropagation: () => void; preventDefault: () => void }) => { if (fired.current) { fired.current = false; e.stopPropagation(); e.preventDefault(); } },
+    onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault(),
+  };
+}
+// 비용 비교 고르기 창(2026-12-19 사용자 그림): 가운데 흰 카드 '비용 비교' + × · 아래 지금 프로그램 이름 한 번(한 프로그램 장만) · 줄마다 상대 이름(여러 프로그램 장은 조합 전체 이름) ›, 누르면 바로 비교 화면, ×·바깥은 가격표 그대로
+function CostPick({ title, rows, onPick, onClose }: { title: string | null; rows: CostRow[]; onPick: (r: CostRow) => void; onClose: () => void }) {
+  useEffect(() => { const on = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }; window.addEventListener('keydown', on, true); return () => window.removeEventListener('keydown', on, true); }, [onClose]);
+  const down = useRef(false); // 길게 누른 손가락을 떼는 순간 창이 바로 닫히지 않게 — 배경에서 누르고 뗄 때만 닫음
+  return createPortal(<>
+    <div className="pb-tierback is-pop" aria-hidden onPointerDown={e => { e.stopPropagation(); down.current = true; }} onPointerUp={e => { e.stopPropagation(); if (down.current) onClose(); down.current = false; }} />
+    <div className="pb-costpick" role="dialog" aria-modal="true" aria-label="비용 비교" onPointerDown={stop} onPointerUp={stop}>
+      <header><div><b>비용 비교</b>{title && <small>{title}</small>}</div><button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={26} strokeWidth={1.5} /></button></header>
+      <ul>{rows.map((r, i) => <li key={i}><button type="button" onClick={() => onPick(r)}><span>{r.text}</span><ChevronRight size={22} strokeWidth={1.5} /></button></li>)}</ul>
+    </div>
+  </>, document.body);
+}
 // 선결제권 적용가 비교(2026-12-09 사용자): 가격 글자 상자(숫자 + '만원') 전체를 누르면 그 가격 바로 아래(아래 자리가 모자라면 위)에 작은 창 —
 // 일반 결제 + 300·400·500만원권 금액과 절감액. 상자는 그림 비율이라 확대·회전에도 가격에 붙어 있음.
 // 재시술 5% 할인가(2026-12-14 사용자 '여드름·색소·흉터·홍조는 재시술 5% 할인가도, 선불권과 재시술 구분'): 그 탭 가격표의 계산기 창에만 '재시술' 칸 — 금액 = 정가 × 0.95(원 아래 올림, 프로그램 비교 재등록과 같은 `rePrice`), 선결제권 할인과 겹쳐 계산하지 않음
