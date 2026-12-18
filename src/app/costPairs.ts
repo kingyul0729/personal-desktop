@@ -4,10 +4,11 @@
 // [편집] '묶음 파일로 넣기'로 올림(/api/unit-prices?kind=pairs).
 // label = 창에 보일 이름('스페셜 토닝 3'), cat = 프로그램 비교 탭, find = 등록 프로그램 이름을 찾는 낱말('스페셜 토닝 03').
 export type CostProg = { key: string; label: string; cat: string; find: string };
-export type CostCombo = { keys: string[]; label?: string };
+export type CostImage = { name: string; label?: string };
+export type CostCombo = { keys: string[]; label?: string; images?: CostImage[] };
 export type CostSheet = { folder: string; sheet: string; keys: string[] };
 export type CostData = { programs: CostProg[]; combos: CostCombo[]; sheets: CostSheet[] };
-export type CostRow = { text: string; members: CostProg[]; label?: string };
+export type CostRow = { text: string; members: CostProg[]; label?: string; images?: CostImage[] };
 export const EMPTY_COST: CostData = { programs: [], combos: [], sheets: [] };
 
 // 띄어쓰기·대소문자·'01'의 앞 0은 무시
@@ -29,7 +30,7 @@ export function costMenu(data: CostData, folder: string, sheet: string): { title
     if (members.length !== c.keys.length) continue;
     const full = c.label?.trim() || members.map(m => m.label).join(' ↔ ');
     const text = one && members.length === 2 ? members.find(m => m.key !== one.key)!.label : full;
-    rows.push({ text, members, label: c.label?.trim() || undefined });
+    rows.push({ text, members, label: c.label?.trim() || undefined, images: c.images?.length ? c.images : undefined });
   }
   return { title: one ? one.label : null, rows };
 }

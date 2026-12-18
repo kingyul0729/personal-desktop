@@ -82,3 +82,16 @@ test('user 12-19: 등록 프로그램 찾기 — 정확히 같은 이름 → 원
   assert.equal(pickProgram(tox, '스킨보톡스')?.id, 'x');
   assert.equal(pickProgram(tox, '없는 이름'), undefined);
 });
+
+test('user 12-19: 만들어 둔 비교 그림 — 조합에 그림 이름·이름표가 남고, 창 줄에도 실림', async () => {
+  const e = env();
+  const withPics = { ...data, combos: data.combos.map((c, i) => i === 0 ? { ...c, images: [{ name: '흑자 ↔ 스페셜 토닝 3', label: '흑자 제거' }, { name: '흑자 ↔ 스페셜 토닝 3 · CO₂ 제거', label: '흑자 + CO₂ 제거' }] } : c) };
+  assert.equal((await call(e, 'POST', { format: 'dachaeum-compare-pairs', ...withPics })).status, 200);
+  const got = (await call(e)).data.data;
+  assert.deepEqual(got.combos[0].images, withPics.combos[0].images);
+  assert.equal(got.combos[1].images, undefined);
+  assert.equal((await call(e, 'POST', { format: 'dachaeum-compare-pairs', ...data, combos: [{ keys: ['st1', 'st3'], images: [{ name: '' }] }] })).status, 400);
+  const { costMenu } = await load();
+  const row = costMenu(got, '색소', '스페셜 토닝 03').rows.find(r => r.text === '흑자 집중 치료');
+  assert.equal(row.images.length, 2);
+});

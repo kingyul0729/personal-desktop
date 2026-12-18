@@ -8,7 +8,7 @@ import { askConfirm } from './AlertDialog';
 import { LoadingBox, SavingMark } from './Feedback';
 import { announceTrash, useTrashChange } from '../trash';
 import { ProgramCompare, ProgramEditor, emptyPrograms, loadPrograms, sendPrograms, type CompareStart, type ProgramData } from './PriceProgramCompare';
-import { EMPTY_COST, costMenu, docHint, type CostData, type CostRow } from '../costPairs';
+import { EMPTY_COST, costMenu, docHint, looseName, type CostData, type CostRow } from '../costPairs';
 import { type PriceFiles, type PriceFolder, type PriceImage } from '../priceFiles';
 import { TIERS, tierPrices, spotsFor, doctorPages, type Doc, type PriceSpot, type SpotSheet } from '../priceTier';
 import { loadGrid } from '../priceGrid';
@@ -60,6 +60,8 @@ export const weeksOnly = (images: PriceImage[], cat: string, names: string[]) =>
 // 설명 그림(2026-12-07 사용자 '가격 상담하면서 보여 줄 그림, 색소는 색소일 때만·여드름은 여드름일 때만, 펜 되고 전후는 눌러서 넘어가게'):
 // 이름이 '설명 그림'인 숨은 탭, 그림 이름 = '탭 묶음 [번호]'(예: '색소 스타룩스 전후 1'·'색소 스타룩스 전후 2' = 한 묶음, 눌러서 다음 장)
 const PICS = '설명 그림';
+// 만들어 둔 비용 비교 그림(2026-12-19 사용자) — 숨은 탭, 그림 이름은 비교 조합 파일의 images.name
+const COSTS = '비용 비교';
 type PicGroup = { label: string; images: PriceImage[] };
 export const picGroups = (images: PriceImage[], cat: string): PicGroup[] => {
   const out: PicGroup[] = [];
@@ -173,7 +175,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   useTrashChange('price', () => { void refresh(); });
   // 탭이 화면 위에 있으니 왼쪽 메뉴에는 하위 목록을 두지 않는다(고르면 메뉴가 접힘)
   useEffect(() => { onFolders?.([]); }, []);
-  const folders = files.folders.filter(f => f.name !== SHEET && f.name !== WEEKS && f.name !== PICS && !isTierFolder(f.name));
+  const folders = files.folders.filter(f => f.name !== SHEET && f.name !== WEEKS && f.name !== PICS && f.name !== COSTS && !isTierFolder(f.name));
   const sheetFolder = files.folders.find(f => f.name === SHEET);
   const sheets = useMemo(() => files.images.filter(i => i.folderId === sheetFolder?.id), [files.images, sheetFolder?.id]);
   const weeksFolder = files.folders.find(f => f.name === WEEKS);
@@ -206,8 +208,13 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   // 가격표 장마다 연결한 비용 비교(2026-12-19 사용자) — 아래 페이지 표시 바를 0.6초 길게 누르면 1개는 바로, 2개 이상은 가운데 고르기 창
   const [costData, setCostData] = useState<CostData>(EMPTY_COST);
   useEffect(() => { fetch('/api/unit-prices?kind=pairs', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => { if (d?.data?.programs) setCostData(d.data); }, () => undefined); }, []);
+  const costFolder = files.folders.find(f => f.name === COSTS);
+  const [cmpImgs, setCmpImgs] = useState<{ label: string; image: PriceImage }[]>([]);
   const [cmpStart, setCmpStart] = useState<CompareStart | null>(null), [cmpPick, setCmpPick] = useState<{ title: string | null; rows: CostRow[] } | null>(null);
-  const openCost = (r: CostRow) => { setCmpPick(null); exitDocFull(); setCmpStart({ members: r.members, label: r.label, doc: docHint(images[page]?.name ?? ''), n: Date.now() }); setMode('compare'); };
+  const openCost = (r: CostRow) => { setCmpPick(null);
+    const pool = files.images.filter(i => i.folderId === costFolder?.id);
+    setCmpImgs((r.images ?? []).map(m => ({ label: m.label || '', image: pool.find(i => looseName(i.name) === looseName(m.name)) })).filter((x): x is { label: string; image: PriceImage } => !!x.image));
+    setCmpStart({ members: r.members, label: r.label, doc: docHint(images[page]?.name ?? ''), n: Date.now() }); };
   const weeksCat = mode === 'compare' ? compareCat : current?.name ?? '';
   const weeks = weeksFor(allWeeks, weeksCat);
   const pageKey = `${current?.id ?? ''}${docImages ? `:${doc}` : ''}`;
@@ -429,13 +436,14 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
       {current && <button type="button" className="pb-add" disabled={pending} onClick={() => pick(IMG, f => { if (!tooBig(f)) openDialog({ type: 'add', file: f }); })}><Plus size={16} />가격표 추가</button>}
       {current && <ProgramEditor category={current.name} data={programs} onChange={setPrograms} />}
     </div>
-      : mode === 'compare' ? <ProgramCompare start={cmpStart} onCategory={(c, names) => { setCompareCat(c); setCompareNames(names); }} />
+      : mode === 'compare' ? <ProgramCompare onCategory={(c, names) => { setCompareCat(c); setCompareNames(names); }} />
       : mode === 'print' ? <SheetPrint sheets={sheets} loading={loading} pending={pending} onAdd={addSheet} onRemove={image => void removeSheet(image)} />
       : images.length ? <>{docImages && <div className="pb-docs" role="group" aria-label="원장님">
         {([['main', '대표 원장님'], ['sub', '부원장님']] as const).map(([d, n]) => <button key={d} type="button" aria-pressed={doc === d} onClick={() => current && setDocs(o => ({ ...o, [current.id]: d }))}>{n}</button>)}
       </div>}<Pager key={pageKey} images={images} page={page} tall={tall} onPage={go} label={current?.name ?? ''} spots={hereSpots} catalog={spotSheets} onPics={canPics ? () => setPicsOpen(true) : undefined}
         onHold={() => { const m = current && images[page] ? costMenu(costData, current.name, images[page].name) : null; if (!m?.rows.length) return; if (m.rows.length === 1) openCost(m.rows[0]); else setCmpPick(m); }} /></>
         : <div className="pb-empty">{loading ? <LoadingBox label="가격표 불러오는 중…" /> : '가격표 없음'}</div>}
+    {cmpStart && <CostPage start={cmpStart} pics={cmpImgs} tall={tall} onClose={() => setCmpStart(null)} />}
     {cmpPick && <CostPick title={cmpPick.title} rows={cmpPick.rows} onPick={openCost} onClose={() => setCmpPick(null)} />}
     {weeksOpen && <WeeksView label={weeksCat} images={weeksFrom ? weeksOnly(weeks, weeksCat, weeksFrom) : weeksHere} tall={tall} canEdit={files.authenticated} pending={pending} onAdd={addWeeks} onRemove={image => void removeWeeks(image)} onClose={() => { setWeeksOpen(false); setWeeksFrom(null); }} />}
     {picsOpen && <PicsView label={weeksCat} groups={pics} start={picStart(pics, weeksNames)} tall={tall} canEdit={files.authenticated && editing} pending={pending} onAdd={addPics} onRemove={image => void removePics(image)} onClose={() => setPicsOpen(false)} />}
@@ -480,7 +488,7 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, onHold, spo
   }, [page, tall, images]);
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest('input,textarea,dialog') || document.querySelector('.pb-weeks-back, .pb-pics, .pb-tierpop')) return; // 주차 창이 위에 떠 있으면 그 창만
+      if ((e.target as HTMLElement)?.closest('input,textarea,dialog') || document.querySelector('.pb-weeks-back, .pb-pics, .pb-tierpop, .pb-costpage')) return; // 주차 창이 위에 떠 있으면 그 창만
       if (e.key === 'ArrowRight') onPage(page + 1); if (e.key === 'ArrowLeft') onPage(page - 1); if (e.key === 'Escape') closeFull();
     };
     window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on);
@@ -544,9 +552,6 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, onHold, spo
 }
 
 const stop = (e: RPointerEvent) => e.stopPropagation();
-// 꽉 찬 화면에서 비용 비교로 갈 때 기기 전체 화면도 풂(2026-12-19 사용자 '전체화면시에도 탭을 길게 눌러서')
-const exitDocFull = () => { const d = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
-  try { if (d.fullscreenElement) void d.exitFullscreen().catch(() => {}); else if (d.webkitFullscreenElement) d.webkitExitFullscreen?.(); } catch { /* */ } };
 // 0.6초 길게 누르기(2026-12-19 사용자 — 아래 페이지 표시 바): 손가락이 10px 넘게 움직이거나 일찍 떼면 취소, 길게 누른 뒤의 점 누르기(장 넘김)는 막음
 export const HOLD_MS = 600;
 function useHold(onHold?: () => void) {
@@ -561,6 +566,18 @@ function useHold(onHold?: () => void) {
     onClickCapture: (e: { stopPropagation: () => void; preventDefault: () => void }) => { if (fired.current) { fired.current = false; e.stopPropagation(); e.preventDefault(); } },
     onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault(),
   };
+}
+// 비용 비교 페이지(2026-12-19 사용자 '프로그램 비교로 바로 안 넘어가게, 다른 개념이니 개별 페이지'): 가격표 위를 통째로 덮는 따로 된 화면 — 위 줄 '‹ 가격표' · '비용 비교', 안은 고른 조합의 비교(탭 고르기 없음), 닫으면(‹ · Esc) 보던 가격표 그대로(꽉 찬 화면이었으면 꽉 찬 화면)
+function CostPage({ start, pics, tall, onClose }: { start: CompareStart; pics: { label: string; image: PriceImage }[]; tall: boolean; onClose: () => void }) {
+  const [k, setK] = useState(0), pic = pics[Math.min(k, pics.length - 1)];
+  useEffect(() => { const on = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.pc-pop, .pp-pop, .lf-pop, [role="dialog"]:not(.pb-costpage)')) { e.stopPropagation(); onClose(); } }; window.addEventListener('keydown', on, true); return () => window.removeEventListener('keydown', on, true); }, [onClose]);
+  return createPortal(<div className="pb-costpage" role="dialog" aria-label="비용 비교">
+    <header><button type="button" onClick={onClose}><ChevronLeft size={20} />가격표</button><b>비용 비교</b><span /></header>
+    {pic ? <div className="pb-costpage-body is-pic">
+      {pics.length > 1 && <nav className="pb-costpage-tabs" aria-label="비교 구성">{pics.map((x, i) => <button key={x.image.id} type="button" aria-pressed={i === k} onClick={() => setK(i)}>{x.label || x.image.name}</button>)}</nav>}
+      <div className="pb-costpage-pic"><img key={pic.image.id + String(tall)} src={sideOf(pic.image, tall)} alt={pic.image.name} draggable={false} onContextMenu={e => e.preventDefault()} /></div>
+    </div> : <div className="pb-costpage-body"><ProgramCompare bare start={start} /></div>}
+  </div>, document.body);
 }
 // 비용 비교 고르기 창(2026-12-19 사용자 그림): 가운데 흰 카드 '비용 비교' + × · 아래 지금 프로그램 이름 한 번(한 프로그램 장만) · 줄마다 상대 이름(여러 프로그램 장은 조합 전체 이름) ›, 누르면 바로 비교 화면, ×·바깥은 가격표 그대로
 function CostPick({ title, rows, onPick, onClose }: { title: string | null; rows: CostRow[]; onPick: (r: CostRow) => void; onClose: () => void }) {

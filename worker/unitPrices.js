@@ -105,7 +105,14 @@ export function cleanComparePairs(raw) {
     if (!ks) return null;
     const label = c.label == null || c.label === '' ? null : str(c.label, 60);
     if (c.label != null && c.label !== '' && !label) return null;
-    C.push(label ? { keys: ks, label } : { keys: ks });
+    // 만들어 둔 비교 그림(2026-12-19 사용자 '만들어둔 화면 비교 페이지, 이미지처럼 그대로') — 숨은 가격표 탭 '비용 비교'의 그림 이름, 둘 이상이면 고르는 이름표
+    let imgs = null;
+    if (c.images != null) {
+      if (!Array.isArray(c.images) || c.images.length > 6) return null;
+      imgs = [];
+      for (const m of c.images) { const name = str(m?.name, 100), lab = m?.label == null || m.label === '' ? null : str(m.label, 40); if (!name || (m?.label != null && m.label !== '' && !lab)) return null; imgs.push(lab ? { name, label: lab } : { name }); }
+    }
+    C.push({ keys: ks, ...(label ? { label } : {}), ...(imgs && imgs.length ? { images: imgs } : {}) });
   }
   const S = [];
   for (const x of sheets) {

@@ -69,11 +69,12 @@ const addNames = (xs: Add[]) => xs.map(x => <small key={x.id} className="pcz-boo
 const partOf = (p: { price: number | null; category?: string; name?: string; line?: string | null } | null | undefined, joint = false): Part => ({ price: p?.price ?? null, category: p?.category, name: p?.name, line: p?.line, joint });
 
 export type CompareStart = { members: CostProg[]; label?: string; doc?: string | null; n: number };
-export function ProgramCompare({ onCategory, start }: { onCategory?: (cat: string, names: string[]) => void; start?: CompareStart | null } = {}) {
+// bare = 비용 비교 페이지 안(2026-12-19 사용자 '프로그램 비교로 바로 안 넘어가게, 다른 개념이니 개별 페이지'): 탭 고르기 없음, 고른 탭을 기기에 기억하지 않음
+export function ProgramCompare({ onCategory, start, bare }: { onCategory?: (cat: string, names: string[]) => void; start?: CompareStart | null; bare?: boolean } = {}) {
   const [data, setData] = useState<ProgramData | null>(null);
   const programs = data?.programs ?? null;
   const [error, setError] = useState('');
-  const [cat, setCat] = useState(() => { try { return localStorage.getItem('price-compare-cat') || ''; } catch { return ''; } });
+  const [cat, setCat] = useState(() => { if (bare) return ''; try { return localStorage.getItem('price-compare-cat') || ''; } catch { return ''; } });
   const [pick, setPick] = useState<[string, string]>(['', '']);
   const [consult, setConsult] = useState<Consult>('first'); // 상담 유형(2026-12-10 사용자): 처음엔 첫 등록, 기기에 기억 안 함
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -86,7 +87,7 @@ export function ProgramCompare({ onCategory, start }: { onCategory?: (cat: strin
   useEffect(() => { loadPrograms().then(setData).catch(e => setError((e as Error).message)); }, []);
   const cats = useMemo(() => { const c = Array.from(new Set((programs ?? []).map(p => p.category))); return c.length ? [...c, PREPAID_CAT] : c; }, [programs]); // '선결제' = 정가 | 선결제권 할인 비교(2026-11-28 사용자 '선결제 비교 탭 추가')
   const category = cats.includes(cat) ? cat : cats[0] ?? '';
-  useEffect(() => { if (category) { try { localStorage.setItem('price-compare-cat', category); } catch { /* 이 기기 편의 */ } } }, [category]);
+  useEffect(() => { if (category && !bare) { try { localStorage.setItem('price-compare-cat', category); } catch { /* 이 기기 편의 */ } } }, [category]);
   const raw = (programs ?? []).filter(p => p.category === category);
   // 흑자 제거(2026-11-27 사용자): 크기별 흑자 프로그램을 '흑자 제거' 하나로 — 크기별 개수 × 등록된 1개당 금액
   const sizes = lentigoSizes(raw);
@@ -159,7 +160,7 @@ export function ProgramCompare({ onCategory, start }: { onCategory?: (cat: strin
   const other = li < 0 ? undefined : eff(li ? a : b);
   const tset = li < 0 ? undefined : toneOf(tsets, (li ? a : b)?.id);
   const pickOf = (i: 0 | 1) => (children: ReactNode) => <ProgramPicker label={`프로그램 ${i + 1}`} value={sel[i]} onChange={v => choose(i, v)} show={svName} options={pickOpts(category, i ? listB : listA)}><b>{children}</b></ProgramPicker>;
-  const catNav = <ListPicker className="pc-catbtn" label="탭" title="탭 선택" value={category} onChange={toCat} options={cats.map(c => ({ value: c, label: c }))}><span>{category}</span><ChevronDown size={16} /></ListPicker>;
+  const catNav = bare ? null : <ListPicker className="pc-catbtn" label="탭" title="탭 선택" value={category} onChange={toCat} options={cats.map(c => ({ value: c, label: c }))}><span>{category}</span><ChevronDown size={16} /></ListPicker>;
   if (triple) return <TripleCompare nav={catNav} title={triple.label || triple.progs.map(p => svName(p.name)).join(' · ')} progs={triple.progs.map(p => ({ ...p, name: svName(p.name) }))} />;
   if (li >= 0 && sizesOk && tset) {
     // 처음엔 고른 프로그램대로(기본형·추가 관리(1개) = 흑자 제거, 추가 관리(2개) = 둘 다) — 사용자 '최초 비교 진입 시 165만원 상태'
@@ -212,7 +213,7 @@ export function ProgramCompare({ onCategory, start }: { onCategory?: (cat: strin
   return <div className="pc-wrap">
     <div className="pcz pcz-evx">
       <div className="pcz-top">
-        <ListPicker className="pc-catbtn" label="탭" title="탭 선택" value={category} onChange={toCat} options={cats.map(c => ({ value: c, label: c }))}><span>{category}</span><ChevronDown size={16} /></ListPicker>
+        {bare ? <span /> : <ListPicker className="pc-catbtn" label="탭" title="탭 선택" value={category} onChange={toCat} options={cats.map(c => ({ value: c, label: c }))}><span>{category}</span><ChevronDown size={16} /></ListPicker>}
         <div className="pcz-consult" role="group" aria-label="상담 유형">{([['first', '첫 등록'], ['re', '재등록']] as const).map(([k, t]) => <button key={k} type="button" aria-pressed={consult === k} className={consult === k ? 'is-on' : undefined} onClick={() => setConsult(k)}>{t}</button>)}</div>
       </div>
       <header className="pcz-title">{eng && <small>{eng} PROGRAM</small>}<h3><i />{category} 프로그램 {re ? '연계' : '비교'}<i /></h3></header>
