@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeftRight, ArrowRight, ChevronDown, Minus, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { KittyDialog } from './KittyDialog';
 import { askConfirm } from './AlertDialog';
@@ -10,7 +10,9 @@ import { LIFT_DEV, boostDesc, compareRows, type Cell, type CompareRow } from '..
 import { EVENT_CAT, PREPAID_CAT, HIDDEN, TIERS, eventGroups, includeOnly, liveEvents, manwon } from '../eventCompare';
 import { RE_RATE, diffRows, marksOf, skipComp, type Consult } from '../consultMode';
 import { prepaidDiscountRates, type PrepaidTier } from '../prepaid';
-import { LENTIGO_ID, PICO_ROW, addonPair, lentigoCount, lentigoProgram, lentigoSizes, lentigoTotal, picoQty, withLentigo, withPicoRow } from '../lentigoCompare';
+import { FOCUS_DEFAULT, LENTIGO_ID, PICO_ROW, addonPair, toneOf, toneSets, type ToneCond, lentigoCount, lentigoProgram, lentigoSizes, lentigoTotal, picoQty, withLentigo, withPicoRow, type FocusCond } from '../lentigoCompare';
+import { AcneFocus, LentigoFocus } from './FocusCompare';
+import { acneSet, isAcne4, isAcne6, type AcneOpt } from '../acneFocus';
 
 // 프로그램 비교(2026-11-26 사용자 그림·밤 공통 기준, 상담용): 탭 고르기 → 가운데 제목 → 프로그램 카드 둘(이름 = 고르기, 가격 알약, 라인이 다르면 라인 이름표 —
 // 두 카드 같은 층 높이·같은 색) → 시술 구성(A 횟수 | 시술 항목 | B 횟수, 줄 만들기는 programCompare.ts) → 안내 한 줄 → 맨 아래 '프로그램 특징'(desc) 좌우.
@@ -74,6 +76,9 @@ export function ProgramCompare({ onCategory }: { onCategory?: (cat: string, name
   const [consult, setConsult] = useState<Consult>('first'); // 상담 유형(2026-12-10 사용자): 처음엔 첫 등록, 기기에 기억 안 함
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [setting, setSetting] = useState(false);
+  const [acneOpt, setAcneOpt] = useState<AcneOpt>('none'); // 여드름 4주 카프리 추가(2026-12-18) — 이번 상담에만, 탭을 바꾸거나 다시 열면 '추가 없음'
+  const [focus, setFocus] = useState<FocusCond>(FOCUS_DEFAULT); // 흑자 집중 치료 비교의 적용된 조건(2026-12-18) — 탭을 바꾸거나 다시 열면 기본(가장 작은 크기 2개 · 자동 할인)
+  const [tone, setTone] = useState<ToneCond | null>(null); // 오른쪽 스페셜 토닝 3·4 + 추가 치료(2026-12-18 밤) — 비어 있으면 고른 프로그램에서
   const add = useAdds(programs);
   const [boost, setBoost] = useState<[string, string]>(['', '']); // 리프팅 탭: 카드마다 더한 스킨부스터(2026-11-29 사용자 그림 — 리프팅 금액 + 스킨부스터 금액, 구성도 합침)
   useEffect(() => { loadPrograms().then(setData).catch(e => setError((e as Error).message)); }, []);
@@ -83,6 +88,7 @@ export function ProgramCompare({ onCategory }: { onCategory?: (cat: string, name
   const raw = (programs ?? []).filter(p => p.category === category);
   // 흑자 제거(2026-11-27 사용자): 크기별 흑자 프로그램을 '흑자 제거' 하나로 — 크기별 개수 × 등록된 1개당 금액
   const sizes = lentigoSizes(raw);
+  const sizesOk = sizes.length > 0;
   const cnt = sizes.length && !lentigoCount(counts) ? { [sizes[0].id]: 1 } : counts;
   const lentigo = lentigoProgram(sizes, cnt, category) as Program | null;
   // 리프팅 병행 스킨부스터('… · 리프팅 병행', 2026-11-29 사용자 그림): 따로 고르는 프로그램이 아니라 리프팅 카드에 더하는 것 — 금액은 더하고 구성은 합침, 설명은 아래에 이어서
@@ -101,11 +107,15 @@ export function ProgramCompare({ onCategory }: { onCategory?: (cat: string, name
   // 카드의 라인 이름표는 없앰(2026-11-28 사용자 그림 '삭제')
   // 구성 없는 프로그램끼리(보톡스, 2026-11-27 사용자 그림): 시술 구성 상자·카드 라인 이름표 없이, 설명 제목 = 시술 이름 + 라인 이름, 마지막 설명 묶음(톡신 설명)에 밑줄
   const noItems = !a?.items?.length && !b?.items?.length && a?.id !== LENTIGO_ID && b?.id !== LENTIGO_ID;
-  const choose = (i: 0 | 1, id: string) => setPick(() => { const n: [string, string] = [a?.id ?? '', b?.id ?? '']; n[i] = id; if (origin && i === 0) n[1] = ''; return n; });
+  // 흑자 제거를 고르면 짝(스페셜 토닝 추가 관리(1개))이 저절로 반대쪽에(2026-12-18 사용자 '별도로 검색·선택하지 않아도')
+  const tsets = toneSets(raw);
+  const tplus = tsets[0]?.plus1;
+  const acne = category === '여드름' ? acneSet(raw) : null; // 여드름 4주를 고르면 6주가 저절로 반대쪽에(2026-12-18 사용자)
+  const choose = (i: 0 | 1, id: string) => setPick(() => { const n: [string, string] = [a?.id ?? '', b?.id ?? '']; n[i] = id; if (origin && i === 0) n[1] = ''; if (id !== LENTIGO_ID) setTone(null); if (id === LENTIGO_ID && tplus && sizesOk) return [LENTIGO_ID, tplus.id]; if (acne && id === acne.a4.id) return [acne.a4.id, acne.a6.id]; return n; });
 
   if (error) return <div className="pb-empty">{error}</div>;
   if (!programs) return <div className="pb-empty"><SavingMark /></div>;
-  const toCat = (c: string) => { setCat(c); setPick(['', '']); add.clear(); };
+  const toCat = (c: string) => { setCat(c); setPick(['', '']); add.clear(); setFocus(FOCUS_DEFAULT); setTone(null); setAcneOpt('none'); };
   if (category === PREPAID_CAT) return <PrepaidCompare programs={programs} cats={cats} onCat={toCat} />;
   if (category === EVENT_CAT) return <EventCompare programs={programs} lines={data?.lines ?? []} onData={setData} cats={cats} onCat={toCat} />;
   if (!list.length) return <div className="pb-empty">기록 없음</div>;
@@ -114,6 +124,23 @@ export function ProgramCompare({ onCategory }: { onCategory?: (cat: string, name
   const eff = (p?: Program) => { if (!p || !lmode || p.id === LENTIGO_ID) return p; const ap = addonPair(p, raw); return ap && p.id === ap.base.id ? ap.plus as Program : p; };
   const view = (p?: Program) => (p && lmode && p.id !== LENTIGO_ID ? withPicoRow(p) as Program : p);
   const sel = [a?.id ?? '', b?.id ?? ''];
+  // 흑자 집중 치료 ↔ 스페셜 토닝 + 흑자 제거(추가 관리 1개)일 때만 전용 화면 '치료 범위 및 비용 비교'(2026-12-18 사용자 문서·그림) — 흑자는 늘 왼쪽
+  const li = a?.id === LENTIGO_ID ? 0 : b?.id === LENTIGO_ID ? 1 : -1;
+  const other = li < 0 ? undefined : eff(li ? a : b);
+  const tset = li < 0 ? undefined : toneOf(tsets, (li ? a : b)?.id);
+  const pickOf = (i: 0 | 1) => (children: ReactNode) => <ProgramPicker label={`프로그램 ${i + 1}`} value={sel[i]} onChange={v => choose(i, v)} show={svName} options={pickOpts(category, i ? listB : listA)}><b>{children}</b></ProgramPicker>;
+  const catNav = <ListPicker className="pc-catbtn" label="탭" title="탭 선택" value={category} onChange={toCat} options={cats.map(c => ({ value: c, label: c }))}><span>{category}</span><ChevronDown size={16} /></ListPicker>;
+  if (li >= 0 && sizesOk && tset) {
+    // 처음엔 고른 프로그램대로(기본형·추가 관리(1개) = 흑자 제거, 추가 관리(2개) = 둘 다) — 사용자 '최초 비교 진입 시 165만원 상태'
+    const oid = (li ? a : b)?.id;
+    const tc: ToneCond = tone ?? { base: tset.base.id, lentigo: true, co2: oid === tset.plus2?.id };
+    return <LentigoFocus sizes={sizes} lentigoItems={sizes[0]?.items} sets={tsets} cond={focus} onCond={setFocus} tone={tc} onTone={setTone} nav={catNav} nameA={pickOf(li as 0 | 1)} nameB={pickOf((1 - li) as 0 | 1)} />;
+  }
+  // 여드름 4주 ↔ 6주일 때만 전용 화면 '치료 구성 및 비용 비교'(2026-12-18 사용자 문서·그림) — 4주는 늘 왼쪽, 6주 ↔ 8주 등은 예전 비교 그대로
+  if (acne && ((isAcne4(a) && isAcne6(b)) || (isAcne6(a) && isAcne4(b)))) {
+    const i4 = isAcne4(a) ? 0 : 1;
+    return <AcneFocus set={acne} opt={acneOpt} onOpt={setAcneOpt} nav={catNav} nameA={pickOf(i4 as 0 | 1)} nameB={pickOf((1 - i4) as 0 | 1)} />;
+  }
   const withBoost = (p: Program | undefined, i: 0 | 1): Program | undefined => {
     const x = boosters.find(q => q.id === boost[i]);
     if (!p || !x) return p;

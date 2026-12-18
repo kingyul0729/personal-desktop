@@ -4580,3 +4580,117 @@ body.is-pb-shield .pb-shield { display: block; position: fixed; inset: 0; z-inde
 .pb-hp-box > .pb-hp-lab { display: inline-flex; align-items: baseline; gap: 18px; } .pb-hp-box b { font-size: 21px; font-weight: 700; color: #1c2b3a; } .pb-hp-box em { font-style: normal; font-size: 19px; color: #9a7b5c; }
 .pb-hp-foot { flex: none; display: flex; justify-content: flex-end; margin-top: 26px; }
 .pb-hp-go { display: inline-flex; align-items: center; gap: 12px; height: 56px; padding: 0 34px; border: 0; border-radius: 10px; background: #1c2b3a; color: #fff; font: inherit; font-size: 19px; font-weight: 600; cursor: pointer; }
+
+/* 흑자 집중 치료 비교 '치료 범위 및 비용 비교'(2026-12-18 사용자 문서·그림 2장): 한 장의 3열 표(30 · 35 · 35), 맨 위만 연한 쿨그레이 금액 띠, 줄 사이 얇은 선만 */
+.pc-wrap:has(> .lf) { background: #fff; }
+.lf { --lf-main: #0F2238; --lf-body: #344054; --lf-sub: #758092; --lf-band: #F3F5F8; --lf-input: #EDF0F5; --lf-line: #E3E7ED;
+  max-width: 1120px; margin: 0 auto; padding: 4px 8px 8px; font-family: Pretendard, Inter, "Noto Sans KR", system-ui, sans-serif; color: var(--lf-body); font-variant-numeric: tabular-nums; }
+.lf-nav { display: flex; margin-bottom: 14px; }
+.lf-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 22px; }
+.lf-top h3 { margin: 0; font-size: 29px; font-weight: 700; letter-spacing: -0.01em; color: var(--lf-main); }
+.lf-cond { display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 20px; border: 0; border-radius: 14px; background: var(--lf-band); color: var(--lf-body); font: inherit; font-size: 16px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.lf-cond:active { background: var(--lf-input); }
+.lf-cols { display: grid; grid-template-columns: 30% 35% 35%; align-items: center; }
+.lf-band { background: var(--lf-band); border-radius: 18px; padding: 26px 0 28px; }
+.lf-band .lf-lab { padding-left: 40px; display: flex; flex-direction: column; gap: 6px; }
+.lf-lab b { font-size: 23px; font-weight: 500; color: var(--lf-main); }
+.lf-lab small { font-size: 15.5px; color: var(--lf-sub); }
+.lf-prog { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; min-width: 0; }
+.lf-prog .pcz-pick { display: inline-flex; align-items: center; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: var(--lf-main); cursor: pointer; }
+.lf-prog .pcz-pick > svg { display: none; }
+.lf-prog .pcz-pick b { font-size: 23px; font-weight: 600; white-space: nowrap; }
+.lf-won { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; color: var(--lf-main); }
+.lf-won b { font-size: 38px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
+.lf-won small { font-size: 25px; font-weight: 500; }
+.lf-won.is-none { color: #b7bdc7; font-size: 30px; }
+.lf-off { font-size: 15.5px; color: var(--lf-sub); }
+.lf-rows { padding: 6px 10px 0; }
+.lf-row { min-height: 72px; border-bottom: 1px solid var(--lf-line); }
+.lf-k { padding-left: 30px; font-size: 20px; font-weight: 500; color: var(--lf-body); }
+.lf-v { text-align: center; font-size: 20px; font-weight: 400; color: var(--lf-body); }
+.lf-v.is-none { color: #b7bdc7; }
+.lf-v sup, .lf-foot sup { font-size: .6em; vertical-align: super; line-height: 0; margin-left: 1px; }
+.lf-foot { margin: 22px 0 0 18px; font-size: 15.5px; color: var(--lf-sub); }
+.lf-foot sup { margin: 0 3px 0 0; }
+@container pb (max-width: 760px) {
+  .lf-top h3 { font-size: 25px; }
+  .lf-band .lf-lab { padding-left: 22px; } .lf-k { padding-left: 14px; }
+  .lf-lab b, .lf-prog .pcz-pick b { font-size: 19px; } .lf-won b { font-size: 32px; } .lf-won small { font-size: 21px; }
+  .lf-k, .lf-v { font-size: 18px; } .lf-row { min-height: 64px; }
+  .lf-prog .pcz-pick b { white-space: normal; }
+}
+
+/* 조건 변경 창: 가운데 흰 창(폭 ~50%, 최대 600), 뒤는 은은한 네이비 그레이 — 흑자 크기 고르기(흰 팝업 z 900)가 이 위에 뜨게 z 880 */
+.lf-scrim { position: fixed; inset: 0; z-index: 880; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; overflow-y: auto; background: rgba(15, 30, 55, .35); }
+.lf-pop { box-sizing: border-box; width: min(600px, max(50vw, 520px), 100%); margin: auto; background: #fff; border-radius: 24px; padding: 34px 40px 34px; box-shadow: 0 18px 48px rgba(15, 30, 55, .16);
+  font-family: Pretendard, Inter, "Noto Sans KR", system-ui, sans-serif; color: #344054; font-variant-numeric: tabular-nums; }
+.lf-pop-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.lf-pop-head h4 { margin: 0; font-size: 27px; font-weight: 700; color: #0F2238; }
+.lf-pop-head small { display: block; margin-top: 8px; font-size: 17.5px; color: #758092; }
+.lf-x { width: 44px; height: 44px; margin: -6px -10px 0 0; display: grid; place-items: center; border: 0; background: none; color: #4a5568; cursor: pointer; }
+.lf-f { display: grid; grid-template-columns: 1fr minmax(0, 340px); align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid #E3E7ED; }
+.lf-f > span { font-size: 18.5px; font-weight: 500; color: #0F2238; }
+.lf-ctl { box-sizing: border-box; width: 100%; height: 56px; border: 0; border-radius: 12px; background: #EDF0F5; color: #0F2238; font: inherit; font-size: 18.5px; font-weight: 400; }
+.lf-sel { display: flex; align-items: center; justify-content: space-between; padding: 0 18px 0 22px; cursor: pointer; }
+.lf-sel svg { color: #4a5568; }
+.lf-step { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; }
+.lf-step button { height: 100%; display: grid; place-items: center; border: 0; background: none; color: #4a5568; cursor: pointer; position: relative; }
+.lf-step button:first-child::after, .lf-step button:last-child::before { content: ""; position: absolute; top: 14px; bottom: 14px; width: 1px; background: #d3d8e0; }
+.lf-step button:first-child::after { right: 0; } .lf-step button:last-child::before { left: 0; }
+.lf-step button:disabled { color: #c2c8d1; cursor: default; }
+.lf-step b { text-align: center; font-weight: 400; white-space: nowrap; }
+.lf-rate { position: relative; display: block; cursor: text; }
+.lf-rate input { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 0 22px; border: 0; background: none; outline: none; font: inherit; color: transparent; caret-color: #0F2238; }
+.lf-rate i { position: absolute; left: 22px; top: 50%; transform: translateY(-50%); font-style: normal; pointer-events: none; white-space: nowrap; }
+.lf-rate i em { font-style: normal; }
+.lf-rate:focus-within { box-shadow: inset 0 0 0 2px #0C2540; }
+.lf-sum { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 24px 0 26px; }
+.lf-sum > span { font-size: 19.5px; font-weight: 600; color: #0F2238; }
+.lf-sum .lf-won b { font-size: 25px; font-weight: 650; } .lf-sum .lf-won small { font-size: 25px; font-weight: 650; }
+.lf-btns { display: grid; grid-template-columns: 32fr 68fr; gap: 14px; }
+.lf-btns button { height: 60px; border: 0; border-radius: 14px; font: inherit; font-size: 19px; font-weight: 600; cursor: pointer; }
+.lf-cancel { background: #E9EDF3; color: #0F2238; }
+.lf-apply { background: #0C2540; color: #fff; }
+.lf-band.lf-cols { align-items: start; } .lf-band .lf-lab { align-self: center; } /* 할인 글자가 붙어도 두 프로그램 이름·가격 높이 같게 */
+.lf-rate:focus-within { box-shadow: inset 0 0 0 1.5px #a9b4c3; }
+
+/* 여드름 4주 ↔ 6주 '치료 구성 및 비용 비교'(2026-12-18 사용자 그림): 흑자 비교와 같은 틀(.lf-*), 조건 변경 창의 입력만 카프리 고르기 한 줄씩 — 고른 줄만 연한 쿨그레이 */
+.lf-radios { display: flex; flex-direction: column; padding: 4px 0 10px; border-bottom: 1px solid #E3E7ED; }
+.lf-radio { position: relative; display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 18px; height: 64px; margin: 0 -10px; padding: 0 16px 0 12px; border: 0; border-radius: 12px; background: none; font: inherit; color: #0F2238; text-align: left; cursor: pointer; }
+.lf-radio + .lf-radio::before { content: ""; position: absolute; left: 10px; right: 10px; top: 0; height: 1px; background: #E3E7ED; }
+.lf-radio.is-on { background: #EDF0F5; }
+.lf-radio.is-on + .lf-radio::before { background: transparent; }
+.lf-radio.is-on::before { background: transparent; }
+.lf-radio > i { box-sizing: border-box; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid #8A94A5; background: #fff; }
+.lf-radio.is-on > i { border: 0; background: #0C2540; box-shadow: inset 0 0 0 7px #0C2540, inset 0 0 0 12px #fff; }
+.lf-radio > span { font-size: 18.5px; font-weight: 400; }
+.lf-radio > em { font-style: normal; font-size: 18.5px; font-weight: 400; white-space: nowrap; }
+.lf-radio.is-on > em { font-weight: 600; }
+
+/* 흑자 집중 치료 비교 v2(2026-12-18 밤 사용자 문서): 같은 창 안 탭 두 개 · 크기별 개수 · 스페셜 토닝 3·4 고르기·추가 치료 체크 — 색·글자는 앞 블록 그대로 */
+.lf-tabs { display: flex; gap: 22px; margin-top: 12px; }
+.lf-tabs button { padding: 0 0 6px; border: 0; border-bottom: 2px solid transparent; background: none; font: inherit; font-size: 17.5px; font-weight: 500; color: #758092; cursor: pointer; }
+.lf-tabs button.is-on { color: #0F2238; font-weight: 600; border-bottom-color: #0C2540; }
+.lf-wonbtn { border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; }
+.lf-adds { display: block; margin-top: -2px; font-size: 15.5px; color: #758092; white-space: nowrap; }
+.lf-v .lf-sub { display: block; margin-top: 2px; font-size: 14.5px; color: #758092; }
+.lf-rows.is-dense .lf-row { min-height: 54px; }
+.lf-rows.is-dense .lf-row .lf-v:has(.lf-sub) { padding: 6px 0; }
+.lf-compact .lf-f { padding: 9px 0; }
+.lf-compact .lf-ctl { height: 50px; }
+.lf-f > span { display: flex; align-items: center; gap: 10px; }
+.lf-auto { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 15px; color: #758092; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.lf-ph { color: #9aa3af; }
+.lf-radios + .lf-radios { margin-top: 6px; }
+.lf-radio.is-check > i { border-radius: 6px; }
+.lf-radio.is-check.is-on > i { border: 0; background: #0C2540 no-repeat center / 16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); box-shadow: none; }
+/* 흑자 v2 한 화면에 맞추기(줄 8개): 이 화면만 줄·띠 간격을 조금 줄임 */
+.lf:has(.lf-rows.is-dense) .lf-nav { margin-bottom: 8px; }
+.lf:has(.lf-rows.is-dense) .lf-top { margin-bottom: 14px; }
+.lf:has(.lf-rows.is-dense) .lf-band { padding: 18px 0 18px; }
+.lf:has(.lf-rows.is-dense) .lf-prog { gap: 3px; }
+.lf-rows.is-dense .lf-row { min-height: 46px; }
+.lf-rows.is-dense .lf-k, .lf-rows.is-dense .lf-v { font-size: 19px; }
+.lf:has(.lf-rows.is-dense) .lf-foot { margin-top: 12px; }
+.lf-adds.is-ghost { visibility: hidden; }
+.lf-adds { line-height: 20px; height: 20px; }
