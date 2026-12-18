@@ -102,3 +102,19 @@ export function cartTotals(items: CartItem[], reTab?: (cat: string) => boolean) 
 // 검색: 띄어쓰기 무시, 이름·작은 글자·탭 이름에서
 const flat = (s: string) => s.replace(/\s+/g, '').toLowerCase();
 export const matchItem = (it: CartItem, q: string) => !q.trim() || flat(`${it.name}${it.sub}${it.cat}${it.variants.map(v => v.label).join('')}`).includes(flat(q));
+
+// 결제 금액 화면(2026-12-18 사용자 '할인 적용과 추가 충전 분리'): 할인(없음·재등록 5%·선결제 10·15·20%)과 추가 충전(없음·300·400·500만원)은 따로 고름.
+// 할인은 할인 대상 줄 합에 한 번(선결제권 = tierExcluded 뺀 줄 · 재등록 = 재티켓팅 되는 줄 reOk), 비교 화면과 같은 계산(tierPrice 반올림·rePrice 올림).
+// 사용 가능 잔액 = 기존 잔액 + 추가 충전 → 차감 = min(잔액, 할인 후 금액) · 시술 후 잔액 = max(잔액 − 할인 후, 0) · 부족 = max(할인 후 − 잔액, 0) · 오늘 결제 = 추가 충전 + 부족. 모두 원 단위.
+export type PayRate = 0 | 're' | 300 | 400 | 500;
+export function payCalc(items: CartItem[], rate: PayRate, balance: number, charge: number, reTab: (cat: string) => boolean = () => true) {
+  const total = items.reduce((s, it) => s + itemPrice(it), 0);
+  const target = rate === 0 ? 0 : items.filter(it => rate === 're' ? reOk(it) && reTab(it.cat) : !it.blocked).reduce((s, it) => s + itemPrice(it), 0);
+  const discount = !target ? 0 : rate === 're' ? target - rePrice(target)! : target - tierPrices(target)[rate === 300 ? 0 : rate === 400 ? 1 : 2].won;
+  const after = total - discount;
+  const usable = Math.max(0, balance) + charge;
+  const deduct = Math.min(usable, after);
+  const remain = Math.max(usable - after, 0);
+  const short = Math.max(after - usable, 0);
+  return { total, discount, after, usable, deduct, remain, short, today: charge + short };
+}

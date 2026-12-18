@@ -11,7 +11,7 @@ import { ProgramCompare, ProgramEditor, emptyPrograms, loadPrograms, sendProgram
 import { type PriceFiles, type PriceFolder, type PriceImage } from '../priceFiles';
 import { TIERS, tierPrices, spotsFor, doctorPages, type Doc, type PriceSpot, type SpotSheet } from '../priceTier';
 import { loadGrid } from '../priceGrid';
-import { reOk, buildCatalog, cartTotals, groupCatalog, groupSingle, itemBase, itemBases, itemFromSpot, itemPrice, matchGroup, PROGRAM_CATS, SINGLE_CATS, type CartItem, type CartTab } from '../tierCart';
+import { reOk, payCalc, type PayRate, buildCatalog, cartTotals, groupCatalog, groupSingle, itemBase, itemBases, itemFromSpot, itemPrice, matchGroup, PROGRAM_CATS, SINGLE_CATS, type CartItem, type CartTab } from '../tierCart';
 import { imagePdf, isHomeScreenApp, sharePdf } from '../reportPdf';
 import { manwon, tierExcluded } from '../eventCompare';
 
@@ -539,17 +539,20 @@ const Won = ({ v, big = false }: { v: number; big?: boolean }) => <span classNam
 export function TierCompare({ spot, spots, cat = '', sheetName = '', catalog = [], re = false, onClose }: { spot: PriceSpot; spots: PriceSpot[]; cat?: string; sheetName?: string; catalog?: SpotSheet[]; re?: boolean; onClose: () => void }) {
   const [items, setItems] = useState<CartItem[]>(() => [itemFromSpot(spot, spots, cat, sheetName)]);
   const [adding, setAdding] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [pay, setPay] = useState<{ bal: string; rate: PayRate; charge: number }>({ bal: '', rate: 0, charge: 0 }); // 결제 금액 화면 — 비교 화면을 오가도 그대로, 창을 닫으면 지움
   const all = useMemo(() => buildCatalog(catalog), [catalog]);
   const sum = cartTotals(items, re ? (c => RE_TABS.test(c) || c === cat) : undefined);
   const set = (i: number, f: (it: CartItem) => CartItem) => setItems(v => v.map((it, k) => k === i ? f(it) : it));
   const close = (e: RPointerEvent) => { e.stopPropagation(); onClose(); };
-  useEffect(() => { const on = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); if (adding) setAdding(false); else onClose(); } };
-    window.addEventListener('keydown', on, true); return () => window.removeEventListener('keydown', on, true); }, [adding, onClose]);
+  useEffect(() => { const on = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); if (adding) setAdding(false); else if (paying) setPaying(false); else onClose(); } };
+    window.addEventListener('keydown', on, true); return () => window.removeEventListener('keydown', on, true); }, [adding, paying, onClose]);
   const title = re ? '할인 적용 금액 비교' : '선결제권 적용 금액 비교';
   const allBlocked = sum.disc === 0;
   const node = <>
     <div className="pb-tierback is-pop" aria-hidden onPointerDown={stop} onPointerUp={close} />
     <div className={`pb-tierpop${adding ? ' is-adding' : ''}`} role="dialog" aria-modal="true" aria-label={title} onPointerDown={stop} onPointerUp={stop}>
+      {paying ? <PayView items={items} pay={pay} setPay={setPay} reTab={c => RE_TABS.test(c) || (re && c === cat)} onBack={() => setPaying(false)} onClose={onClose} /> : <>
       <header className="pb-tp-head"><b>{title}</b><button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={24} strokeWidth={1.6} /></button></header>
       <ul className="pb-tp-list">{items.map((it, i) => { const bases = itemBases(it), base = itemBase(it); return <li key={it.key + i} className="pb-tp-row">
         <div className="pb-tp-name"><b>{it.name}</b>{it.sub && <small>{it.sub}</small>}{it.blocked && !allBlocked && <em>선결제권 중복 할인 불가</em>}{re && !it.blocked && !reOk(it) && <em>재티켓팅 할인 불가</em>}</div>
@@ -561,17 +564,48 @@ export function TierCompare({ spot, spots, cat = '', sheetName = '', catalog = [
           <button key={x.label} type="button" aria-pressed={x === base} onClick={() => set(i, y => ({ ...y, basePick: k }))}>{x.label} <span>{manwon(x.price)}</span></button>)}</div>}
       </li>; })}</ul>
       <div className="pb-tp-sum">
-        <button type="button" className="pb-tp-add" onClick={() => setAdding(true)}><Plus size={18} strokeWidth={1.8} />시술 추가</button>
+        <span className="pb-tp-acts"><button type="button" className="pb-tp-add" onClick={() => setAdding(true)}><Plus size={18} strokeWidth={1.8} />시술 추가</button>
+        <button type="button" className="pb-tp-add pb-tp-go" onClick={() => setPaying(true)}>결제 금액<ChevronRight size={18} strokeWidth={1.8} /></button></span>
         <span className="pb-tp-total"><span>정상가 합계</span><Won v={sum.total} big /></span>
       </div>
       {allBlocked ? <p className="pb-tp-no">선결제권 중복 할인 불가</p> : <>
         <ul className="pb-tp-tiers">{sum.tiers.map(x => <li key={x.t}><span>{x.t}만원 <i>선결제권</i></span><em>{x.rate}% 할인</em><Won v={x.won} big /><small>{manwon(x.save)} 절약</small></li>)}</ul>
         {sum.re && <div className="pb-tp-re"><span>재티켓팅</span><em>{RE_RATE}% 할인</em><Won v={sum.re.won} /><small>{manwon(sum.re.save)} 절약</small></div>}
       </>}
+      </>}
     </div>
     {adding && <AddSpot all={all} cat={cat} have={items.map(x => x.key)} onPick={it => { setItems(v => [...v, it]); setAdding(false); }} onClose={() => setAdding(false)} />}
   </>;
   return typeof document === 'undefined' ? node : createPortal(node, document.body);
+}
+// 결제 금액(2026-12-18 사용자): 비교 창 안에서 화면만 바뀜(‹ 비교로 돌아감). 시술 건수·합계 → 기존 선결제권 잔액(만원 입력, 기본 0) →
+// 할인 하나(없음·5% 재등록·10/15/20% 선결제) → 추가 충전 하나(없음·300·400·500만원, 할인과 따로) → 할인 금액 · 선결제권 차감 · 시술 후 잔액 → 오늘 결제 금액(강조).
+// 상담 계산만 — 저장하지 않음. 계산은 tierCart.payCalc(원 단위).
+const PAY_RATES: [PayRate, string, string][] = [[0, '없음', ''], ['re', '5%', '재등록'], [300, '10%', '선결제 300만'], [400, '15%', '선결제 400만'], [500, '20%', '선결제 500만']];
+const CHARGES = [0, 3000000, 4000000, 5000000];
+function PayView({ items, pay, setPay, reTab, onBack, onClose }: { items: CartItem[]; pay: { bal: string; rate: PayRate; charge: number }; setPay: (f: (p: { bal: string; rate: PayRate; charge: number }) => { bal: string; rate: PayRate; charge: number }) => void; reTab: (c: string) => boolean; onBack: () => void; onClose: () => void }) {
+  const bal = Math.round((Number(pay.bal.replace(/[^\d.]/g, '')) || 0) * 10000);
+  const r = payCalc(items, pay.rate, bal, pay.charge, reTab);
+  return <>
+    <header className="pb-tp-head pb-pay-head">
+      <button type="button" className="pb-pay-back" onClick={onBack}><ChevronLeft size={22} strokeWidth={1.8} />비교</button>
+      <b>결제 금액</b>
+      <button type="button" className="pb-pay-reset" onClick={() => setPay(() => ({ bal: '', rate: 0, charge: 0 }))}>초기화</button>
+      <button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={24} strokeWidth={1.6} /></button>
+    </header>
+    <div className="pb-pay">
+      <div className="pb-pay-row"><span className="pb-pay-lab">시술</span><span className="pb-pay-sum"><span className="pb-pay-cnt">{items.length}건</span><Won v={r.total} /></span></div>
+      <label className="pb-pay-row"><span className="pb-pay-lab">기존 선결제권 잔액</span><span className="pb-pay-in"><input inputMode="decimal" value={pay.bal} placeholder="0" aria-label="기존 선결제권 잔액(만원)" onChange={e => { const v = e.target.value.replace(/[^\d.]/g, ''); setPay(p => ({ ...p, bal: v })); }} /><i>만원</i></span></label>
+      <div className="pb-pay-block"><span className="pb-pay-lab">할인</span>
+        <div className="pb-pay-seg" role="group" aria-label="할인">{PAY_RATES.map(([k, a, b]) => <button key={String(k)} type="button" aria-pressed={pay.rate === k} onClick={() => setPay(p => ({ ...p, rate: k }))}>{a}{b && <small>{b}</small>}</button>)}</div></div>
+      <div className="pb-pay-block"><span className="pb-pay-lab">추가 충전</span>
+        <div className="pb-pay-seg" role="group" aria-label="추가 충전">{CHARGES.map(v => <button key={v} type="button" aria-pressed={pay.charge === v} onClick={() => setPay(p => ({ ...p, charge: v }))}>{v ? `${v / 10000}만원` : '없음'}</button>)}</div></div>
+      <div className="pb-pay-line"><span>할인 금액</span><em>{r.discount ? `−${manwon(r.discount)}` : '0원'}</em></div>
+      <div className="pb-pay-line"><span>선결제권 차감</span><b>{r.deduct ? manwon(r.deduct) : '0원'}</b></div>
+      <div className="pb-pay-line"><span>시술 후 잔액</span><b>{r.remain ? manwon(r.remain) : '0원'}</b></div>
+      <div className="pb-pay-final"><span>오늘 결제 금액</span>{r.today ? <Won v={r.today} big /> : <span className="pb-tp-won is-big"><b>0</b><i>원</i></span>}</div>
+    </div>
+  </>;
 }
 // 시술 추가: 시술명 검색 + 탭(카테고리) 알약 → 목록(이름 · 작은 글자 · 금액), 누르면 바로 더함(회수는 더한 줄에서 바꿈)
 // 시술 추가(2026-12-16 밤 사용자): 검색 → [프로그램 | 개별 시술] → 그 탭의 카테고리 알약 → 시술 목록(목록만 밀어 봄).

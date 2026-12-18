@@ -89,3 +89,24 @@ test('user 12-18: 재티켓팅 5% 안 되는 관리 — 1회 · 추가 · 여드
   assert.equal(sum.re.won, Math.ceil(330000 * 0.95) + 990000);
   assert.equal(sum.disc, 330000);
 });
+
+test('user 12-18 결제 금액: 할인과 추가 충전 따로 — 충전 없이도 기존 등급 할인, 부족분만 오늘 결제', () => {
+  const sh = { folder: '여드름', name: '여드름 프로그램', spots: [sp('여드름 프로그램 6회', 770000)] };
+  const sb = { folder: '스킨부스터', name: '스킨부스터', spots: [sp('힐로웨이브 2cc · 1회 · 리프팅 고객', 440000)] };
+  const a = c.itemFromSpot(sh.spots[0], sh.spots, sh.folder, sh.name), b = c.itemFromSpot(sb.spots[0], sb.spots, sb.folder, sb.name);
+  // 10%·충전 없음·잔액 0: 할인 77,000 → 693,000 + 440,000(할인 제외) 모두 부족분
+  let r = c.payCalc([a, b], 300, 0, 0);
+  assert.deepEqual([r.total, r.discount, r.after, r.deduct, r.remain, r.short, r.today], [1210000, 77000, 1133000, 0, 0, 1133000, 1133000]);
+  // 잔액 50만 → 차감 50만, 부족 633,000
+  r = c.payCalc([a, b], 300, 500000, 0);
+  assert.deepEqual([r.deduct, r.remain, r.short, r.today], [500000, 0, 633000, 633000]);
+  // 잔액 50만 + 300만 충전 → 남는 잔액 2,367,000, 오늘 결제 = 충전 300만만
+  r = c.payCalc([a, b], 300, 500000, 3000000);
+  assert.deepEqual([r.deduct, r.remain, r.short, r.today], [1133000, 2367000, 0, 3000000]);
+  // 잔액만으로 충분 → 오늘 0
+  r = c.payCalc([a], 500, 1000000, 0);
+  assert.deepEqual([r.discount, r.after, r.remain, r.today], [154000, 616000, 384000, 0]);
+  // 재등록 5%, 할인 없음
+  assert.equal(c.payCalc([a], 're', 0, 0).discount, 38500);
+  assert.equal(c.payCalc([a, b], 0, 0, 0).discount, 0);
+});

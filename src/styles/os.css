@@ -4537,3 +4537,34 @@ body.is-pb-shield .pb-shield { display: block; position: fixed; inset: 0; z-inde
   .pb-tp-accrow { grid-template-columns: 1fr; gap: 0; }
   .pb-tp-accp { justify-content: flex-start; }
 }
+
+/* 결제 금액 화면(2026-12-18 사용자 — 비교 창 안 한 화면 전환, 할인·추가 충전 따로, 오늘 결제 금액만 강조) */
+.pb-tp-acts { display: inline-flex; gap: 10px; }
+.pb-tp-go { gap: 4px; padding: 0 18px 0 22px; }
+.pb-pay-head { justify-content: flex-start; }
+.pb-pay-head b { flex: 1; }
+.pb-pay-back { display: inline-flex; align-items: center; gap: 2px; height: 44px; margin-left: -8px; padding: 0 8px 0 2px; border: 0; background: none; color: #5f6670; font: inherit; font-size: 18px; cursor: pointer; }
+.pb-pay-reset { height: 40px; padding: 0 10px; border: 0; background: none; color: #7d838b; font: inherit; font-size: 16px; cursor: pointer; }
+.pb-pay { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.pb-pay-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 4px; border-bottom: 1px solid #e6e8eb; }
+.pb-pay-lab { font-size: 18px; color: #7d838b; white-space: nowrap; }
+.pb-pay-sum { display: inline-flex; align-items: baseline; gap: 14px; }
+.pb-pay-cnt { font-size: 17px; font-weight: 600; color: #1c2b3a; background: #f3f1ee; border-radius: 999px; padding: 5px 13px; }
+.pb-pay-in { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.pb-pay-in input { width: 150px; height: 44px; padding: 0 12px; border: 1px solid #d8dbdf; border-radius: 10px; font: inherit; font-size: 22px; font-weight: 700; color: #1c2b3a; text-align: right; background: #fff; -webkit-appearance: none; appearance: none; }
+.pb-pay-in input:focus { outline: none; border-color: #1c2b3a; }
+.pb-pay-in i { font-style: normal; font-size: 17px; color: #5f6670; }
+.pb-pay-block { padding: 16px 4px; border-bottom: 1px solid #e6e8eb; }
+.pb-pay-block .pb-pay-lab { display: block; margin-bottom: 12px; }
+.pb-pay-seg { display: flex; gap: 4px; padding: 4px; background: #eef0f2; border-radius: 12px; }
+.pb-pay-seg button { flex: 1; min-width: 0; min-height: 48px; padding: 6px 6px; border: 0; border-radius: 10px; background: none; color: #5b626b; font: inherit; font-size: 17px; font-weight: 600; line-height: 1.2; cursor: pointer; white-space: nowrap; }
+.pb-pay-seg button small { display: block; font-size: 12px; font-weight: 500; color: #8a9099; }
+.pb-pay-seg button[aria-pressed="true"] { background: #1c2b3a; color: #fff; }
+.pb-pay-seg button[aria-pressed="true"] small { color: #c9d0d8; }
+.pb-pay-line { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 4px 0; font-size: 17px; color: #7d838b; white-space: nowrap; }
+.pb-pay-line em { font-style: normal; font-weight: 600; color: #9a7b5c; }
+.pb-pay-line b { font-weight: 600; color: #1c2b3a; }
+.pb-pay-final { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-top: 16px; padding: 18px 22px; background: #f7f5f2; border-radius: 16px; white-space: nowrap; }
+.pb-pay-final > span:first-child { font-size: 18px; font-weight: 600; color: #1c2b3a; }
+.pb-pay-final .pb-tp-won.is-big b { font-size: 42px; }
+@container (max-width: 520px) { .pb-pay-seg button { font-size: 15px; } .pb-pay-seg button small { font-size: 10.5px; } }
