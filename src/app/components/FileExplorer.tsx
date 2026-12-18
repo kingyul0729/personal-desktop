@@ -207,7 +207,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   const [costData, setCostData] = useState<CostData>(EMPTY_COST);
   useEffect(() => { fetch('/api/unit-prices?kind=pairs', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => { if (d?.data?.programs) setCostData(d.data); }, () => undefined); }, []);
   const [cmpStart, setCmpStart] = useState<CompareStart | null>(null), [cmpPick, setCmpPick] = useState<{ title: string | null; rows: CostRow[] } | null>(null);
-  const openCost = (r: CostRow) => { setCmpPick(null); setCmpStart({ members: r.members, label: r.label, doc: docHint(images[page]?.name ?? ''), n: Date.now() }); setMode('compare'); };
+  const openCost = (r: CostRow) => { setCmpPick(null); exitDocFull(); setCmpStart({ members: r.members, label: r.label, doc: docHint(images[page]?.name ?? ''), n: Date.now() }); setMode('compare'); };
   const weeksCat = mode === 'compare' ? compareCat : current?.name ?? '';
   const weeks = weeksFor(allWeeks, weeksCat);
   const pageKey = `${current?.id ?? ''}${docImages ? `:${doc}` : ''}`;
@@ -527,7 +527,7 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, onHold, spo
         <button type="button" aria-label="되돌리기" disabled={!ink.length} onClick={() => setInk(v => v.slice(0, -1))}><Undo2 size={17} /></button>
         <button type="button" className="pb-full-txt" disabled={!ink.length} onClick={() => setInk([])}>지우기</button>
         <button type="button" className="pb-full-txt is-strong" onClick={() => setTool(null)}>완료</button>
-      </div> : <div className="pb-full-bar"><span>{label} {page + 1} / {images.length}</span>
+      </div> : <div className="pb-full-bar"><span className={onHold ? 'pb-full-hold' : undefined} {...hold}>{label} {page + 1} / {images.length}</span>
         <button type="button" aria-label="축소" disabled={zoom === 1} onClick={() => zoomAt(1)}><Minus size={17} /></button>
         <button type="button" aria-label="확대" disabled={zoom > 1} onClick={() => zoomAt(ZOOM)}><Plus size={17} /></button>
         <button type="button" aria-label="펜" onClick={() => setTool({ kind: 'pen', color: INK_COLORS[2][0] })}><PenLine size={17} /></button>
@@ -544,6 +544,9 @@ function Pager({ images, page, tall, onPage, label, onWeeks, onPics, onHold, spo
 }
 
 const stop = (e: RPointerEvent) => e.stopPropagation();
+// 꽉 찬 화면에서 비용 비교로 갈 때 기기 전체 화면도 풂(2026-12-19 사용자 '전체화면시에도 탭을 길게 눌러서')
+const exitDocFull = () => { const d = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void };
+  try { if (d.fullscreenElement) void d.exitFullscreen().catch(() => {}); else if (d.webkitFullscreenElement) d.webkitExitFullscreen?.(); } catch { /* */ } };
 // 0.6초 길게 누르기(2026-12-19 사용자 — 아래 페이지 표시 바): 손가락이 10px 넘게 움직이거나 일찍 떼면 취소, 길게 누른 뒤의 점 누르기(장 넘김)는 막음
 export const HOLD_MS = 600;
 function useHold(onHold?: () => void) {
