@@ -4824,3 +4824,5 @@ body:has(.pb-costpage) .mac-alert-back { z-index: 1000020; }
 .ll-pop-sum b small { font-size: 0.8em; font-weight: 800; }
 .ll-pop-ok { width: 100%; height: 52px; border: 0; border-radius: 14px; background: #1b2a44; color: #fff; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
 .ll-pop-ok:disabled { background: #c3c8cf; cursor: default; }
+/* 흑자 크기별 원 크기(2026-12-19 사용자 '크기별로 다르게'): 1번 흑자가 커지면 그림의 작은 원을 피부색으로 덮고 큰 원을 그림 */
+.ll-spot.is-cover { background: #efbc9d; }

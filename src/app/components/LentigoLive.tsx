@@ -8,7 +8,8 @@ import { liveCalc, liveCounts, liveCycle, liveDiff, liveFromCounts, LIVE_MAX } f
 // ① 왼쪽 치료 금액 ② 얼굴 위 흑자·초록 원 ③ '− ○ 흑자 N부위 +' ④ 비용 차이만 덧그림. 자리는 사용자 그림(2980×2108) 기준 비율.
 const W = 2980, H = 2108;
 const box = (x0: number, y0: number, x1: number, y1: number): CSSProperties => ({ left: `${(x0 / W) * 100}%`, top: `${(y0 / H) * 100}%`, width: `${((x1 - x0) / W) * 100}%`, height: `${((y1 - y0) / H) * 100}%` });
-// 흑자 자리: 1번은 그림에 있는 것(누르는 자리만), 2번부터 볼·이마·턱 순서로 덧그림
+// 흑자 자리: 1번은 그림에 있는 것(누르는 자리만 — 가장 작은 크기가 아니면 그 위에 큰 원을 덧그림), 2번부터 볼·이마·턱 순서로 덧그림
+// 원 크기 = 흑자 크기(2026-12-19 사용자 '크기별로 다르게'): 가장 작은 크기 기준, 한 단계마다 지름 16%씩 크게(가장 큰 크기 둘이 붙어도 안 겹치게)
 const SPOTS: [number, number][] = [[991, 1036], [1310, 1130], [1030, 1132], [1100, 826], [1250, 826], [1200, 1290]];
 const R = 34;
 export type LiveState = { sizes: number[]; cur: number };
@@ -35,10 +36,11 @@ export function LentigoLive({ sizes, right, rightName, state, onState }: { sizes
         {calc.rate ? <i>{Math.round(calc.rate * 100)}% 할인</i> : null}
       </span>
     </div>
-    {SPOTS.slice(0, state.sizes.length).map(([x, y], i) => <button key={i} type="button" className={`ll-spot${i === 0 ? ' is-base' : ''}`} aria-label={`흑자 ${i + 1} ${list[i]?.size ?? ''}`}
-      style={box(x - R, y - R, x + R, y + R)} onClick={() => tap(i)}>
+    {SPOTS.slice(0, state.sizes.length).map(([x, y], i) => { const k = Math.min(state.sizes[i] ?? 0, sizes.length - 1), r = R * (1 + 0.16 * k);
+      return <button key={i} type="button" className={`ll-spot${i === 0 ? (k === 0 ? ' is-base' : ' is-cover') : ''}`} aria-label={`흑자 ${i + 1} ${list[i]?.size ?? ''}`}
+      style={box(x - r, y - r, x + r, y + r)} onClick={() => tap(i)}>
       {tag === i && list[i] && <span className="ll-tag">{list[i].size.replace(/\s+/g, ' ')} · {man(list[i].price)}만원</span>}
-    </button>)}
+    </button>; })}
     <div className="ll-cover ll-legend" style={box(860, 1436, 1440, 1534)}>
       <button type="button" className="ll-open" aria-label="흑자 크기 및 개수" onClick={() => setOpen(true)}><i />흑자 {state.sizes.length}부위<ChevronDown size="1.2em" strokeWidth={1.8} /></button>
     </div>
