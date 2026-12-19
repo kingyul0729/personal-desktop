@@ -4826,3 +4826,15 @@ body:has(.pb-costpage) .mac-alert-back { z-index: 1000020; }
 .ll-pop-ok:disabled { background: #c3c8cf; cursor: default; }
 /* 흑자 크기별 원 크기(2026-12-19 사용자 '크기별로 다르게'): 1번 흑자가 커지면 그림의 작은 원을 피부색으로 덮고 큰 원을 그림 */
 .ll-spot.is-cover { background: #efbc9d; }
+/* 선결제권 잔액 계산 간소화(2026-12-19 사용자 시안): 충전 = 할인율 한 버튼(금액 + 작은 'N% 할인' 두 줄), 줄 높이 줄여 창 전체 낮게 */
+.pb-pay.is-lean .pb-pay-row { min-height: 0; padding: 10px 4px; }
+.pb-pay.is-lean .pb-pay-row > .pb-tp-won.is-big b { font-size: 36px; }
+.pb-pay.is-lean .pb-pay-in input { height: 46px; }
+.pb-pay.is-lean .pb-pay-row .pb-pay-seg button { min-height: 54px; padding: 4px 6px; font-size: 17px; line-height: 1.15; }
+.pb-pay.is-lean .pb-pay-seg button small { margin-top: 3px; font-size: 13px; color: #5f6670; }
+.pb-pay.is-lean .pb-pay-seg button[aria-pressed="true"] small { color: #dfe5ec; }
+.pb-pay.is-lean .pb-pay-sums { padding: 4px 4px 0; }
+.pb-pay.is-lean .pb-pay-line { padding: 7px 0; }
+.pb-pay.is-lean .pb-pay-final { margin-top: 8px; padding: 14px 22px; }
+.pb-pay.is-lean .pb-pay-final .pb-tp-won.is-big b { font-size: 40px; }
+.pb-pay.is-lean .pb-pay-line + .pb-pay-line { border-top: 1px solid #e6e8eb; }
