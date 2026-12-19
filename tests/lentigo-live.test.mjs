@@ -26,3 +26,10 @@ test('user 12-19: 흑자 개수 조절 — 흑자마다 금액 합에 개수별 
   assert.equal(liveAdd([0, 0, 0, 0, 0, 0], 0).length, LIVE_MAX);
   assert.deepEqual(liveCycle([0, 3, 1], 1, 4), [0, 0, 1]);
 });
+
+test('user 12-19: 흑자 크기 및 개수 창 — 크기별 개수 ↔ 흑자 목록', async () => {
+  const { liveCounts, liveFromCounts, liveCalc } = await load();
+  assert.deepEqual(liveCounts([0, 2, 0], 4), [2, 0, 1, 0]);
+  assert.deepEqual(liveFromCounts([1, 1, 0, 0]), [0, 1]);
+  assert.equal(liveCalc([33, 44].map(x => x * 10000)).final, 693000); // 그림 예시 33만 + 44만 − 10% = 69.3만원
+});

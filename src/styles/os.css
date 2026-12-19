@@ -4798,3 +4798,29 @@ body:has(.pb-costpage) .mac-alert-back { z-index: 1000020; }
 .ll-diff { justify-content: center; gap: 2.1cqw; }
 .ll-diff b { font-size: 3.45cqw; font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
 .ll-diff small { font-size: 1.2cqw; font-weight: 500; color: #737b87; }
+
+/* 흑자 크기 및 개수 창(2026-12-19 사용자 그림 — '흑자 N부위 ⌄'를 누르면 가운데 창, 뒤는 흐리게) */
+.ll-legend button.ll-open { width: auto; height: auto; min-width: 0; min-height: 44px; border: 0; border-radius: 999px; padding: 0 0.6cqw; background: transparent;
+  display: inline-flex; align-items: center; gap: 0.75cqw; font-size: 1.75cqw; font-weight: 500; letter-spacing: -0.01em; color: #12233a; }
+.ll-legend button.ll-open i { width: 1.35cqw; height: 1.35cqw; border-radius: 50%; border: 0.2cqw solid #15695c; box-sizing: border-box; }
+.ll-legend button.ll-open svg { color: #737b87; margin-left: -0.2cqw; }
+.ll-popback { position: fixed; inset: 0; z-index: 1000012; display: grid; place-items: center; padding: 16px; background: rgba(30, 40, 55, .28);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); font-family: "Noto Sans KR", Pretendard, -apple-system, sans-serif; color: #12233a; }
+.ll-pop { width: min(420px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; box-sizing: border-box; background: #fff; border-radius: 24px; padding: 22px 22px 20px; }
+.ll-pop header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.ll-pop header b { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
+.ll-pop-x { width: 40px; height: 40px; margin: -8px -8px 0 0; border: 0; background: transparent; color: #4a515b; display: grid; place-items: center; cursor: pointer; }
+.ll-pop ul { list-style: none; margin: 0; padding: 0 0 6px; border-bottom: 1px solid #eaecf0; }
+.ll-pop li { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 6px 0; }
+.ll-pop li > b { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
+.ll-step { display: inline-flex; align-items: center; background: #eef0f4; border-radius: 999px; height: 40px; }
+.ll-step button { width: 44px; height: 40px; border: 0; background: transparent; color: #12233a; font: inherit; font-size: 22px; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.ll-step button:disabled { color: #c3c8cf; cursor: default; }
+.ll-step em { min-width: 28px; text-align: center; font-style: normal; font-size: 19px; font-weight: 700; }
+.ll-pop-sum { display: flex; align-items: center; gap: 8px; padding: 18px 0 18px; }
+.ll-pop-sum span { font-size: 18px; font-weight: 600; }
+.ll-pop-sum i { font-style: normal; font-size: 14px; font-weight: 600; color: #14775f; background: #e3f5ef; border-radius: 999px; padding: 4px 10px; }
+.ll-pop-sum b { margin-left: auto; font-size: 26px; font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; }
+.ll-pop-sum b small { font-size: 0.8em; font-weight: 800; }
+.ll-pop-ok { width: 100%; height: 52px; border: 0; border-radius: 14px; background: #1b2a44; color: #fff; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+.ll-pop-ok:disabled { background: #c3c8cf; cursor: default; }

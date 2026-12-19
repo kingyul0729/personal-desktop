@@ -21,3 +21,6 @@ export const liveAdd = (sizes: number[], cur: number) => (sizes.length >= LIVE_M
 export const liveRemove = (sizes: number[]) => (sizes.length <= 1 ? sizes : sizes.slice(0, -1));
 // 흑자 하나를 누르면 다음 크기로(마지막 다음은 처음)
 export const liveCycle = (sizes: number[], i: number, count: number) => sizes.map((s, k) => (k === i ? (s + 1) % Math.max(1, count) : s));
+// 흑자 크기 및 개수 창(2026-12-19 사용자): 크기별 개수 ↔ 흑자 목록(작은 크기부터)
+export const liveCounts = (sizes: number[], count: number) => Array.from({ length: count }, (_, k) => sizes.filter(s => s === k).length);
+export const liveFromCounts = (counts: number[]) => counts.flatMap((c, k) => Array.from({ length: c }, () => k));
