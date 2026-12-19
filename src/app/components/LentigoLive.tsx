@@ -26,9 +26,11 @@ export function LentigoLive({ sizes, right, rightName, state, onState }: { sizes
     setTag(i); window.clearTimeout(t.current); t.current = window.setTimeout(() => setTag(-1), 1600);
   };
   return <div className="ll-layer">
-    <div className="ll-cover ll-price" style={box(900, 470, 1420, 597)}>
-      {calc.final == null ? <b className="ll-nego">원장님 협의</b> : <b>{man(calc.final)}<small>만원</small></b>}
-      {calc.rate ? <i>{Math.round(calc.rate * 100)}% 할인</i> : null}
+    <div className="ll-cover ll-price" style={box(760, 470, 1560, 597)}>
+      <span className="ll-pricebox">
+        {calc.final == null ? <b className="ll-nego">원장님 협의</b> : <b>{man(calc.final)}<small>만원</small></b>}
+        {calc.rate ? <i>{Math.round(calc.rate * 100)}% 할인</i> : null}
+      </span>
     </div>
     {SPOTS.slice(0, state.sizes.length).map(([x, y], i) => <button key={i} type="button" className={`ll-spot${i === 0 ? ' is-base' : ''}`} aria-label={`흑자 ${i + 1} ${list[i]?.size ?? ''}`}
       style={box(x - R, y - R, x + R, y + R)} onClick={() => tap(i)}>
@@ -39,7 +41,7 @@ export function LentigoLive({ sizes, right, rightName, state, onState }: { sizes
       <span><i />흑자 {state.sizes.length}부위</span>
       <button type="button" aria-label="흑자 더하기" disabled={state.sizes.length >= LIVE_MAX} onClick={() => onState({ ...state, sizes: liveAdd(state.sizes, state.cur) })}>+</button>
     </div>
-    <div className="ll-cover ll-diff" style={box(1500, 1826, 2930, 1992)}>
+    <div className="ll-cover ll-diff" style={box(60, 1826, 2920, 1992)}>
       {diff.kind === 'left' && <small>{rightName} 쪽이 더 저렴</small>}
       <b>비용 차이</b>
       <b>{diff.kind === 'nego' ? '원장님 협의' : diff.kind === 'same' ? '동일 금액' : `${man(diff.won)}만원`}</b>
