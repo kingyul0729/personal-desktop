@@ -576,6 +576,23 @@ function useHold(onHold?: () => void) {
   };
 }
 // 비용 비교 페이지(2026-12-19 사용자 '프로그램 비교로 바로 안 넘어가게, 다른 개념이니 개별 페이지'): 가격표 위를 통째로 덮는 따로 된 화면 — 위 줄 '‹ 가격표' · '비용 비교', 안은 고른 조합의 비교(탭 고르기 없음), 닫으면(‹ · Esc) 보던 가격표 그대로(꽉 찬 화면이었으면 꽉 찬 화면)
+/** 2026-12-19 사용자 '모든 페이지 이미지와 동일한 바탕색으로': 그림 가장자리 색의 평균 — 남는 자리를 그 색으로. */
+export function edgeColor(im: HTMLImageElement): string | null {
+  try {
+    const w = 64, h = Math.max(8, Math.round(64 * im.naturalHeight / im.naturalWidth));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); if (!g) return null;
+    g.drawImage(im, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data;
+    let r = 0, gg = 0, b = 0, n = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (x > 1 && x < w - 2 && y > 1 && y < h - 2) continue;
+      const i = (y * w + x) * 4; r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++;
+    }
+    return n ? `rgb(${Math.round(r / n)}, ${Math.round(gg / n)}, ${Math.round(b / n)})` : null;
+  } catch { return null; }
+}
+
 function CostPage({ start, pics, tall, onClose }: { start: CompareStart; pics: { label: string; image: PriceImage }[]; tall: boolean; onClose: () => void }) {
   const [k, setK] = useState(0), pic = pics[Math.min(k, pics.length - 1)];
   useEffect(() => { const on = (e: KeyboardEvent) => { if (!document.querySelector('.pc-pop, .pp-pop, .lf-pop, [role="dialog"]:not(.pb-costpage):not(.pb-full)')) {
@@ -595,6 +612,16 @@ function CostPage({ start, pics, tall, onClose }: { start: CompareStart; pics: {
   const [progs, setProgs] = useState<ProgramData | null>(null);
   const [live, setLive] = useState<LiveState>(LIVE_START);
   const [ratio, setRatio] = useState(2980 / 2108);
+  const [edge, setEdge] = useState<string | null>(null);
+  useEffect(() => {
+    // 2026-12-19 사용자 '전체 채워달라고': 시계 줄·홈 표시줄 자리까지 그림 바탕색으로(열려 있는 동안만)
+    if (!edge) return;
+    const html = document.documentElement, body = document.body;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    const was = { h: html.style.background, b: body.style.background, m: meta?.getAttribute('content') ?? null };
+    html.style.background = edge; body.style.background = edge; meta?.setAttribute('content', edge);
+    return () => { html.style.background = was.h; body.style.background = was.b; if (meta && was.m != null) meta.setAttribute('content', was.m); };
+  }, [edge]);
   useEffect(() => { if (lentigoPic) loadPrograms().then(setProgs, () => setProgs(null)); }, [lentigoPic]);
   const liveOf = (name: string) => {
     if (!progs || !/흑자 집중 치료/.test(name)) return null;
@@ -606,13 +633,13 @@ function CostPage({ start, pics, tall, onClose }: { start: CompareStart; pics: {
     return sizes.length && right != null && m ? { sizes, right, rightName: m.label } : null;
   };
   const lv = pic ? liveOf(pic.image.name) : null;
-  if (pic) return createPortal(<div className="pb-costpage is-pic" role="dialog" aria-label="비용 비교"
+  if (pic) return createPortal(<div className="pb-costpage is-pic" role="dialog" aria-label="비용 비교" style={edge ? { background: edge } : undefined}
     onPointerDown={e => { at.current = { x: e.clientX, y: e.clientY }; }}
     onPointerUp={e => { const a = at.current; at.current = null; if (!a || pics.length < 2 || (e.target as HTMLElement).closest('button')) return; const mx = e.clientX - a.x, my = e.clientY - a.y;
       if (Math.abs(mx) > 50 && Math.abs(mx) > Math.abs(my) * 1.3) step(mx < 0 ? 1 : -1); else if (Math.abs(mx) < 10 && Math.abs(my) < 10) step(1); }}>
     <div className="pb-cost-stage" style={{ '--r': ratio } as CSSProperties}>
       <img key={pic.image.id + String(tall)} src={sideOf(pic.image, tall)} alt={pic.label || pic.image.name} draggable={false} onContextMenu={e => e.preventDefault()}
-        onLoad={e => { const im = e.currentTarget; if (im.naturalWidth) setRatio(im.naturalWidth / im.naturalHeight); }} />
+        onLoad={e => { const im = e.currentTarget; if (im.naturalWidth) { setRatio(im.naturalWidth / im.naturalHeight); setEdge(edgeColor(im)); } }} />
       {lv && <LentigoLive sizes={lv.sizes} right={lv.right} rightName={lv.rightName} state={live} onState={setLive} />}
     </div>
     <div className="pb-costpage-bar">{pics.length > 1 && <span>{k + 1} / {pics.length}</span>}<button type="button" aria-label="닫기" onClick={onClose}><X size={22} strokeWidth={1.6} /></button></div>
