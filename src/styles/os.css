@@ -1691,9 +1691,7 @@ a:hover > .download-mark .download-arrow, a:focus-visible > .download-mark .down
 .sf-wrap .sf-seg button { height: 36px; padding: 0 18px; }
 .sf-wrap .sf-seg button[aria-selected="true"] { background: var(--sage-bg); color: var(--sage-ink); font-weight: 600; }
 .sf-wrap .sf-btn { border-color: #dbdde1; border-radius: 9px; }
-.sf-wrap .sf-btn.is-primary { background: var(--sage); border-color: var(--sage); color: #fff; }
 .sf-wrap .sf-btn.is-primary:hover { background: var(--sage-ink); }
-.sf-wrap .sf-pills button[aria-pressed="true"] { background: var(--sage-bg); border-color: var(--sage-line); color: var(--sage-ink); font-weight: 600; }
 
 /* 섹션 = 흰 카드 */
 .sf-wrap .iv-sec, .iv-block { background: #fff; border: 1px solid #e1e4eb; border-radius: 16px; padding: 24px 26px; gap: 16px; }
@@ -2191,7 +2189,6 @@ input[type="date"]::-webkit-date-and-time-value, input[type="month"]::-webkit-da
 .iv-icon-btn.is-danger:hover { background: #fbeceb; color: #c2504a; }
 .iv-icon-btn.is-empty { pointer-events: none; }
 @media (pointer: coarse) { .iv-icon-btn { width: 40px; height: 40px; } .iv-txlog .c-act { width: 100px; } }
-.sf-month button svg { display: block; }
 
 @container sfw (max-width: 900px) {
   .sf-wrap .iv-txlog thead th, .sf-wrap .iv-txlog tbody td { padding-left: 10px; padding-right: 10px; }
@@ -2572,7 +2569,6 @@ button.iv-pinv { cursor: zoom-in; }
 .sf-wrap :is(.iv-recv-list li, .iv-recv-keep, .iv-recv-extra) > .iv-photo-pick { order: 2; grid-column: 1; justify-self: start; }
 .sf-wrap :is(.iv-recv-list li, .iv-recv-keep, .iv-recv-extra) > .iv-recv-acts { order: 3; grid-column: 2; justify-self: end; align-self: end; }
 .sf-wrap .iv-recv-keep > .iv-recv-acts { grid-column: 1 / -1; }
-.sf-wrap .iv-recv-keep > .sf-input { grid-column: 1; }
 .sf-wrap .iv-recv-extra:not(:has(.iv-photo-pick)) > .iv-recv-acts { grid-column: 1 / -1; }
 .sf-wrap .iv-recv-what { display: flex; flex-direction: column; gap: 4px; }
 .sf-wrap .iv-recv-what b { font-size: 15px; font-weight: 700; color: var(--ui-ink, #292f3a); }
@@ -3427,7 +3423,6 @@ button.iv-pinv { cursor: zoom-in; }
 .pcz-card .pcz-pick { align-self: center; }
 .pcz-price { justify-self: stretch; }
 .pcz-feat { align-self: start; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.pcz-feat:empty { display: none; }
 .pcz-tag, .is-a .pcz-tag, .is-b .pcz-tag { background: #e6e9ee; color: #1b1f27; padding: 4px 14px; font-size: 14px; }
 .pcz-row > span.is-d { background: #eff1f5; color: #292f3a; font-weight: 700; }
 .pcz-sub { margin: 14px 0 0; padding: 10px 0 8px; border-top: 1px solid #edeff3; font-size: 15px; font-weight: 700; color: #1b1f27; }
@@ -3508,13 +3503,11 @@ button.iv-pinv { cursor: zoom-in; }
 .pct col.pct-n { width: 27%; }
 .pct th, .pct td { border-right: 1px solid #e1e4eb; border-bottom: 1px solid #e1e4eb; padding: 12px 8px; text-align: center; vertical-align: middle; word-break: keep-all; }
 .pct tr > :last-child { border-right: 0; }
-.pct tbody tr:last-child > * { border-bottom: 0; }
 .pct thead th { background: #eceef2; font-size: 17px; font-weight: 700; color: #292f3a; border-bottom-color: #dbdde1; }
 .pct thead th.is-a { color: #1b1f27; } .pct thead th.is-b { color: #86603e; }
 .pct tbody th { font-size: 18px; font-weight: 400; color: #292f3a; line-height: 1.4; }
 .pct td { font-size: 19px; color: #292f3a; line-height: 1.3; }
 .pct td b { display: block; font-weight: 400; }
-.pct td.is-d b { font-weight: 800; }
 .pct td small { display: block; margin-top: 2px; font-size: 14px; font-weight: 600; color: #1b1f27; }
 .pct td.is-empty { color: #7D838B; font-size: 15px; }
 @container pb (max-width: 520px) {
@@ -3556,7 +3549,6 @@ button.iv-pinv { cursor: zoom-in; }
 .pcz-desc2 > .is-a h5, .pcz-desc2 > .is-b h5 { color: #1e222a; }
 /* 같은 날 아침 사용자: 다른 줄은 굵게 + 줄 전체 아주 연한 바탕, 머리 줄은 세 칸 모두 '시술 항목'과 같은 아주 연한 회색 */
 .pct thead th, .pct thead th.is-a, .pct thead th.is-b { background: #f7f8f9; color: #1e222a; }
-.pct tbody tr.is-d > * { background: #f2f3f6; }
 /* 같은 날 사용자 '연한 그레이니까 같이 보인다': 다른 줄 바탕은 회색 머리 줄과 구분되게 아주 연한 노랑(형광펜 느낌) */
 .pct tbody tr.is-d > * { background: #fff8e1; }
 /* 같은 날 사용자 '색이 또 많아져, 시술 항목 줄은 흰색, 다른 것만 다른 색': 머리 줄 흰 바탕(아래 선만 조금 진하게), 다른 줄만 아주 연한 회색 */
@@ -3702,7 +3694,6 @@ button.iv-pinv { cursor: zoom-in; }
 .pcz-boost select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
 
 /* 이벤트 비교 카드 정돈(2026-11-29 사용자 시안 '답답·지저분'): 왼쪽 정렬, 고르는 것은 위에 차례로, 얇은 선 아래 가격만 — 두 카드 가격 높이 같게, 카드 바탕 거의 흰색, 강조색은 고른 버튼에만 */
-.pcz-evx .pcz-two { grid-template-rows: none; align-items: stretch; }
 .pcz-evx .pcz-card, .pcz-evx .pcz-card.is-a, .pcz-evx .pcz-card.is-b { grid-row: auto; display: flex; flex-direction: column; align-items: stretch; gap: 14px; text-align: left; padding: 20px 22px; background: #fff; border: 1px solid #e3e6ed; border-radius: 16px; }
 .pcz-evx .pcz-namebox { justify-items: start; align-self: stretch; gap: 4px; }
 .pcz-evx .pcz-pick b { text-align: left; }
@@ -4471,7 +4462,6 @@ body.is-pb-shield .pb-shield { display: block; position: fixed; inset: 0; z-inde
 .pb-tp-opts button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto 22px; align-items: center; gap: 14px; padding: 16px 6px; border: 0; border-bottom: 1px solid #eef0f2; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .pb-tp-opts button:disabled { cursor: default; opacity: .5; }
 .pb-tp-opts .pb-tp-name b { font-size: 18px; }
-.pb-tp-opts .pb-tp-name small { font-size: 15px; }
 .pb-tp-optp { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .pb-tp-optp small { font-size: 14px; color: #7d838b; }
 .pb-tp-optp .pb-tp-won b { font-size: 21px; }
@@ -4838,3 +4828,18 @@ body:has(.pb-costpage) .mac-alert-back { z-index: 1000020; }
 .pb-pay.is-lean .pb-pay-final { margin-top: 8px; padding: 14px 22px; }
 .pb-pay.is-lean .pb-pay-final .pb-tp-won.is-big b { font-size: 40px; }
 .pb-pay.is-lean .pb-pay-line + .pb-pay-line { border-top: 1px solid #e6e8eb; }
+
+/* 가격표 위 줄 겹침 고침(2026-12-22 사용자 '겹치는 게 있으면 수정') — 아이패드 세로·휴대폰처럼 내용 폭이 좁으면 카테고리 탭이
+   [한 장][프로그램 비교][순서지] 버튼 밑으로 파고들어 잘렸음 → 탭은 버튼 아래 자기 줄(전체 폭), 버튼들은 위 줄 오른쪽. 아이패드 가로는 그대로 한 줄. */
+@container pb (max-width: 900px) {
+  .pb-top { flex-wrap: wrap; row-gap: 0; }
+  .pb-top h2 { margin-right: auto; }
+  .pb-top > .pb-tabs { order: 20; flex: 1 0 100%; }
+  .pb-top > .pb-spacer { display: none; }
+  .pb-top > .pb-menu + .pb-spacer + * , .pb-top > h2 + .pb-spacer + * { margin-left: auto; }
+}
+@container pb (max-width: 560px) {
+  .pb-top { padding: 8px 12px 0; column-gap: 4px; }
+  .app-finder.is-drawer .pb-top > .pb-menu { margin-right: auto; }
+  .pb-modes button { padding: 0 10px; }
+}

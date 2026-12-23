@@ -186,8 +186,10 @@ export function yoyLabel(year: number, p: YoyPlan): [string, string] {
 // rep[i] = 그 달 월말 보고의 사용량(그 달을 못 받았으면 null, 아직 안 온 달도 null) · days[i] = 그 달 영업일(못 받았거나 안 온 달 null)
 // rec = 사용 기록에서 바로 센 값(/year-use — 연간 합과 달별 합). 연간 사용량은 rec가 있으면 rec(한 곳에서 센 값), 월별 합계와 다르면 mismatch.
 // 하루 평균 분모 = 처음 쓴 달부터 마지막 집계 달까지의 영업일 합 — 그 사이 안 쓴 달도 넣음(예전엔 쓴 달만 넣어 크게 나왔음).
-export type ItemYearUse = { used: number; repSum: number; mismatch: boolean; badMonths: number[]; days: number | null; perDay: number | null };
-export function yearItemUse(rep: (number | null)[], days: (number | null)[], rec: { used: number; months?: number[] } | null): ItemYearUse {
+// 2026-12-23 사용자 '실제 재고 기록 기간과 진료일 수 기준': 서버가 준 진료일(clinic_days = 품목 기록 시작일 ~ 마지막 재고조사일, 빨간 날·병원휴무 뺌)이
+// 있으면 그것이 분모 — 영업일(피부관리 인원을 적은 날)은 예전 앱 자료가 사진으로 받은 날뿐이라 분모가 작아져 평균이 크게 나왔음. raw = 반올림 전 평균.
+export type ItemYearUse = { used: number; repSum: number; mismatch: boolean; badMonths: number[]; days: number | null; perDay: number | null; raw: number | null };
+export function yearItemUse(rep: (number | null)[], days: (number | null)[], rec: { used: number; months?: number[]; clinic_days?: number | null } | null): ItemYearUse {
   const r1 = (v: number) => Math.round(v * 1000) / 1000;
   const repSum = r1(rep.reduce<number>((a, v) => a + (v || 0), 0));
   const badMonths: number[] = [];
@@ -199,5 +201,28 @@ export function yearItemUse(rep: (number | null)[], days: (number | null)[], rec
   for (let i = 0; i < 12; i++) { if (first < 0 && per(i) > 0) first = i; if (days[i] != null) last = i; }
   let d: number | null = null;
   if (first >= 0 && last >= first) for (let i = first; i <= last; i++) if (days[i] != null) d = (d || 0) + (days[i] as number);
-  return { used, repSum, mismatch, badMonths, days: d, perDay: perDay(used, d) };
+  if (rec?.clinic_days) d = rec.clinic_days;
+  return { used, repSum, mismatch, badMonths, days: d, perDay: perDay(used, d), raw: d ? used / d : null };
+}
+
+// 재고 앱 숫자 표시 기준(2026-12-23 사용자): 장·개·박스처럼 세는 단위는 정수로 반올림, 하루 평균이 1개 미만이면 사용 주기('N일에 1장'),
+// kg·g·ml·l는 소수점 유지(평균은 한 자리), 계산은 반올림 전 값 그대로 — 화면 글자만 바꿈
+const COUNT_UNIT: Record<string, string> = { sheet: '장', 장: '장', ea: '개', 개: '개', pcs: '개', box: '박스', 박스: '박스', set: '세트', 세트: '세트', 봉: '봉', bottle: '병', 병: '병' };
+export const isCountUnit = (unit: string | null | undefined) => !!unit && (unit.trim().toLowerCase() in COUNT_UNIT || unit.trim() in COUNT_UNIT);
+const countWord = (unit: string) => COUNT_UNIT[unit.trim().toLowerCase()] || COUNT_UNIT[unit.trim()] || unit;
+/** 수량 표시: 세는 단위는 정수, 그 밖은 소수 둘째 자리까지 */
+export function qtyText(v: number | null | undefined, unit: string | null | undefined): string {
+  if (v == null) return '—';
+  if (isCountUnit(unit)) return Math.round(v).toLocaleString('ko-KR');
+  return (Math.round(v * 100) / 100).toLocaleString('ko-KR');
+}
+/** 하루 평균 표시: raw = 반올림 전 평균(사용량 ÷ 날 수) */
+export function perDayText(raw: number | null | undefined, unit: string | null | undefined): string {
+  if (raw == null || !isFinite(raw)) return '—';
+  if (raw === 0) return '0';
+  if (isCountUnit(unit)) {
+    if (raw < 1) return `${Math.max(1, Math.round(1 / raw))}일에 1${countWord(unit!)}`;
+    return Math.round(raw).toLocaleString('ko-KR');
+  }
+  return (Math.round(raw * 10) / 10).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }

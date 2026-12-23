@@ -128,7 +128,7 @@ test('user 12-13: 연말 ⑤ 연간 사용량 = 사용 기록 직접 합 · 월�
   const months = Array.from({ length: 12 }, (_, i) => ({ ...rep(`2026-${String(i + 1).padStart(2, '0')}`, 0), open_days: 20, usage: i === 9 ? u(100) : i === 11 ? u(60) : [] }));
   const ok = text(ui.year(months, null, null, '2026-12-31', [{ id: 7, opening: 0, in_qty: 300, used: 160, has_before: true, months: [0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 60], rows: 30, flags: [] }]));
   const five = ok.split('연간 재고·사용량')[1];
-  assert.match(five, /시트팩 ea 160 2.7/); // 160 ÷ (10~12월 60일) — 예전엔 쓴 달 40일로 4
+  assert.match(five, /시트팩 ea 160 3/); // 160 ÷ (10~12월 60일) = 2.67 → 개 단위라 정수(2026-12-23 사용자 표시 기준) — 예전엔 쓴 달 40일로 4
   assert.doesNotMatch(five, /집계 확인 필요|달별 사용량/); // 이상 없으면 검증 줄도 안 보임
   const bad = text(ui.year(months, null, null, '2026-12-31', [{ id: 7, opening: 0, in_qty: 300, used: 170, has_before: true, months: [0, 0, 0, 0, 0, 0, 0, 0, 0, 110, 0, 60], rows: 31,
     flags: [{ kind: 'dup', date: '2026-10-05', qty: 20, n: 2, daily: true }] }]));

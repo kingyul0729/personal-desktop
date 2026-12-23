@@ -1349,3 +1349,17 @@ test('user 12-15: unitfix2 — 모델링팩 봉→kg, 리라신 개→ea + ml로
   await call({ ...e, INV_DB: d1(e.inv) }, '/state');
   assert.equal(e.inv.prepare(`SELECT qty FROM inv_tx WHERE item_id = ? AND kind = 'in'`).get(li.id).qty, 9); // 두 번 안 함
 });
+
+test('user 12-23: /year-use 하루 평균 분모 = 품목 기록 시작일 ~ 마지막 재고조사일의 진료일(일요일·공휴일·병원휴무 제외)', async () => {
+  const e = env(); await call(e, '/state');
+  const ins = (date, kind, qty, h) => e.inv.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, hospital_delta, vendor_delta, created_at) VALUES ('${date}', '${kind}', 1005, ${qty}, ${h}, 0, 1)`).run();
+  ins('2026-06-01', 'in', 50, 50); ins('2026-06-05', 'out', 10, -10);
+  e.inv.prepare(`UPDATE inv_items SET hospital_stock = 40 WHERE id = 1005`).run();
+  e.inv.prepare(`INSERT INTO inv_daily (date, patients) VALUES ('2026-06-13', 5)`).run(); // 마지막 재고조사일
+  e.inv.prepare(`INSERT INTO staff_day_status (work_date, status) VALUES ('2026-06-10', 'clinic_off')`).run();
+  const d = (await call(e, '/year-use?year=2026&to=2026-12-23')).data;
+  const it = d.items.find(x => x.id === 1005);
+  assert.equal(d.rec_to, '2026-06-13');
+  assert.equal(it.rec_from, '2026-06-01');
+  assert.equal(it.clinic_days, 9); // 6/1~6/13 13일 − 일요일 6/7 − 선거일 6/3 − 현충일 6/6 − 병원휴무 6/10
+});

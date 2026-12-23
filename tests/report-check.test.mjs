@@ -111,3 +111,18 @@ test('user 12-12 밤 전년도 비교 v2: 등록된 합계 기간 + 그 밖 상�
   assert.equal(yoyTotal(noSum, full(2025, 10, 0), cur, { month: '2025-12', general: 4, prepaid: 0, total: 4 }).prev, 10 * 11 + 4);
   assert.equal(yoyTotal(yoyPlan(full(2025, 0, 0).map((m, i) => (i === 3 ? { ...m, prepaid: 5, total: 0 } : m)), null, cur, null), full(2025, 0, 0), cur, null).rate, null); // 전년도 0원 → 증감률 —
 });
+
+test('user 12-23: 재고 숫자 표시 — 장·개·박스 정수, 하루 1개 미만은 사용 주기, kg·ml 소수 유지, 하루 평균 분모는 진료일', async () => {
+  const { qtyText, perDayText, yearItemUse } = await import('../src/app/reportCheck.ts');
+  assert.equal(qtyText(9.98, 'ea'), '10'); assert.equal(qtyText(446, 'sheet'), '446'); assert.equal(qtyText(1.25, 'kg'), '1.25');
+  assert.equal(perDayText(446 / 140, 'sheet'), '3');          // 3.19장 → 3
+  assert.equal(perDayText(33 / 140, 'sheet'), '4일에 1장');   // 0.24장 → 4.2일에 1장
+  assert.equal(perDayText(69 / 140, 'sheet'), '2일에 1장');
+  assert.equal(perDayText(9.98 / 140, 'ea'), '14일에 1개');
+  assert.equal(perDayText(142 / 140, 'kg'), '1.0'); assert.equal(perDayText(0.35, 'kg'), '0.4');
+  assert.equal(perDayText(0, 'sheet'), '0'); assert.equal(perDayText(null, 'sheet'), '—');
+  const y = yearItemUse([null, null, null, null, null, 100, 100, 100, 46, 50, 25, 25], [null, null, null, null, null, 10, 10, 10, 10, 10, 10, 10], { used: 446, clinic_days: 140 });
+  assert.equal(y.days, 140); assert.equal(y.raw, 446 / 140);     // 반올림 전 값 그대로
+  const old = yearItemUse([null, null, null, null, null, 100, 100, 100, 46, 50, 25, 25], [null, null, null, null, null, 10, 10, 10, 10, 10, 10, 10], { used: 446 });
+  assert.equal(old.days, 70);                                       // 서버가 진료일을 안 주면 예전 방식
+});

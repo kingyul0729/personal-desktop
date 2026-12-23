@@ -951,8 +951,16 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
           (SELECT coalesce(sum(t.hospital_delta), 0) FROM inv_tx t WHERE t.item_id = i.id AND t.deleted_at IS NULL AND t.date >= ?) AS since_start,
           (SELECT coalesce(sum(t.hospital_delta), 0) FROM inv_tx t WHERE t.item_id = i.id AND t.deleted_at IS NULL AND t.kind IN ('in','prepaid_in') AND t.date BETWEEN ? AND ?) AS in_qty,
           (SELECT coalesce(sum(t.qty), 0) FROM inv_tx t WHERE t.item_id = i.id AND t.deleted_at IS NULL AND t.kind = 'out' AND t.date BETWEEN ? AND ?) AS used,
-          (SELECT count(*) FROM inv_tx t WHERE t.item_id = i.id AND t.deleted_at IS NULL AND t.date < ?) AS before_n
-        FROM inv_items i WHERE i.daily_mode IS NOT NULL AND (i.price IS NULL OR i.price <> 0)`, from, from, to, from, to, from);
+          (SELECT count(*) FROM inv_tx t WHERE t.item_id = i.id AND t.deleted_at IS NULL AND t.date < ?) AS before_n,
+          (SELECT min(t.date) FROM inv_tx t WHERE t.item_id = i.id AND t.deleted_at IS NULL AND t.date BETWEEN ? AND ?) AS first_date
+        FROM inv_items i WHERE i.daily_mode IS NOT NULL AND (i.price IS NULL OR i.price <> 0)`, from, from, to, from, to, from, from, to);
+      // 하루 평균 분모(2026-12-23 사용자 '실제 재고 기록 기간과 진료일 수 기준'): 품목의 기록 시작일(그 해 이전 기록이 있으면 1/1)부터
+      // 마지막 재고조사일(일일재고 마지막 날, 없으면 기준일)까지의 진료일 = 빨간 날(일요일·공휴일)과 병원휴무(staff_day_status clinic_off)를 뺀 날
+      const lastDaily = (await one(db, `SELECT max(date) AS d FROM inv_daily WHERE date BETWEEN ? AND ?`, from, to))?.d || null;
+      const recTo = lastDaily || to;
+      let offSet = new Set();
+      try { offSet = new Set((await all(db, `SELECT work_date FROM staff_day_status WHERE status = 'clinic_off' AND work_date BETWEEN ? AND ?`, from, recTo)).map(r => r.work_date)); } catch { /* 표가 없으면 빨간 날만 */ }
+      const clinicDays = (a, z) => { let n = 0; for (let d = new Date(`${a}T00:00:00Z`); d.toISOString().slice(0, 10) <= z; d.setUTCDate(d.getUTCDate() + 1)) { const k = d.toISOString().slice(0, 10); if (!isRedDay(k) && !offSet.has(k)) n++; } return n; };
       // 사용량 검증(2026-12-13 사용자): 그 해 사용 기록을 한 줄씩 다시 읽어 달별 합계·중복·단위·기간 의심 줄(읽기만) + 집계에서 빠진 출고 건수
       const outs = await all(db, `SELECT t.item_id, t.date, t.daily_date, t.qty, t.hospital_delta, t.memo FROM inv_tx t JOIN inv_items i ON i.id = t.item_id
         WHERE t.deleted_at IS NULL AND t.kind = 'out' AND t.date BETWEEN ? AND ? AND i.daily_mode IS NOT NULL AND (i.price IS NULL OR i.price <> 0)`, from, to);
@@ -960,7 +968,10 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
       const ex = await one(db, `SELECT sum(CASE WHEN i.daily_mode IS NULL THEN 1 ELSE 0 END) AS nondaily, sum(CASE WHEN i.daily_mode IS NOT NULL AND i.price = 0 THEN 1 ELSE 0 END) AS sample
         FROM inv_tx t JOIN inv_items i ON i.id = t.item_id WHERE t.deleted_at IS NULL AND t.kind = 'out' AND t.date BETWEEN ? AND ?`, from, to);
       return json({ year, to, excluded: { nondaily: ex?.nondaily || 0, sample: ex?.sample || 0 },
-        items: rows.map(r => { const c = chk.get(r.id); return { id: r.id, opening: round(r.hospital_stock - r.since_start), in_qty: round(r.in_qty), used: round(r.used), has_before: r.before_n > 0,
+        rec_to: recTo,
+        items: rows.map(r => { const c = chk.get(r.id); const recFrom = r.before_n > 0 ? from : r.first_date;
+          const days = recFrom && recFrom <= recTo ? clinicDays(recFrom, recTo) : null;
+          return { id: r.id, opening: round(r.hospital_stock - r.since_start), in_qty: round(r.in_qty), used: round(r.used), has_before: r.before_n > 0, rec_from: recFrom || null, clinic_days: days,
           months: c ? c.months : Array(12).fill(0), rows: c ? c.rows : 0, flags: c ? c.flags : [] }; }) });
     }
     if (m === 'GET' && path === '/report-year') {
