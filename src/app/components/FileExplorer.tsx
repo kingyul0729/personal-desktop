@@ -17,6 +17,7 @@ import { LentigoLive, LIVE_START, type LiveState } from './LentigoLive';
 import { reOk, payCalc, hairPkg, type PayRate, buildCatalog, cartTotals, groupCatalog, groupSingle, itemBase, itemBases, itemFromSpot, itemPrice, matchGroup, PROGRAM_CATS, SINGLE_CATS, type CartItem, type CartTab } from '../tierCart';
 import { imagePdf, isHomeScreenApp, sharePdf } from '../reportPdf';
 import { manwon, tierExcluded } from '../eventCompare';
+import { priceGaps } from '../priceGaps';
 
 // 가격표(2026-11-21 사용자가 다른 앱 화면으로 지정 — 폴더·썸네일을 눌러 여는 방식 대신 '탭에서 바로 넘겨 보기'):
 // 맨 위 카테고리 탭(이름 + 장수) → 고른 탭의 가격표가 화면 가득, 좌우로 밀거나 ‹ › 로 넘김, 아래 점 + 'N / M'.
@@ -89,12 +90,27 @@ const weeksFor = (all: PriceImage[], cat: string) => cat ? all.filter(i => i.nam
 // 인쇄 창 단축키는 막음, 그림 길게 누르기·오른쪽 클릭·끌어 놓기 저장 없음(CSS·contextmenu), 인쇄하면 가격표 그림은 빈칸(순서지 프린트만 예외)
 const GUARD = '.price-board, .pb-full, .pb-pics, .pb-weeks-back, .pb-print-root';
 const priceShown = () => !!document.querySelector('.pb-full, .pb-pics, .pb-weeks-back') || !!(document.querySelector('.price-board') as HTMLElement | null)?.offsetParent;
+// 2026-12-24 사용자 '화면 분할로 차트와 같이 띄워': 아이패드는 화면 분할·슬라이드 오버에서 차트 쪽을 누르기만 해도 창이 벗어난 것(blur)으로 잡혀
+// 가격표가 하얗게 됐음 → 터치 기기는 창 벗어남으로는 가리지 않고(화면이 실제로 숨겨질 때만), 돌아올 때 창 선택(focus)도 기다리지 않음. 컴퓨터는 그대로.
+const splitDevice = () => typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1 && !/Windows/.test(navigator.userAgent);
+function PriceCheck({ sheets, programs }: { sheets: SpotSheet[]; programs: { category: string; name: string; price: number | null }[] }) {
+  const r = useMemo(() => priceGaps(sheets, programs), [sheets, programs]);
+  if (!sheets.length || !programs.length) return null;
+  const doc = (d: string) => (d === 'main' ? ' (대표 원장님)' : d === 'sub' ? ' (부원장님)' : '');
+  return <details className={`pb-check${r.gaps.length ? ' is-gap' : ''}`}>
+    <summary>가격 점검<b>{r.gaps.length ? `다른 금액 ${r.gaps.length}곳` : '다른 금액 없음'}</b><small>같은 이름 {r.compared}곳</small></summary>
+    {r.gaps.length > 0 && <table><thead><tr><th>탭 · 이름</th><th>가격표</th><th>프로그램 비교</th></tr></thead>
+      <tbody>{r.gaps.map((g, i) => <tr key={i}><td>{g.folder} · {g.label}{doc(g.doc)}</td><td>{manwon(g.sheetPrice)}</td><td>{g.programPrices.map(manwon).join(' · ')}</td></tr>)}</tbody></table>}
+  </details>;
+}
 function useCaptureShield() {
   useEffect(() => {
     let timer = 0;
+    const tablet = splitDevice();
     const set = (on: boolean) => document.body.classList.toggle('is-pb-shield', on);
     const on = () => { if (priceShown()) set(true); };
-    const offSoon = (ms = 0) => { window.clearTimeout(timer); timer = window.setTimeout(() => { if (document.visibilityState === 'visible' && document.hasFocus()) set(false); }, ms); };
+    const blur = () => { if (!tablet) on(); };
+    const offSoon = (ms = 0) => { window.clearTimeout(timer); timer = window.setTimeout(() => { if (document.visibilityState === 'visible' && (tablet || document.hasFocus())) set(false); }, ms); };
     const flash = () => { on(); window.clearTimeout(timer); timer = window.setTimeout(() => offSoon(), 1500); };
     const down = (e: KeyboardEvent) => {
       if (e.key === 'PrintScreen') { flash(); return; }
@@ -106,14 +122,14 @@ function useCaptureShield() {
     const menu = (e: Event) => { if ((e.target as Element | null)?.closest?.(GUARD)) e.preventDefault(); };
     const drag = (e: DragEvent) => { if ((e.target as Element | null)?.closest?.(GUARD)) e.preventDefault(); };
     const focus = () => offSoon(200);
-    window.addEventListener('blur', on); window.addEventListener('focus', focus);
+    window.addEventListener('blur', blur); window.addEventListener('focus', focus);
     window.addEventListener('pagehide', on);
     document.addEventListener('visibilitychange', vis);
     window.addEventListener('keydown', down, true); window.addEventListener('keyup', up, true);
     document.addEventListener('contextmenu', menu, true); document.addEventListener('dragstart', drag, true);
     return () => {
       window.clearTimeout(timer); set(false);
-      window.removeEventListener('blur', on); window.removeEventListener('focus', focus); window.removeEventListener('pagehide', on);
+      window.removeEventListener('blur', blur); window.removeEventListener('focus', focus); window.removeEventListener('pagehide', on);
       document.removeEventListener('visibilitychange', vis);
       window.removeEventListener('keydown', down, true); window.removeEventListener('keyup', up, true);
       document.removeEventListener('contextmenu', menu, true); document.removeEventListener('dragstart', drag, true);
@@ -425,6 +441,7 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
         <button type="button" disabled={pending} onClick={() => pick('application/json,.json', f => void importPrograms(f))}><FolderInput size={14} />프로그램 파일로 넣기</button>
         <button type="button" disabled={pending} onClick={() => setPicsOpen(true)}><Images size={14} />설명 그림</button>
       </div>}
+      <PriceCheck sheets={spotSheets} programs={programs.programs} />
       {ordered.map(image => <div key={image.id} className={`pb-row${drag?.id === image.id ? ' is-drag' : ''}`}>
         <button type="button" className="pb-grip" aria-label={`${image.name} 순서 옮기기`} style={{ touchAction: 'none' }}
           onPointerDown={e => startDrag(e, image, images.indexOf(image))} onPointerMove={e => drag && setDrag({ ...drag, dy: e.clientY - drag.y0 })} onPointerUp={endDrag} onPointerCancel={() => setDrag(null)}><GripVertical size={18} /></button>

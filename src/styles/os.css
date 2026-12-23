@@ -4843,3 +4843,15 @@ body:has(.pb-costpage) .mac-alert-back { z-index: 1000020; }
   .app-finder.is-drawer .pb-top > .pb-menu { margin-right: auto; }
   .pb-modes button { padding: 0 10px; }
 }
+
+/* 가격 점검(2026-12-24 사용자 '6번') — 편집 화면 위, 접힌 한 줄. 다른 금액이 있을 때만 빨간 숫자 */
+.pb-check { margin: 0 0 12px; border: 1px solid #e3e6ea; border-radius: 10px; background: #fff; font-size: 14px; color: #3d434c; }
+.pb-check > summary { display: flex; align-items: baseline; gap: 10px; padding: 10px 14px; cursor: pointer; list-style: none; }
+.pb-check > summary::-webkit-details-marker { display: none; }
+.pb-check > summary b { font-weight: 600; color: #3d434c; }
+.pb-check.is-gap > summary b { color: #d63829; }
+.pb-check > summary small { margin-left: auto; color: #8a9099; font-size: 12.5px; }
+.pb-check table { width: 100%; border-collapse: collapse; }
+.pb-check th, .pb-check td { padding: 8px 14px; border-top: 1px solid #eef0f3; text-align: left; font-size: 13.5px; }
+.pb-check th { color: #8a9099; font-weight: 500; font-size: 12.5px; }
+.pb-check th:not(:first-child), .pb-check td:not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
