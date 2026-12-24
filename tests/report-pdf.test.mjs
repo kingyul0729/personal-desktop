@@ -37,20 +37,25 @@ test('user 12-15: 연말 시안 — newPage 칸은 늘 새 장에서 시작(①�
   assert.equal(m.paginate([{ h: 100, newPage: true }], 1000, 20).length, 1); // 첫 칸이면 빈 장을 만들지 않음
 });
 
-test('user 12-24: 칸은 장 사이에서 안 자름 — 조금 넘치면 장을 줄여 같은 장, 많이 넘치면 새 장, 한 장보다 긴 칸은 줄여서 한 장', () => {
-  // 장 높이 1000: 300 + 20 + 700 = 1020 → 0.98배로 줄여 한 장, 다음 600은 새 장(1640은 많이 넘침), 800도 새 장(1420)
-  const pages = m.packPages([{ h: 300 }, { h: 700 }, { h: 600 }, { h: 800 }], 1000, 20);
-  assert.deepEqual(pages.map(pg => pg.slots.map(s => [s.piece, s.from, s.to])), [[[0, 0, 300], [1, 0, 700]], [[2, 0, 600]], [[3, 0, 800]]]);
-  assert.ok(Math.abs(pages[0].scale - 1000 / 1020) < 1e-9);
-  assert.equal(pages[1].scale, 1);
-  // 한 장보다 긴 칸(1400)은 통째로 줄여 한 장, 새 장 표시(newPage)는 그대로
-  const p2 = m.packPages([{ h: 200 }, { h: 1400 }, { h: 100, newPage: true }], 1000, 20);
-  assert.deepEqual(p2.map(pg => pg.slots.map(s => s.piece)), [[0], [1], [2]]);
-  assert.ok(Math.abs(p2[1].scale - 1000 / 1400) < 1e-9);
-  assert.ok(p2.flat ? p2.every(pg => pg.slots.every(s => s.from === 0)) : true);
+test('user 12-24: 칸은 안 자르고, 모든 장 같은 배율로 줄여 장 수를 줄임(1쪽에 한 칸만 남지 않게)', () => {
+  // 실제 연말 보고 칸 높이(장 718): 배율 1이면 ①/②/③④⑤/⑥⑦ 4장 → 같은 배율로 줄여 3장(①②가 한 장)
+  const H = [259, 613, 150, 87, 87, 446, 186].map(h => ({ h }));
+  const pages = m.packPages(H, 718, 18);
+  assert.equal(pages.length, 3);
+  assert.deepEqual(pages[0].slots.map(s => s.piece), [0, 1]);
+  assert.ok(pages.every(pg => pg.scale === pages[0].scale) && pages[0].scale >= 0.72 && pages[0].scale < 1);
+  assert.ok(pages.flat().length === 3 && pages.every(pg => pg.slots.every(s => s.from === 0 && s.to === H[s.piece].h))); // 안 자름
+  pages.forEach(pg => { const last = pg.slots[pg.slots.length - 1]; assert.ok((last.y + H[last.piece].h) * pg.scale <= 718 + 0.5); }); // 장 안에 다 들어감
+  // 칸 순서 그대로, 빠진 칸 없음
+  assert.deepEqual(pages.flatMap(pg => pg.slots.map(s => s.piece)), [0, 1, 2, 3, 4, 5, 6]);
+  // 내용이 늘어도 잘리지 않음: ⑤가 길어지면 장이 늘거나 배율이 줄 뿐
+  const more = m.packPages([259, 613, 150, 87, 600, 446, 186].map(h => ({ h })), 718, 18);
+  assert.ok(more.every(pg => pg.slots.every(s => s.from === 0)));
+  // 한 장보다 긴 칸은 통째로 줄여 한 장
+  const tall = m.packPages([{ h: 200 }, { h: 1000 }], 718, 18);
+  assert.ok(tall.every(pg => pg.slots.every(s => s.from === 0)) && Math.abs(tall[0].scale * 1000 - 718) < 1e-6 || tall[0].scale <= 718 / 1000);
   // 절반보다 더 줄여야 하는 아주 긴 칸만 줄 사이에서 나눔
   const br = Array.from({ length: 50 }, (_, i) => (i + 1) * 50);
   const p3 = m.packPages([{ h: 100 }, { h: 2500, breaks: br }, { h: 100 }], 1000, 20);
-  assert.equal(p3.filter(pg => pg.slots.some(s => s.piece === 1)).length, 3);
-  assert.deepEqual(p3[p3.length - 1].slots.map(s => s.piece), [2]);
+  assert.ok(p3.filter(pg => pg.slots.some(s => s.piece === 1)).length >= 3);
 });

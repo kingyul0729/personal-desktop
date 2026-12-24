@@ -4296,7 +4296,7 @@ body.is-pb-focus .app-finder.is-drawer.is-drawer-open .finder-sidebar { display:
 .rp-year .rp-plan > div span { color: #737b87; }
 .rp-year > .iv-foot { border-top: 1px solid #e3e6ea; padding-top: 10px; color: #8a9099; }
 @container sfw (max-width: 520px) { .rp-year .rp-yhead-t { flex-wrap: wrap; } .rp-year .rp-yhead h2 { font-size: 22px; } .rp-year .rp-ybook .rp-m4 > div:nth-child(odd) { border-left: 0; padding-left: 0; } .rp-year .rp-plan textarea, .rp-year .rp-plan .rp-plan-print { max-width: 60%; } }
-@media print { .rp-year .rp-newpage { break-before: page; page-break-before: always; } .rp-year .sf-table thead th, .rp-year .iv-total-row td, .rp-year .rp-ybadge, .rp-year .rp-plan > div { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+@media print { .rp-year .sf-table thead th, .rp-year .iv-total-row td, .rp-year .rp-ybadge, .rp-year .rp-plan > div { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 /* 같은 날: 한 장에 ①·② 가 들어가게 촘촘히(시안 장 나누기: ①② / ③④⑤ / ⑥⑦), PDF는 조금 넓게 그림 */
 .sf-wrap.is-pdf-wide:has(.rp-year) { width: 1240px !important; }
 .rp-year .iv-block { padding: 14px 20px 16px; gap: 10px; }

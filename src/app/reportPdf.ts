@@ -32,28 +32,43 @@ export function paginate(pieces: Piece[], pageH: number, gap: number): Slot[][] 
   return pages.filter(pg => pg.length);
 }
 
-// 칸을 자르지 않고 장에 담기(2026-12-24 사용자 '프린트할 때 내용이 끊기거나 흐름이 끊기는 일 없이 한 장에 다 들어가게, A4 가로'):
-// 칸(①②…)은 늘 통째로. 남은 자리에 안 들어가도 장을 조금(SHRINK까지) 줄이면 들어가면 같은 장에, 아니면 새 장.
-// 한 칸이 한 장보다 길면 그 장을 줄여 한 장에(가로 가운데). 그래도 MIN_SCALE보다 작아져야 하면 그 칸만 예전처럼 줄 사이에서 나눔.
+// 칸을 자르지 않고 장에 담기(2026-12-24 사용자 '프린트할 때 내용이 끊기거나 흐름이 끊기는 일 없이, A4 가로' ·
+// 같은 날 밤 '1쪽에 1번만 있으면 종이 아깝고 흐름 끊겨, 내용을 더해도 자동으로 조절해서 잘리지 않게'):
+// 칸(①②…)은 늘 통째로, 순서대로 빈자리 없이 채움(새 장 표시 rp-newpage는 안 씀).
+// 모든 장이 같은 배율 — 가장 긴 칸이 한 장에 들어가는 배율부터 줄여 가며
+// READ_MIN까지 중 장 수가 가장 적고, 마지막 장 말고는 모든 장이 60% 넘게 차는 가장 큰 배율(1쪽에 한 칸만 남지 않게, 장마다 글자 크기 같게). 내용이 늘면 장이 늘거나 배율이 조금 줄 뿐 잘리지 않음.
+// MIN_SCALE보다 더 줄여야 들어가는 아주 긴 칸만 예전처럼 줄 사이에서 나눔(paginate).
 export type Page = { slots: Slot[]; scale: number };
-const SHRINK = 0.85, MIN_SCALE = 0.5;
-export function packPages(pieces: Piece[], pageH: number, gap: number): Page[] {
-  const pages: { slots: Slot[]; h: number; split?: boolean }[] = [];
-  const open = () => { const pg = { slots: [] as Slot[], h: 0 }; pages.push(pg); return pg; };
-  let cur = open();
+const READ_MIN = 0.72, MIN_SCALE = 0.5;
+function greedy(pieces: Piece[], pageH: number, gap: number, s: number): Slot[][] {
+  const pages: Slot[][] = [[]]; let y = 0;
   pieces.forEach((p, i) => {
     if (p.h <= 0) return;
-    if (cur.slots.length && (p.newPage || cur.split)) cur = open();
-    const need = cur.slots.length ? cur.h + gap + p.h : p.h;
-    if (cur.slots.length && need > pageH && pageH / need < SHRINK) cur = open();
-    if (!cur.slots.length && pageH / p.h < MIN_SCALE) { // 아주 긴 칸만 나눔
-      paginate([p], pageH, gap).forEach((pg, k) => { if (k) cur = open(); pg.forEach(s => cur.slots.push({ ...s, piece: i })); cur.h = pageH; cur.split = true; });
-      return;
-    }
-    const y = cur.slots.length ? cur.h + gap : 0;
-    cur.slots.push({ piece: i, y, from: 0, to: p.h }); cur.h = y + p.h;
+    const h = p.h * s;
+    if (pages[pages.length - 1].length && y + gap * s + h > pageH + 0.5) { pages.push([]); y = 0; }
+    const top = pages[pages.length - 1].length ? y + gap * s : 0;
+    pages[pages.length - 1].push({ piece: i, y: top / s, from: 0, to: p.h }); y = top + h;
   });
-  return pages.filter(pg => pg.slots.length).map(pg => ({ slots: pg.slots, scale: Math.min(1, pageH / pg.h) }));
+  return pages.filter(pg => pg.length);
+}
+export function packPages(pieces: Piece[], pageH: number, gap: number): Page[] {
+  const live = pieces.map((p, i) => ({ p, i })).filter(x => x.p.h > 0);
+  if (!live.length) return [];
+  const tallest = Math.max(...live.map(x => x.p.h));
+  if (pageH / tallest < MIN_SCALE) { // 아주 긴 칸이 있으면 그 칸만 나누는 예전 방식
+    return paginate(pieces, pageH, gap).map(slots => ({ slots, scale: 1 }));
+  }
+  // 배율 후보(1% 간격): 가장 적은 장 수 → 그중 마지막 장 말고 모든 장이 60% 넘게 차는 것 → 그중 가장 큰 배율
+  const top = Math.min(1, pageH / tallest), low = Math.min(top, READ_MIN);
+  const fill = (pg: Slot[], sc: number) => { const l = pg[pg.length - 1]; return (l.y + pieces[l.piece].h) * sc / pageH; };
+  const cand: { s: number; pages: Slot[][] }[] = [];
+  for (let x = top; x >= low - 1e-9; x -= 0.005) cand.push({ s: x, pages: greedy(pieces, pageH, gap, x) });
+  const fewest = Math.min(...cand.map(c => c.pages.length));
+  const sameN = cand.filter(c => c.pages.length === fewest);
+  const full = sameN.filter(c => c.pages.slice(0, -1).every(pg => fill(pg, c.s) >= 0.6));
+  const pick = (full.length ? full : sameN)[0];
+  const s = pick.s, best = pick.pages;
+  return best.map(slots => ({ slots, scale: s }));
 }
 
 const ATOM = 'tr, li, h2, h3, h4, p, summary, .rp-row, .rp-m3 > div, .rp-m4 > div, .rp-donut, .rp-meta, .rp-yoy-h, .rp-plan label, .iv-tiles > div';
