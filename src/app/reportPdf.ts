@@ -1,6 +1,6 @@
 // 아이패드 홈 화면 앱에서 보고서 PDF 만들기(2026-12-13 사용자 '홈화면추가에서는 안돼'):
 // 홈 화면 앱은 아이패드가 인쇄 창(window.print)을 막아서, 보고서 칸을 그림으로 떠 A4 장에 나눠 놓고
-// PDF 파일을 직접 만든다. 칸(블록)은 장 사이에서 자르지 않고, 한 장보다 긴 칸만 잘라 이어 붙인다.
+// PDF 파일을 직접 만든다. 칸(블록)은 장 사이에서 자르지 않는다(packPages).
 
 export const isHomeScreenApp = () => typeof navigator !== 'undefined' && (navigator as unknown as { standalone?: boolean }).standalone === true;
 
@@ -30,6 +30,30 @@ export function paginate(pieces: Piece[], pageH: number, gap: number): Slot[][] 
     y += gap;
   });
   return pages.filter(pg => pg.length);
+}
+
+// 칸을 자르지 않고 장에 담기(2026-12-24 사용자 '프린트할 때 내용이 끊기거나 흐름이 끊기는 일 없이 한 장에 다 들어가게, A4 가로'):
+// 칸(①②…)은 늘 통째로. 남은 자리에 안 들어가도 장을 조금(SHRINK까지) 줄이면 들어가면 같은 장에, 아니면 새 장.
+// 한 칸이 한 장보다 길면 그 장을 줄여 한 장에(가로 가운데). 그래도 MIN_SCALE보다 작아져야 하면 그 칸만 예전처럼 줄 사이에서 나눔.
+export type Page = { slots: Slot[]; scale: number };
+const SHRINK = 0.85, MIN_SCALE = 0.5;
+export function packPages(pieces: Piece[], pageH: number, gap: number): Page[] {
+  const pages: { slots: Slot[]; h: number; split?: boolean }[] = [];
+  const open = () => { const pg = { slots: [] as Slot[], h: 0 }; pages.push(pg); return pg; };
+  let cur = open();
+  pieces.forEach((p, i) => {
+    if (p.h <= 0) return;
+    if (cur.slots.length && (p.newPage || cur.split)) cur = open();
+    const need = cur.slots.length ? cur.h + gap + p.h : p.h;
+    if (cur.slots.length && need > pageH && pageH / need < SHRINK) cur = open();
+    if (!cur.slots.length && pageH / p.h < MIN_SCALE) { // 아주 긴 칸만 나눔
+      paginate([p], pageH, gap).forEach((pg, k) => { if (k) cur = open(); pg.forEach(s => cur.slots.push({ ...s, piece: i })); cur.h = pageH; cur.split = true; });
+      return;
+    }
+    const y = cur.slots.length ? cur.h + gap : 0;
+    cur.slots.push({ piece: i, y, from: 0, to: p.h }); cur.h = y + p.h;
+  });
+  return pages.filter(pg => pg.slots.length).map(pg => ({ slots: pg.slots, scale: Math.min(1, pageH / pg.h) }));
 }
 
 const ATOM = 'tr, li, h2, h3, h4, p, summary, .rp-row, .rp-m3 > div, .rp-m4 > div, .rp-donut, .rp-meta, .rp-yoy-h, .rp-plan label, .iv-tiles > div';
@@ -107,15 +131,16 @@ export async function paperToPdf(paper: HTMLElement): Promise<Blob> {
     const top = headH ? headH + gap : 0, bodyH = pageH - top - (footH ? footH + gap : 0);
     // 칸 폭이 보고서 폭과 다르면 같은 폭으로 맞춤
     const pieces = shots.map((c, i) => ({ h: Math.round(c.height * (pageW / c.width)), breaks: breaksOf(kids[i], ratio * (pageW / c.width)), newPage: kids[i].classList.contains('rp-newpage') }));
-    const pages = paginate(pieces, bodyH, gap);
+    const pages = packPages(pieces, bodyH, gap);
     const out: { jpeg: Uint8Array; w: number; h: number }[] = [];
     for (const pg of pages) {
       const cv = document.createElement('canvas'); cv.width = pageW; cv.height = pageH;
       const g = cv.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, pageW, pageH);
       if (headShot) g.drawImage(headShot, 0, 0, pageW, headH);
-      for (const s of pg) {
+      const sc = pg.scale, x0 = (pageW - pageW * sc) / 2; // 장을 줄이면 가로 가운데
+      for (const s of pg.slots) {
         const c = shots[s.piece], k = c.width / pageW; // 원본 그림 px / 장 px
-        g.drawImage(c, 0, s.from * k, c.width, (s.to - s.from) * k, 0, top + s.y, pageW, s.to - s.from);
+        g.drawImage(c, 0, s.from * k, c.width, (s.to - s.from) * k, x0, top + s.y * sc, pageW * sc, (s.to - s.from) * sc);
       }
       if (footShot) {
         const fy = pageH - footH; g.drawImage(footShot, 0, fy, pageW, footH);

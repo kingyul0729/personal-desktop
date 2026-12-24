@@ -36,3 +36,21 @@ test('user 12-15: 연말 시안 — newPage 칸은 늘 새 장에서 시작(①�
   assert.deepEqual(pages.map(pg => pg.map(s => s.piece)), [[0, 1], [2, 3, 4], [5, 6]]);
   assert.equal(m.paginate([{ h: 100, newPage: true }], 1000, 20).length, 1); // 첫 칸이면 빈 장을 만들지 않음
 });
+
+test('user 12-24: 칸은 장 사이에서 안 자름 — 조금 넘치면 장을 줄여 같은 장, 많이 넘치면 새 장, 한 장보다 긴 칸은 줄여서 한 장', () => {
+  // 장 높이 1000: 300 + 20 + 700 = 1020 → 0.98배로 줄여 한 장, 다음 600은 새 장(1640은 많이 넘침), 800도 새 장(1420)
+  const pages = m.packPages([{ h: 300 }, { h: 700 }, { h: 600 }, { h: 800 }], 1000, 20);
+  assert.deepEqual(pages.map(pg => pg.slots.map(s => [s.piece, s.from, s.to])), [[[0, 0, 300], [1, 0, 700]], [[2, 0, 600]], [[3, 0, 800]]]);
+  assert.ok(Math.abs(pages[0].scale - 1000 / 1020) < 1e-9);
+  assert.equal(pages[1].scale, 1);
+  // 한 장보다 긴 칸(1400)은 통째로 줄여 한 장, 새 장 표시(newPage)는 그대로
+  const p2 = m.packPages([{ h: 200 }, { h: 1400 }, { h: 100, newPage: true }], 1000, 20);
+  assert.deepEqual(p2.map(pg => pg.slots.map(s => s.piece)), [[0], [1], [2]]);
+  assert.ok(Math.abs(p2[1].scale - 1000 / 1400) < 1e-9);
+  assert.ok(p2.flat ? p2.every(pg => pg.slots.every(s => s.from === 0)) : true);
+  // 절반보다 더 줄여야 하는 아주 긴 칸만 줄 사이에서 나눔
+  const br = Array.from({ length: 50 }, (_, i) => (i + 1) * 50);
+  const p3 = m.packPages([{ h: 100 }, { h: 2500, breaks: br }, { h: 100 }], 1000, 20);
+  assert.equal(p3.filter(pg => pg.slots.some(s => s.piece === 1)).length, 3);
+  assert.deepEqual(p3[p3.length - 1].slots.map(s => s.piece), [2]);
+});
