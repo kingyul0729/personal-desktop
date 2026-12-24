@@ -7,8 +7,10 @@ import { InvThumb, Seg, errText } from './shared';
 import { invoiceSrc } from '../../inventoryApi';
 import { staffGet } from '../../staffApi';
 import { BookSummary, bookHasAny, type BookSum } from '../StaffBook';
-import { MG_FROM, comparePeriod, designatedOf, hoursOf, managedOf, monthChecks, perDay, periodLabel, recordDays, reportState, tasksFor, tasksForYear, KIND_LABEL, TASK_STATES, FIG_LABEL, figText, type Check, type Close, type Figures, type Task, summaryOf, yoyPlan, yoyTotal, yoyLabel, type BuyMonth, type YearSummary, type YoyPlan, type YoyTotal, yearItemUse, type ItemYearUse, qtyText, perDayText } from '../../reportCheck';
+import { MG_FROM, comparePeriod, designatedOf, hoursOf, managedOf, monthChecks, perDay, periodLabel, recordDays, reportState, tasksFor, tasksForYear, KIND_LABEL, TASK_STATES, FIG_LABEL, figText, type Check, type Close, type Figures, type Task, summaryOf, yoyPlan, yoyTotal, type BuyMonth, type YearSummary, type YoyPlan, type YoyTotal, yearItemUse, type ItemYearUse, qtyText, perDayText } from '../../reportCheck';
 
+// 직원 성과표 한 명(GET /api/staff/performance)
+export type MonthStaff = { id: number; name: string; status?: string; work_days?: number | null; total_hours?: number | null; total_managed?: number | null; avg_managed?: number | null; total_designated?: number | null; leave_used?: number | null; remain_leave?: number | null; mg_dates?: string[]; mg_days?: number | null; sat_off_count?: number | null; rate_managed?: number | null; exclusions?: { date: string; reason: string }[] };
 export type MonthRep = { month: string; spend_total: number; spend_general: number; spend_prepaid: number; in_count: number; no_invoice: number; no_amount: number; patients: number; open_days: number;
   usage: { id: number; name: string; stock_unit: string; used: number; per_day: number | null }[];
   inbound?: { date: string; kind: string; qty: number; bonus_qty: number; amount: number | null; invoice: number; memo: string | null; item_name: string; stock_unit: string; vendor_name: string | null; payment_method: string | null; cancelled_at?: number | null; cancel_reason?: string | null }[];
@@ -22,7 +24,6 @@ export type YearBuy = { prev: BuyMonth[] | null; cut: BuyMonth; sum: YearSummary
 export type UseFlag = { kind: 'dup' | 'unit' | 'odd' | 'period'; date: string; qty: number; n?: number; daily?: boolean; delta?: number; median?: number; daily_date?: string };
 export type YearUse = { id: number; opening: number; in_qty: number; used: number; has_before: boolean; rec_from?: string | null; clinic_days?: number | null; months?: number[]; rows?: number; flags?: UseFlag[] };
 export type UseExcluded = { nondaily: number; sample: number };
-export const netSpend = (m: MonthRep) => (m.spend_total || 0) - (m.bal_refund || 0);
 // 5번 결제 내역에서 업체 잔액으로 낸 금액만 표기(2026-11-19 사용자 '따로 블록 없이 결제됐다는 것만')
 export type Pay = { bal_used?: number; bal_reason?: string | null; refunds?: { date: string; amount: number }[]; vendor_id: number; name: string; company: string | null; payment_method: string | null; timing?: 'order' | 'month' | 'leader' | null; when: string; can_mark?: boolean; paid_mark?: boolean; amount: number; pay_dates?: string[]; in_dates?: string[]; in_items?: number; status?: string; lines?: { date: string; item: string; qty: number; unit: string; note: string | null; invoice?: 'done' | 'missing' | 'none'; invoice_ids?: string | null }[]; holder?: string | null; bank?: string | null; account?: string | null };
 const mdd = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
@@ -87,7 +88,6 @@ function BankTable({ list }: { list: Pay[] }) {
 const bankRows = (list: Pay[]) => list.filter(p => p.amount > 0 && p.timing === 'month' && p.status === '결제 예정' && /계좌/.test(p.payment_method || '')); // 입금 확인한 업체는 계좌입금 표에서 빠짐
 
 
-type Load = 'ok' | 'fail';
 type Meta = { closes: Close[] | null; tasks: Task[] | null; plan?: Record<string, string> | null };
 const loadErr = (e: unknown) => errText(e) + ((e as { detail?: string })?.detail ? ` (${String((e as { detail?: string }).detail).slice(0, 120)})` : '');
 export function StockReport() {
@@ -382,7 +382,7 @@ export function yearBuyMonths(months: (MonthRep | null)[], cur: string, year: st
   return out;
 }
 const sgn = (v: number, f: (n: number) => string) => (v > 0 ? `+${f(v)}` : v < 0 ? `−${f(-v)}` : f(0));
-const wonS = (v: number) => sgn(v, x => `${n0(x)}원`), rateS = (v: number | null) => (v == null ? '—' : sgn(v, x => `${x.toFixed(1)}%`));
+const wonS = (v: number) => sgn(v, x => `${n0(x)}원`);
 // 전년도 대비 구매 현황 v2(2026-12-12 밤 사용자): 같은 카드 아래 얇은 선 + 소제목(오른쪽 비교 기간) → 전년도 총 구매금액 · 당해 연도 비교 기간 구매금액 · 전년 대비 증감률(아래 증감액) 3칸. 유형별 표 없음, 좋고 나쁨 색 없음.
 export function YoyBuy({ year, buy, plan, total }: { year: number; buy?: YearBuy; plan: YoyPlan | null; total: YoyTotal | null }) {
   const head = (side?: React.ReactNode) => <div className="rp-yoy-h"><h4 className="iv-paysub">전년도 대비 구매 현황</h4>{side}</div>;
@@ -448,8 +448,8 @@ function UseCheck({ items, rowsM, ex }: { items: ({ name: string; unit: string; 
 }
 // 연말 보고(2026-12-12 사용자 승인 시안 → 같은 날 사용자 그림: 결제 완료·미결제 잔액·기록일수·지정 환자 수·명세서 미등록 칸과 '연말 미처리 업무' 삭제, 재고·사용량은 직원 아래로): ① 연간 결산 요약 ② 월별 운영 비교 ③ 연간 예약표 ④ 직원별 ⑤ 연간 재고·사용량 ⑥ 연간 입고·결제 ⑦ 다음 해 운영 계획
 // months[i] = null: 아직 안 온 달이거나 조회 실패(today로 구분), perf[i] = null: 성과 조회 실패·아직 안 온 달
-export function YearReport({ year, months, perf, list, book, bookFail, prev, meta, at, today, use, useEx, buy, onClose, onPlan }: {
-  year: string; months: (MonthRep | null)[]; perf?: (MonthStaff[] | null)[]; list?: StaffRow[] | null; book?: BookSum | null; bookFail?: boolean; prev?: PrevYear | null; meta?: Meta | null; at?: string; today?: string; use?: YearUse[] | null; useEx?: UseExcluded | null; buy?: YearBuy;
+export function YearReport({ year, months, perf, list, book, bookFail, meta, at, today, use, useEx, buy, onClose, onPlan }: {
+  year: string; months: (MonthRep | null)[]; perf?: (MonthStaff[] | null)[]; list?: StaffRow[] | null; book?: BookSum | null; bookFail?: boolean; meta?: Meta | null; at?: string; today?: string; use?: YearUse[] | null; useEx?: UseExcluded | null; buy?: YearBuy;
   onClose?: (c: Omit<Close, 'at'>) => void; onPlan?: (v: Record<string, string>) => void }) {
   const cur = (today || `${year}-12-31`).slice(0, 7);
   const ms = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);

@@ -157,7 +157,6 @@ export function ProgramCompare({ onCategory, start, bare }: { onCategory?: (cat:
   const sel = [a?.id ?? '', b?.id ?? ''];
   // 흑자 집중 치료 ↔ 스페셜 토닝 + 흑자 제거(추가 관리 1개)일 때만 전용 화면 '치료 범위 및 비용 비교'(2026-12-18 사용자 문서·그림) — 흑자는 늘 왼쪽
   const li = a?.id === LENTIGO_ID ? 0 : b?.id === LENTIGO_ID ? 1 : -1;
-  const other = li < 0 ? undefined : eff(li ? a : b);
   const tset = li < 0 ? undefined : toneOf(tsets, (li ? a : b)?.id);
   const pickOf = (i: 0 | 1) => (children: ReactNode) => <ProgramPicker label={`프로그램 ${i + 1}`} value={sel[i]} onChange={v => choose(i, v)} show={svName} options={pickOpts(category, i ? listB : listA)}><b>{children}</b></ProgramPicker>;
   const catNav = bare ? null : <ListPicker className="pc-catbtn" label="탭" title="탭 선택" value={category} onChange={toCat} options={cats.map(c => ({ value: c, label: c }))}><span>{category}</span><ChevronDown size={16} /></ListPicker>;

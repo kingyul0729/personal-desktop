@@ -19,5 +19,3 @@ export const programs: { id: WindowId; label: string; icon: typeof Calculator; v
   { id: 'workLibrary', label: '업무 자료실', icon: Presentation, variant: 'cherry', space: 'B' },
 ];
 
-// Windows that are not desktop programs still need a taskbar label.
-export const windowLabel = (id: WindowId) => programs.find(program => program.id === id)?.label ?? (id === 'files' ? '파일' : id);

@@ -151,7 +151,7 @@ function Schedule({ month, data, notify }: { month: string; data: Data; notify: 
         {Array.from({ length: lead }, (_, i) => <span key={`a${i}`} className="sf-day is-blank" />)}
         {Array.from({ length: n }, (_, i) => {
           const date = dateIn(month, i + 1), cell = calendarLines(date, staff, recOf, isHoliday(date), cum, today);
-          return <button key={date} type="button" className={`sf-day${date === sel ? ' is-sel' : ''}${date === today ? ' is-today' : ''}${isRedDay(date) ? ' is-sun' : ''}`} aria-pressed={date === sel} onClick={() => { setSel(date); setConfirmClear(false); }}>
+          return <button key={date} type="button" className={`sf-day${date === sel ? ' is-sel' : ''}${date === today ? ' is-today' : ''}${isRedDay(date) ? ' is-sun' : ''}`} aria-pressed={date === sel} onClick={() => setSel(date)}>
             <span className="sf-dn">{i + 1}</span>
             {cell.all ? <span className="sf-ev is-hol">휴일</span> : cell.lines.map(l => <span key={l.sid} className={`sf-ev is-${l.kind}`}><b><i>{l.name.length >= 3 ? l.name[0] : ''}</i>{l.name.length >= 3 ? l.name.slice(1) : l.name}</b> <span>{l.label}</span></span>)}
             {cell.none > 0 && <span className="sf-ev is-none">미입력 {cell.none}</span>}
@@ -270,7 +270,7 @@ function BulkDialog({ month, staff, all, onClose, onDone }: { month: string; sta
   const [wd, setWd] = useState<number[]>([]);
   const [from, setFrom] = useState(`${month}-01`), [to, setTo] = useState(dateIn(month, daysInMonth(month)));
   const [st, setSt] = useState<string | null>(null), [etc, setEtc] = useState<'two' | 'free'>('free'), [ts, setTs] = useState('10:00'), [te, setTe] = useState('19:30');
-  const [error, setError] = useState(''), [ask, setAsk] = useState(''), [running, setRunning] = useState(false);
+  const [error, setError] = useState(''), [running, setRunning] = useState(false);
   const s = staff.find(x => x.id === sid);
   const states = s?.is_leader ? ST_LEADER : ST_STAFF;
   const n = daysInMonth(month);
@@ -326,20 +326,20 @@ function BulkDialog({ month, staff, all, onClose, onDone }: { month: string; sta
     }
     setRunning(false);
     await onDone(fail.length ? `완료 ${ok}건 · 실패 ${fail.length}건` : `${ok}일 적용되었습니다`);
-    if (fail.length) { setAsk(''); setError(`실패: ${fail.join(', ')}`); } else onClose();
+    if (fail.length) { setError(`실패: ${fail.join(', ')}`); } else onClose();
   };
   return <div className="sf-modal" role="dialog" aria-modal="true" aria-label="일괄 설정">
     <div className="sf-modal-back" onClick={onClose} />
     <div className="sf-modal-panel">
       <div className="sf-modal-head"><strong>일괄 설정</strong><button type="button" aria-label="닫기" onClick={onClose}>×</button></div>
-      <div className="sf-field"><span>직원</span><div className="sf-pills">{active.map(x => <button key={x.id} type="button" aria-pressed={x.id === sid} onClick={() => { setSid(x.id); setAsk(''); }}>{x.name}</button>)}</div></div>
-      <div className="sf-field"><span>대상</span><div className="sf-pills">{([['dates', '날짜'], ['weekday', '요일'], ['range', '기간']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => { setMode(k); setAsk(''); }}>{l}</button>)}</div></div>
+      <div className="sf-field"><span>직원</span><div className="sf-pills">{active.map(x => <button key={x.id} type="button" aria-pressed={x.id === sid} onClick={() => { setSid(x.id); }}>{x.name}</button>)}</div></div>
+      <div className="sf-field"><span>대상</span><div className="sf-pills">{([['dates', '날짜'], ['weekday', '요일'], ['range', '기간']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => { setMode(k); }}>{l}</button>)}</div></div>
       <div className="sf-field">
-        {mode === 'dates' && <div className="sf-pills sf-daypick">{Array.from({ length: n }, (_, i) => { const d = dateIn(month, i + 1); return <button key={d} type="button" aria-pressed={days.has(d)} onClick={() => { setDays(cur => { const x = new Set(cur); x.has(d) ? x.delete(d) : x.add(d); return x; }); setAsk(''); }}>{i + 1}</button>; })}</div>}
-        {mode === 'weekday' && <div className="sf-pills">{[1, 2, 3, 4, 5, 6, 0].map(w => <button key={w} type="button" aria-pressed={wd.includes(w)} onClick={() => { setWd(cur => cur.includes(w) ? cur.filter(x => x !== w) : [...cur, w]); setAsk(''); }}>{WEEKDAYS[w]}</button>)}</div>}
-        {mode === 'range' && <div className="sf-range"><input type="date" value={from} onChange={e => { setFrom(e.target.value); setAsk(''); }} /> – <input type="date" value={to} onChange={e => { setTo(e.target.value); setAsk(''); }} /></div>}
+        {mode === 'dates' && <div className="sf-pills sf-daypick">{Array.from({ length: n }, (_, i) => { const d = dateIn(month, i + 1); return <button key={d} type="button" aria-pressed={days.has(d)} onClick={() => { setDays(cur => { const x = new Set(cur); x.has(d) ? x.delete(d) : x.add(d); return x; }); }}>{i + 1}</button>; })}</div>}
+        {mode === 'weekday' && <div className="sf-pills">{[1, 2, 3, 4, 5, 6, 0].map(w => <button key={w} type="button" aria-pressed={wd.includes(w)} onClick={() => { setWd(cur => cur.includes(w) ? cur.filter(x => x !== w) : [...cur, w]); }}>{WEEKDAYS[w]}</button>)}</div>}
+        {mode === 'range' && <div className="sf-range"><input type="date" value={from} onChange={e => { setFrom(e.target.value); }} /> – <input type="date" value={to} onChange={e => { setTo(e.target.value); }} /></div>}
       </div>
-      <div className="sf-field"><span>상태</span><div className="sf-pills">{states.map(x => <button key={x} type="button" aria-pressed={st === x} onClick={() => { setSt(x); setAsk(''); }}>{x}</button>)}</div></div>
+      <div className="sf-field"><span>상태</span><div className="sf-pills">{states.map(x => <button key={x} type="button" aria-pressed={st === x} onClick={() => { setSt(x); }}>{x}</button>)}</div></div>
       {st === '출퇴근 기타' && <div className="sf-field"><span /><div className="sf-pills">
         <button type="button" aria-pressed={etc === 'two'} onClick={() => setEtc('two')}>2출</button><button type="button" aria-pressed={etc === 'free'} onClick={() => setEtc('free')}>직접 입력</button>
         {etc === 'two' ? <small>14:00 – 19:30</small> : <span className="sf-range"><input type="time" value={ts} aria-label="시작" onChange={e => setTs(e.target.value)} /> – <input type="time" value={te} aria-label="종료" onChange={e => setTe(e.target.value)} /></span>}

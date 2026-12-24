@@ -1,7 +1,7 @@
 import { askConfirm } from './AlertDialog';
 import { DownloadMark, SavingMark } from './Feedback';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Eraser, FileText, FolderOpen, ImagePlus, LayoutGrid, Layers, Pencil, Plus, Search, Star, Trash2, Undo2, Upload, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, Eraser, FileText, FolderOpen, ImagePlus, Pencil, Plus, Search, Star, Trash2, Undo2, Upload, X } from 'lucide-react';
 import '../../styles/study.css';
 import { StudyNoteText } from './StudyNoteText';
 import { INK_COLORS, InkLayer, NOTE_W, parseInk, type InkTool, type Stroke } from './StudyInk';
@@ -23,12 +23,7 @@ const parse = async (response: Response) => {
   return data;
 };
 // 자료 유형: 첨부가 있으면 이미지·PDF, 없으면 노트.
-export const studyType = (item: Pick<RecordItem, 'attachments'>) => {
-  const image = item.attachments.some(file => file.mime.startsWith('image/')), pdf = item.attachments.some(file => file.mime === 'application/pdf');
-  return image && pdf ? '이미지·PDF' : image ? '이미지 자료' : pdf ? 'PDF 자료' : '공부 노트';
-};
 
-// Stacked cards: the selected card sits in front, the others fan out behind it on both sides.
 
 const toEditor = (item: RecordItem): Editor => ({ id: item.id, title: item.title, category: item.category, studiedOn: item.studiedOn, content: item.content, tags: item.tags, keywords: item.keywords || '', summary: item.summary || '', version: item.updatedAt, attachments: item.attachments });
 
@@ -37,7 +32,7 @@ export function StudyArchive({ onDirtyChange, onSubs, goto, onLocation }: { onDi
   const [records, setRecords] = useState<RecordItem[]>([]);
   const [ready, setReady] = useState(false), [authenticated, setAuthenticated] = useState(false);
   const [category, setCategory] = useState(''), [filter, setFilter] = useState<'all' | 'favorite' | 'trash'>('all');
-  const [query, setQuery] = useState(''), [sort, setSort] = useState('date');
+  const [query, setQuery] = useState('');
   const [editor, setEditor] = useState<Editor | null>(null), [baseline, setBaseline] = useState('');
   const [files, setFiles] = useState<File[]>([]), [preview, setPreview] = useState<Attachment | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
@@ -113,7 +108,7 @@ export function StudyArchive({ onDirtyChange, onSubs, goto, onLocation }: { onDi
     if (filter === 'favorite' && !item.favorite) return false;
     if (category && item.category !== category) return false;
     return `${item.title} ${item.content} ${item.keywords || ''} ${item.summary || ''} ${item.category} ${item.tags} ${item.attachments.map(file => file.name).join(' ')}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
-  }).sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title, 'ko') : sort === 'updated' ? b.updatedAt - a.updatedAt : b.studiedOn.localeCompare(a.studiedOn) || b.updatedAt - a.updatedAt), [records, filter, category, query, sort]);
+  }).sort((a, b) => b.studiedOn.localeCompare(a.studiedOn) || b.updatedAt - a.updatedAt), [records, filter, category, query]);
   const leave = async (next: () => void) => { if (busyRef.current) return; if (!dirty || await askConfirm({ title: '저장하지 않고 이동할까요?', message: '저장하지 않은 변경 사항이 있어요.' })) { setEditor(null); setFiles([]); setError(''); next(); } };
   const open = (record?: RecordItem) => leave(() => {
     setReadingId(record?.id || null);

@@ -44,7 +44,6 @@ export function lentigoProgram(sizes: LSize[], counts: Record<string, number>, c
   return { id: LENTIGO_ID, category, name: LENTIGO_NAME, price, items, desc: sizes[0].desc };
 }
 
-// '1cm 이하 · 33만원 × 3 + 1cm 초과 ~ 2cm 이하 · 44만원 × 1'용 줄
 export const lentigoParts = (sizes: LSize[], counts: Record<string, number>) => sizes.filter(z => (counts[z.id] ?? 0) > 0).map(z => ({ size: z.size, price: z.price, n: counts[z.id] }));
 
 // 흑자 비교일 때 상대 프로그램: 추가 관리 항목(이름에 '흑자'와 '532' — 가격표대로 '얼굴 전체 CO₂ / 흑자 제거 (PICO 532)' 택1,
@@ -103,7 +102,6 @@ export const diffText = (right: number, left: number, man: (won: number) => stri
 export const manText = (s: string): string | null => { const t = s.replace(/[^\d.]/g, ''); if ((t.match(/\./g) ?? []).length > 1) return null; return t.replace(/^0+(?=\d)/, ''); };
 // 크기 이름 → 짧게('1cm 초과 ~ 2cm 이하' → '2cm', '1cm 이하' → '1cm')
 export const sizeShort = (size: string) => { const m = [...size.matchAll(/(\d+(?:\.\d+)?)\s*cm/gi)]; return m.length ? `${m[m.length - 1][1]}cm` : size; };
-export const focusSize = (sizes: LSize[], id: string) => sizes.find(z => z.id === id) ?? sizes[0];
 // 정상 = 1개당 × 개수, 할인 = 정상 × 할인율 ÷ 100(원 단위 반올림), 최종 = 정상 − 할인
 export function focusTotal(unit: number, n: number, rate: number) {
   const normal = unit * Math.max(1, Math.floor(n));

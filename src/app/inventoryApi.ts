@@ -89,6 +89,5 @@ export const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 1
 export const timingOf = (v: InvVendor | null | undefined): 'order' | 'month' | null => (v?.pay_timing === 'order' || v?.pay_timing === 'month' ? v.pay_timing : /카드|온라인|홈페이지/.test(v?.payment_method || '') ? 'order' : null);
 // 2026-11-20 사용자: '주문 시 결제' → '결제 시 배송'(결제해야 보내 주는 곳). 카드·온라인결제는 고르는 칸 없이 늘 결제 완료
 export const TIMING_LABEL = { order: '결제 시 배송', month: '월말 결제' } as const;
-export const autoPaid = (m?: string | null) => /카드|온라인|홈페이지/.test(m || '');
 export const PAY_METHODS = ['카드결제', '온라인결제', '계좌입금', '방문결제'] as const;
 export const UNITS = ['ea', '개', '봉', 'box', 'ml', 'sheet', 'l', 'set', 'kg', 'g']; // 개·봉: 2026-12-14 사용자

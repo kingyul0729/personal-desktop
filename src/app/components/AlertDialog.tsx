@@ -4,7 +4,7 @@ import { CircleHelp, Save, Trash2 } from 'lucide-react';
 // 확인 팝업(2026-11-12 사용자가 macOS 휴지통 비우기 알림을 보여 주며 지정): 묻기·삭제·마지막 저장 확인은 모두 이 모양 하나.
 // 가운데 작은 카드 — 위 아이콘 · 굵은 제목 · 작은 설명 · 아래 [취소] [확인] 같은 폭 두 버튼.
 export type AskKind = 'ask' | 'delete' | 'save';
-export type AskOpts = { title: string; message?: string; ok?: string; cancel?: string; kind?: AskKind };
+export type AskOpts = { title?: string; message?: string; ok?: string; cancel?: string; kind?: AskKind };
 type Pending = AskOpts & { resolve: (v: boolean) => void };
 
 let show: ((p: Pending) => void) | null = null;

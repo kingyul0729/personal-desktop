@@ -107,7 +107,7 @@ export function compareRows(aItems?: CompareItem[], bItems?: CompareItem[], opts
       if (e.tokens.join('|') !== x.tokens.join('|') || e.sv.length || x.sv.length) {
         const all = [...e.tokens, ...x.tokens.filter(t => !e.tokens.includes(t))];
         const cell = (en: Entry, t: string): Cell | null => (en.tokens.includes(t) ? { count: countText(en), subs: en.sv.includes(t) ? ['서비스'] : [] } : null);
-        return all.map((t, k) => ({ name: t, a: cell(e, t), b: cell(x, t), bi: j }));
+        return all.map(t => ({ name: t, a: cell(e, t), b: cell(x, t), bi: j }));
       }
     }
     if (j == null) return [{ name: e.tokens.join(' + '), a: { count: countOf(e), subs: subsOf(e, []) }, b: null }];

@@ -3,8 +3,8 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { LoadingBox, SavingMark } from '../Feedback';
 import { askConfirm } from '../AlertDialog';
 import { readWon } from '../../koreanAmount';
-import { type InvItem, type InvTx, announceInventory, fmtQty, invGet, invSend, md, subscribeInventory, useInventory } from '../../inventoryApi';
-import { Modal, Problem, Shell, errText, useToast } from './shared';
+import { announceInventory, fmtQty, invGet, invSend, md, subscribeInventory } from '../../inventoryApi';
+import { Modal, Shell, errText, useToast } from './shared';
 
 // 업체 보관(2026-11-19 사용자 지정): 잔액(원) / 보관 재고(수량) 두 탭을 같은 모양으로 — 왼쪽 목록 → 오른쪽 숫자 카드 → 날짜별 내역.
 // 잔액 = 중복 결제·반품 등으로 업체에 남은 돈(등록 → 차감 → 환급), 보관 재고 = 결제한 물건 중 업체에 맡긴 수량(지금 있는 업체 보관 잔량을 그대로 보여 주기만, 입고는 재고주문에서).
@@ -117,49 +117,3 @@ function BalForm({ st, vendor, kind, row, onClose, onDone }: { st: BalState; ven
   </Modal>;
 }
 
-// 보관 재고(수량): 확인만(입고·잔량 고치기는 재고주문에서). 지금 있는 업체 보관 잔량과 그 기록을 그대로 보여 준다.
-function KeepTab() {
-  const { state, error } = useInventory();
-  const [pick, setPick] = useState<number | null>(null);
-  const [rows, setRows] = useState<InvTx[] | null>(null);
-  const items = (state?.items || []).filter(i => i.prepaid || i.vendor_stock > 0).sort((a, b) => (b.vendor_stock > 0 ? 1 : 0) - (a.vendor_stock > 0 ? 1 : 0) || b.prepaid - a.prepaid);
-  const it: InvItem | undefined = items.find(i => i.id === pick) ?? items[0];
-  const load = useCallback(async () => {
-    if (!it) return;
-    try { setRows(((await invGet('/tx', { item_id: it.id })).rows as InvTx[]).filter(r => r.vendor_delta !== 0 && !r.cancelled_at)); } catch { setRows([]); }
-  }, [it?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setRows(null); void load(); return subscribeInventory(() => void load()); }, [load]);
-  if (error) return <Problem error={error} />;
-  if (!state) return <LoadingBox />;
-  if (!it) return <p className="sf-hint">기록 없음</p>;
-  const u = it.stock_unit;
-  const list = rows || [];
-  const bought = list.reduce((a, r) => a + (r.kind === 'prepaid_buy' ? r.vendor_delta : r.kind === 'in' && r.vendor_delta > 0 ? r.qty + r.bonus_qty + r.vendor_delta : 0), 0);
-  const toHosp = list.reduce((a, r) => a + (r.kind === 'prepaid_in' ? -r.vendor_delta : r.kind === 'in' && r.vendor_delta > 0 ? r.qty + r.bonus_qty : 0), 0);
-  const lastIn = list.find(r => r.kind === 'prepaid_in');
-  const label = (r: InvTx) => r.kind === 'prepaid_buy' ? '구매 · 선결제' : r.kind === 'in' ? '구매 · 업체 보관' : r.kind === 'prepaid_in' ? '업체 보관에서 입고' : '잔량 고치기';
-  const sub = (r: InvTx) => r.kind === 'in' ? `병원 ${fmtQty(r.qty + r.bonus_qty)} · 업체 보관 ${fmtQty(r.vendor_delta)}` : r.kind === 'prepaid_in' ? '결제 없음' : r.kind === 'prepaid_buy' && r.amount ? `${won(r.amount)}원` : ' ';
-  return <div className="vb-split">
-    <nav className="vb-list" aria-label="품목">{items.map(x => <button key={x.id} type="button" aria-current={x.id === it.id ? 'true' : undefined} onClick={() => setPick(x.id)}>
-      <b>{x.name}</b><small className={x.vendor_stock > 0 ? '' : 'is-zero'}>남음 {fmtQty(x.vendor_stock)} {x.stock_unit}</small></button>)}</nav>
-    <section className="vb-main">
-      <div className="vb-card">
-        <header className="vb-head"><h3>{it.name}<small>{it.vendor_name || '거래처 없음'} · {it.prepaid ? '선결제' : '일반'}</small></h3></header>
-        <dl className="vb-stats">
-          <div className="is-main"><dt>남은 수량</dt><dd><Num v={fmtQty(it.vendor_stock)} u={u} /></dd></div>
-          <div><dt>총 구매 수량</dt><dd><Num v={rows ? fmtQty(Math.round(bought * 1000) / 1000) : '—'} u={u} /></dd></div>
-          <div><dt>병원 입고</dt><dd><Num v={rows ? fmtQty(Math.round(toHosp * 1000) / 1000) : '—'} u={u} /></dd></div>
-          <div><dt>마지막 입고</dt><dd><b className="vb-n is-date">{lastIn ? md(lastIn.date) : '—'}</b></dd></div>
-        </dl>
-      </div>
-      <div className="vb-hist"><h4>내역<span className="vb-leg"><span><i className="vb-dot is-add" />구매</span><span><i className="vb-dot is-use" />업체 보관에서 입고</span></span></h4>
-        {!rows ? <LoadingBox /> : !list.length ? <p className="sf-hint">기록 없음</p> : <ul className="vb-rows is-keep">{list.map(r => <li key={r.id}>
-          <span className="vb-date">{md(r.date)}</span><i className={`vb-dot ${r.vendor_delta > 0 ? 'is-add' : r.kind === 'prepaid_in' ? 'is-use' : 'is-refund'}`} />
-          <span className="vb-what"><b>{label(r)}</b><small>{sub(r)}</small></span>
-          <span className={`vb-amt ${r.vendor_delta > 0 ? 'is-add' : ''}`}>{r.vendor_delta > 0 ? '+' : '−'}{fmtQty(Math.abs(r.vendor_delta))} {u}</span>
-          <span className="vb-left">남음 {fmtQty(r.vendor_asof ?? null)}</span>
-        </li>)}</ul>}
-      </div>
-    </section>
-  </div>;
-}

@@ -58,10 +58,6 @@ export function NumberPad({ onKey }: { onKey: (key: string) => void }) {
   </div>;
 }
 
-// 금액 한 개: 원 단위 숫자 + 그 옆 작은 '만' 읽기(1,028,500원 · 102만 8,500원)
-export function Amount({ won }: { won: number }) {
-  return <span className="amt"><span className="amt-num">{formatWonAmount(won)}</span>{won >= 10000 && <span className="amt-read">{readWon(won)}</span>}</span>;
-}
 
 // 만 원 입력값을 원으로 보여주는 작은 안내 (예: 15.29만원 → 152,900원 · 15만 2,900원)
 const wonHint = (value: string) => { const won = enteredPrepaidAmount(value); return won !== null && won > 0 ? `= ${formatWonAmount(won)}${won >= 10000 ? ` · ${readWon(won)}` : ''}` : undefined; };
@@ -331,56 +327,6 @@ export function UnitPanel({ rows, pick, onPick, onRows }: { rows: UnitRow[] | nu
   </div>;
 }
 
-// 할인 적용가 탭(2026-11-29 사용자 시안 — 금액 입력 칸은 사용자가 지움): 자주 쓰는 금액 칩 → 10·15·20% 할인 금액(원).
-// 할인율은 선결제권과 같은 prepaidDiscountRates, 원 단위 반올림. 금액 목록은 /api/unit-prices?kind=disc(코드에 금액 없음).
-const DISC_RATES = [...new Set(Object.values(prepaidDiscountRates))].sort((a, b) => a - b);
-export const discWon = (man: number, rate: number) => Math.round(man * 10000 * (100 - rate) / 100);
-export function DiscPanel({ amounts, pick, onPick, onAmounts }: { amounts: number[] | null; pick: number | null; onPick: (v: number) => void; onAmounts: (a: number[]) => void }) {
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
-  const [err, setErr] = useState('');
-  const cur = amounts?.find(a => a === pick) ?? amounts?.[0] ?? null;
-  const save = async (next: number[]) => {
-    setErr('');
-    try {
-      const r = await fetch('/api/unit-prices?kind=disc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amounts: next }) });
-      const out = await r.json();
-      if (!r.ok) throw new Error(out.error || '저장하지 못했어요');
-      onAmounts(out.amounts);
-      return true;
-    } catch (e) { setErr(e instanceof Error ? e.message : '저장하지 못했어요'); return false; }
-  };
-  const add = async () => {
-    if (!draft.trim()) { setAdding(false); return; }
-    const n = Number(draft);
-    if (!Number.isFinite(n) || n <= 0) { setErr('금액을 확인해 주세요'); return; }
-    if (await save([...(amounts ?? []).filter(a => a !== n), n])) { onPick(n); setDraft(''); setAdding(false); }
-  };
-  const remove = async (v: number) => {
-    if (!(await askConfirm({ title: '삭제하시겠습니까?', message: `${v.toLocaleString('ko-KR')}만`, kind: 'delete' }))) return;
-    await save((amounts ?? []).filter(a => a !== v));
-  };
-  return <div className="uc dc">
-    <div className="uc-left">
-      <div className="uc-chips dc-chips">
-        {amounts?.map(a => <span key={a} className="dc-chip">
-          <button type="button" aria-pressed={cur === a} onClick={() => onPick(a)}>{a.toLocaleString('ko-KR')}<small>만</small></button>
-          {editing && <button type="button" className="dc-x" aria-label="삭제" onClick={() => void remove(a)}>×</button>}
-        </span>)}
-        {adding
-          ? <span className="dc-add"><input autoFocus inputMode="decimal" value={draft} onChange={e => setDraft(e.target.value.replace(/[^0-9.]/g, ''))} onBlur={() => { if (!draft.trim()) setAdding(false); }} onKeyDown={e => { if (e.key === 'Enter') void add(); if (e.key === 'Escape') { setDraft(''); setAdding(false); } }} /><small>만</small><button type="button" onMouseDown={e => e.preventDefault()} onClick={() => void add()}>추가</button></span>
-          : <button type="button" className="dc-more" onClick={() => { setAdding(true); setErr(''); }}>+ 자주 쓰는 금액</button>}
-      </div>
-      {amounts?.length ? <button type="button" className="uc-file" onClick={() => setEditing(!editing)}>{editing ? '완료' : '편집'}</button> : null}
-      {err && <p className="uc-err">{err}</p>}
-    </div>
-    {cur !== null ? <div className="uc-card">
-      <div className="uc-head"><b>{cur.toLocaleString('ko-KR')}만원</b><small>부가세 포함</small></div>
-      {DISC_RATES.map(r => <div key={r} className="uc-ln"><span>{r}% 할인</span><b>{discWon(cur, r).toLocaleString('ko-KR')}원</b></div>)}
-    </div> : null}
-  </div>;
-}
 
 export function PriceCalculator() {
   const [mode, setMode] = useState<CalcMode>('general');
