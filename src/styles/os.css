@@ -4890,3 +4890,20 @@ body:has(.pb-costpage) .mac-alert-back { z-index: 1000020; }
 .rp-year .rp-ybook .rp-m4 b { font-size: 26px; line-height: 34px; }
 @container sfw (max-width: 520px) { .rp-year .rp-ybook .rp-m4 { row-gap: 10px; } .rp-year .rp-ybook .rp-m4 > div:nth-child(odd) { padding-left: 18px; border-left: 1px solid #dfe3e8; } }
 @media print { .rp-yoy-bar, .rp-yoy-bar em, .rp-year .rp-months td:last-child, .rp-year .rp-share-list li > b { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+
+/* 연말 보고 그림 2번처럼 — 줄 맞춤(2026-12-24 사용자 '레이아웃 다시 맞게')
+   월별 운영 비교: 표가 카드 높이만큼 줄을 고르게 늘려 아래 빈자리 없음(옆 업체별 구매 비중 카드와 높이 같음)
+   업체별 구매 비중: 머리·줄이 같은 칸·같은 위아래 여백, 구매금액 연한 바탕이 머리부터 끝까지 끊김 없이
+   12월 중간 집계 줄: 총 구매금액 칸도 같은 연한 바탕 */
+.rp-year .rp-split > .iv-block:first-child { display: flex; flex-direction: column; }
+.rp-year .rp-split > .iv-block:first-child > .iv-scroll { flex: 1 1 auto; display: flex; }
+.rp-year .rp-split > .iv-block:first-child > .iv-scroll > table { height: 100%; }
+.sf-wrap .rp-year .rp-months tbody tr.rp-mid td:last-child { background: #eaf0f7; }
+.rp-year .rp-share-list li, .rp-year .rp-share-list li.rp-share-h { padding: 0; margin: 0; min-height: 36px; align-items: stretch; column-gap: 10px; }
+.rp-year .rp-share-list li > i { align-self: center; }
+.rp-year .rp-share-list li > span, .rp-year .rp-share-list li > em { display: flex; align-items: center; }
+.rp-year .rp-share-list li > em { justify-content: flex-end; }
+.rp-year .rp-share-list li > b, .rp-year .rp-share-list li.rp-share-h > b { margin: 0; padding: 0 12px; background: #f1f5fa; display: flex; align-items: center; justify-content: flex-end; }
+.rp-year .rp-share-list li.rp-share-h { min-height: 32px; border-bottom: 1px solid #dfe3e8; }
+.rp-year .rp-share-list li.rp-share-h > span { padding-left: 0; }
+@container sfw (max-width: 900px) { .rp-year .rp-share-list li, .rp-year .rp-share-list li.rp-share-h { grid-template-columns: 11px minmax(0, 1fr) auto 42px; column-gap: 8px; } .rp-year .rp-share-list li > b, .rp-year .rp-share-list li.rp-share-h > b { padding: 0 8px; } }
