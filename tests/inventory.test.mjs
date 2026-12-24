@@ -1166,6 +1166,30 @@ test('user 11-29: 지난 기록 넣기 — 1~5월 입고는 지출(월말·연�
   assert.equal((await call(e, '/past-records', 'POST', { format: 'dachaeum-past-receipts', rows: [{ date: '2099-01-01', vendor: '지난업체', item: '지난품목', qty: 1, amount: 1 }] })).status, 400);
 });
 
+test('user 12-24: 지난 기록 — new_item 줄은 숨긴 품목으로 만들어 지출·결제 내역에 잡히고 품목 목록에는 안 보임', async () => {
+  const e = env(); await call(e, '/state');
+  await call(e, '/items', 'POST', { name: '있는품목', stock_unit: 'ea', price: 1000, new_vendor: { name: '예전업체', payment_method: '계좌입금', pay_timing: 'month' } });
+  const file = { format: 'dachaeum-past-receipts', rows: [
+    { date: '2025-02-05', vendor: '예전업체', item: '예전 마스크', new_item: true, qty: 20, bonus_qty: 10, amount: 495000 },
+    { date: '2025-04-21', vendor: '예전업체', item: '예전 마스크', new_item: true, qty: 2, amount: 74800 },
+    { date: '2025-04-21', vendor: '예전업체', item: '있는품목', qty: 3, amount: 3000 }] };
+  const r = await call(e, '/past-records', 'POST', file);
+  assert.equal(r.status, 200); assert.deepEqual([r.data.added, r.data.new_items], [3, 1]);
+  const st = (await call(e, '/state')).data;
+  assert.ok(!st.items.some(i => i.name === '예전 마스크'));
+  assert.equal((await call(e, '/report?month=2025-02')).data.spend_total, 495000);
+  const apr = (await call(e, '/report?month=2025-04')).data;
+  assert.equal(apr.spend_total, 77800);
+  assert.equal(apr.payments.find(p => p.name === '예전업체').lines.length, 2);
+  // 다시 넣어도 품목·기록이 두 번 안 생김
+  const again = await call(e, '/past-records', 'POST', file);
+  assert.deepEqual([again.data.added, again.data.skipped, again.data.new_items], [0, 3, 0]);
+  assert.equal(e.inv.prepare(`SELECT count(*) AS n FROM inv_items WHERE name = '예전 마스크'`).get().n, 1);
+  // 업체가 없거나 new_item 표시가 없으면 넣지 않음
+  assert.equal((await call(e, '/past-records', 'POST', { format: 'dachaeum-past-receipts', rows: [{ date: '2025-03-01', vendor: '예전업체', item: '또없는품목', qty: 1, amount: 1 }] })).status, 400);
+  assert.equal((await call(e, '/past-records', 'POST', { format: 'dachaeum-past-receipts', rows: [{ date: '2025-03-01', vendor: '없는업체', item: 'x', new_item: true, qty: 1, amount: 1 }] })).status, 400);
+});
+
 test('user 11-29: 지난 기록 — 선결제 품목의 돈 나간 줄은 선결제 신규 구매로, 업체 보관 잔량은 그대로', async () => {
   const e = env(); await call(e, '/state');
   const it = e.inv.prepare(`SELECT * FROM inv_items WHERE prepaid = 1 LIMIT 1`).get();

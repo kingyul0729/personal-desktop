@@ -151,8 +151,8 @@ export function TxLog({ notify, item }: { notify: (m: string) => void; item?: In
       if (d?.format !== 'dachaeum-past-receipts' || !Array.isArray(d.rows)) { notify('지난 기록 파일이 아니에요.'); return; }
       const sum = d.rows.reduce((a: number, r: { amount?: number }) => a + (Number(r.amount) || 0), 0);
       if (!await askConfirm({ title: '지난 기록을 넣을까요?', message: `${d.rows.length}건 · ${fmtWon(sum)} · 병원재고 변화 없음` })) return;
-      const r = await invSend('POST', '/past-records', d) as { added: number; skipped: number };
-      notify(`${r.added}건 넣었어요.${r.skipped ? ` 이미 있는 ${r.skipped}건은 건너뛰었어요.` : ''}`); announceInventory(); void load();
+      const r = await invSend('POST', '/past-records', d) as { added: number; skipped: number; new_items?: number };
+      notify(`${r.added}건 넣었어요.${r.skipped ? ` 이미 있는 ${r.skipped}건은 건너뛰었어요.` : ''}${r.new_items ? ` 예전 품목 ${r.new_items}개는 목록에 안 보이게 만들었어요.` : ''}`); announceInventory(); void load();
     } catch (e) { notify(errText(e)); }
   };
   const editable = (t: InvTx) => (t.kind === 'in' || t.kind === 'out' || t.kind === 'prepaid_in') && !t.daily_date && !t.cancelled_at;

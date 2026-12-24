@@ -655,18 +655,31 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
       const today = kstToday();
       const vendors = await all(db, 'SELECT id, name, pay_timing, payment_method FROM inv_vendors');
       const items = await all(db, 'SELECT id, name, vendor_id, stock_unit, hospital_stock, vendor_stock, prepaid FROM inv_items');
-      const missing = [], plan = [];
+      const missing = [], plan = [], newItems = [];
       for (const [k, r] of rows.entries()) {
         const date = String(r?.date || ''), qty = num(r?.qty), bonus = num(r?.bonus_qty) || 0, amount = num(r?.amount);
         if (!okDate(date) || date >= today) { missing.push(`${k + 1}번째 줄 날짜`); continue; }
         if (!(qty > 0) || !(amount >= 0)) { missing.push(`${k + 1}번째 줄 수량·금액`); continue; }
         const v = r.vendor ? vendors.find(x => x.name === String(r.vendor).trim()) : null;
         if (r.vendor && !v) { missing.push(`업체 '${r.vendor}'`); continue; }
-        const cands = items.filter(x => x.name === String(r.item || '').trim() && (!v || x.vendor_id === v.id));
+        const name = String(r.item || '').trim();
+        const cands = items.filter(x => x.name === name && (!v || x.vendor_id === v.id));
+        // 지금은 안 쓰는 예전 제품(2026-12-24 사용자 2025년 명세서): 줄에 new_item이 있고 업체가 있으면 숨긴 품목(active 0)으로 만들어 기록만 건다 — 품목 목록·일일재고에는 안 보임
+        if (!cands.length && r.new_item && v && name) {
+          let ni = newItems.find(x => x.name === name && x.vendor_id === v.id);
+          if (!ni) { ni = { id: null, name, vendor_id: v.id, stock_unit: String(r.unit || 'ea').slice(0, 10), hospital_stock: 0, vendor_stock: 0, prepaid: 0, fresh: true }; newItems.push(ni); }
+          plan.push({ date, qty, bonus, amount, item: ni, memo: r.memo ? String(r.memo).slice(0, 200) : '' }); continue;
+        }
         if (cands.length !== 1) { missing.push(`품목 '${r.item}'${v ? ` (${v.name})` : ''}`); continue; }
         plan.push({ date, qty, bonus, amount, item: cands[0], memo: r.memo ? String(r.memo).slice(0, 200) : '' });
       }
       if (missing.length) return bad(`앱에 없는 이름이 있어 넣지 않았어요: ${[...new Set(missing)].join(', ')}`);
+      for (const ni of newItems) {
+        const res = await db.prepare(`INSERT INTO inv_items (name, vendor_id, category, stock_unit, order_unit, pack_qty, price, min_stock, memo, sort, active, created_at, updated_at) VALUES (?, ?, NULL, ?, ?, 1, NULL, 0, '지난 기록용 품목', 900, 0, ?, ?)`)
+          .bind(ni.name, ni.vendor_id, ni.stock_unit, ni.stock_unit, Date.now(), Date.now()).run();
+        ni.id = res.meta?.last_row_id;
+        if (!ni.id) ni.id = (await one(db, 'SELECT id FROM inv_items WHERE name = ? AND vendor_id = ? ORDER BY id DESC LIMIT 1', ni.name, ni.vendor_id)).id;
+      }
       const now = Date.now(), stmts = [], marks = new Set();
       let added = 0, skipped = 0;
       for (const p of plan) {
@@ -692,7 +705,7 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
       }
       for (const key of marks) stmts.push(db.prepare(`INSERT OR IGNORE INTO inv_meta (key, value) VALUES (?, ?)`).bind(key, JSON.stringify({ date: today, by: user, past: true })));
       for (let i = 0; i < stmts.length; i += 50) await db.batch(stmts.slice(i, i + 50));
-      return json({ ok: true, added, skipped, total: plan.reduce((a, p) => a + p.amount, 0) });
+      return json({ ok: true, added, skipped, total: plan.reduce((a, p) => a + p.amount, 0), new_items: newItems.length });
     }
     if (m === 'PATCH' && path.startsWith('/tx/')) {
       // 메모, 그리고 입고·출고·선결제 반입의 수량(2026-11-09 사용자 문서 7·8번): 고친 전후 차이만 재고에 반영, 결제금액은 그대로.
