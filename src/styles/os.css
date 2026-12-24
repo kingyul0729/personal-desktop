@@ -4855,3 +4855,38 @@ body:has(.pb-costpage) .mac-alert-back { z-index: 1000020; }
 .pb-check th, .pb-check td { padding: 8px 14px; border-top: 1px solid #eef0f3; text-align: left; font-size: 13.5px; }
 .pb-check th { color: #8a9099; font-weight: 500; font-size: 12.5px; }
 .pb-check th:not(:first-child), .pb-check td:not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* 연말 보고 그림 2번처럼(2026-12-24 사용자 '1번에서 2번처럼', 연말 보고만 — 숫자·계산 그대로)
+   전년도 대비: 두 해 구매금액 + 길이 막대(큰 쪽 100%) · 전년 대비 증감액 크게 + 'N% 감소'
+   월별 운영 비교: 줄 사이 선 없이 석 달마다 가는 선, 총 구매금액 칸 연한 바탕
+   업체별 구매 비중: 목록 머리(업체명 · 구매금액 · 비중), 구매금액 칸 연한 바탕
+   연간 예약표 집계: 칸마다 얇은 테두리 상자(이름 위 · 숫자 아래) */
+.rp-yoy2 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 40px; row-gap: 14px; align-items: start; }
+.rp-yoy2 > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rp-yoy2 span { font-size: 13.5px; color: #4b525c; white-space: nowrap; }
+.rp-yoy2 b { font-size: 28px; line-height: 36px; font-weight: 800; color: #20252d; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rp-yoy2 small { font-size: 14px; color: #5b636e; }
+.rp-yoy-bar { display: block; height: 10px; border-radius: 999px; background: #e9ecf0; overflow: hidden; margin-top: 6px; }
+.rp-yoy-bar em { display: block; height: 100%; border-radius: 999px; background: #7f8796; }
+.rp-yoy-bar.is-cur em { background: #4a78b8; }
+.rp-year .rp-yoy2 { margin-top: 2px; }
+@container sfw (max-width: 520px) { .rp-yoy2 { grid-template-columns: minmax(0, 1fr); } .rp-yoy2 b { font-size: 24px; } }
+
+.sf-wrap .rp-year .rp-months tbody tr td { border-bottom: 0; }
+.sf-wrap .rp-year .rp-months tbody tr.rp-qend td { border-bottom: 1px solid #e3e6ea; }
+.sf-wrap .rp-year .rp-months th:last-child, .sf-wrap .rp-year .rp-months td:last-child { background: #f1f5fa; }
+.sf-wrap .rp-year .rp-months tbody tr.iv-total-row td { border-top: 1px solid #dfe3e8; }
+
+.rp-year .rp-share-list li.rp-share-h { border-top: 0; border-bottom: 1px solid #dfe3e8; padding: 2px 0 6px; font-size: 12.5px; color: #737b87; }
+.rp-year .rp-share-list li.rp-share-h i { visibility: hidden; }
+.rp-year .rp-share-list li.rp-share-h span, .rp-year .rp-share-list li.rp-share-h b, .rp-year .rp-share-list li.rp-share-h em { color: #737b87; font-weight: 500; }
+.rp-year .rp-share-list li { grid-template-columns: 11px minmax(0, 1fr) minmax(112px, auto) 52px; border-top: 0; }
+.rp-year .rp-share-list li > b { text-align: right; background: #f1f5fa; padding: 2px 10px; margin: -6px 0; align-self: stretch; display: flex; align-items: center; justify-content: flex-end; }
+.rp-year .rp-share-list li.rp-share-h > b { background: #f1f5fa; margin: -2px 0 -6px; }
+
+.rp-year .rp-ybook .rp-m4 { column-gap: 14px; }
+.rp-year .rp-ybook .rp-m4 > div, .rp-year .rp-ybook .rp-m4 > div:first-child { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; padding: 12px 18px; border: 1px solid #dfe3e8; border-radius: 10px; }
+.rp-year .rp-ybook .rp-m4 span { font-size: 13.5px; color: #4b525c; }
+.rp-year .rp-ybook .rp-m4 b { font-size: 26px; line-height: 34px; }
+@container sfw (max-width: 520px) { .rp-year .rp-ybook .rp-m4 { row-gap: 10px; } .rp-year .rp-ybook .rp-m4 > div:nth-child(odd) { padding-left: 18px; border-left: 1px solid #dfe3e8; } }
+@media print { .rp-yoy-bar, .rp-yoy-bar em, .rp-year .rp-months td:last-child, .rp-year .rp-share-list li > b { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }

@@ -389,10 +389,13 @@ export function YoyBuy({ year, buy, plan, total }: { year: number; buy?: YearBuy
   if (buy === 'fail') return <div className="rp-yoy">{head()}<p className="sf-hint is-warn">조회 실패</p></div>;
   if (!plan || !total) return <div className="rp-yoy">{head()}<p className="sf-hint">비교 자료 없음</p></div>;
   const [pl, cl] = yoyLabel(year, plan);
+  // 2026-12-24 사용자 그림 '1번에서 2번처럼': 두 해 구매금액 아래 길이 막대(큰 쪽 = 100%) · 전년 대비는 증감액 크게 + 'N% 감소/증가'
+  const top = Math.max(total.prev, total.cur, 1), w = (v: number) => `${Math.max(0, Math.min(100, (v / top) * 100))}%`;
+  const chg = total.rate == null ? '—' : total.rate === 0 ? '변화 없음' : `${Math.abs(total.rate).toFixed(1)}% ${total.rate < 0 ? '감소' : '증가'}`;
   return <div className="rp-yoy">{head(<small className="rp-yoy-period">비교 기간 {pl} · {cl}{plan.differ ? ' · 비교 기간 상이 · 참고용 중간 집계' : ''}</small>)}
-    <div className="rp-row r1 c3"><div><dt>{year - 1}년 총 구매금액</dt><dd><b>{n0(total.prev)}원</b></dd></div>
-      <div><dt>{year}년 비교 금액</dt><dd><b>{n0(total.cur)}원</b></dd></div>
-      <div><dt>전년 대비 증감</dt><dd><b>{rateS(total.rate)}</b></dd><dd className="iv-tile-cmp"><span>{wonS(total.diff)}</span></dd></div></div>
+    <div className="rp-yoy2"><div><span>{year - 1}년 구매금액</span><b>{n0(total.prev)}원</b><i className="rp-yoy-bar is-prev"><em style={{ width: w(total.prev) }} /></i></div>
+      <div><span>{year}년 구매금액</span><b>{n0(total.cur)}원</b><i className="rp-yoy-bar is-cur"><em style={{ width: w(total.cur) }} /></i></div>
+      <div><span>전년 대비</span><b>{wonS(total.diff)}</b><small>{chg}</small></div></div>
   </div>;
 }
 // 소진율 = 연간 사용량 ÷ (연초 원내 재고 + 연간 원내 입고량) × 100 — 분모 0·연초 재고가 마이너스(기록 부족)면 확인 불가, 100% 넘어도 보정하지 않음
@@ -419,7 +422,7 @@ export function VendorShare({ list, total }: { list: { name: string; amount: num
       {slices.map(sl => { const len = (sl.amount / sum) * C, el = <circle key={sl.name} cx="75" cy="75" r={R0} fill="none" stroke={sl.color} strokeWidth={W}
         strokeDasharray={`${Math.max(len - gap, 0.5)} ${C}`} strokeDashoffset={-off} transform="rotate(-90 75 75)"><title>{`${sl.name} ${n0(sl.amount)}원 · ${pct(sl.amount)}%`}</title></circle>; off += len; return el; })}
     </svg><div className="rp-donut-c"><span>총 구매금액</span><b>{n0(total)}원</b></div></div>
-    <ul className="rp-share-list">{rows.map((v, i) => <li key={v.name}><i style={{ background: SHARE_HUES[i] || SHARE_REST }} /><span>{v.name}</span><b>{n0(v.amount)}원</b><em>{pct(v.amount)}%</em></li>)}</ul>
+    <ul className="rp-share-list"><li className="rp-share-h" aria-hidden="true"><i /><span>업체명</span><b>구매금액</b><em>비중</em></li>{rows.map((v, i) => <li key={v.name}><i style={{ background: SHARE_HUES[i] || SHARE_REST }} /><span>{v.name}</span><b>{n0(v.amount)}원</b><em>{pct(v.amount)}%</em></li>)}</ul>
     {sum !== Math.round(total) && <p className="sf-hint is-warn">업체 합계 {n0(sum)}원 · 총 구매금액과 {n0(Math.abs(total - sum))}원 차이 · 집계 확인 필요</p>}
   </div>;
 }
@@ -530,7 +533,7 @@ export function YearReport({ year, months, perf, list, book, bookFail, prev, met
     <div className="rp-split">
     <Block n={++n} title="월별 운영 비교" sub="단위: 원">
       <div className="iv-scroll"><table className="sf-table iv-year rp-months rp-tight"><thead><tr><th>월</th><th className="num">일반 구매</th><th className="num">선결제 구매</th><th className="num">총 구매금액</th></tr></thead>
-        <tbody>{rowsM.map(x => <tr key={x.m} className={x.mid ? 'rp-mid' : ''}><td><b>{mm(x.m)}</b>{x.tag && x.tag !== '기록 없음' && x.tag !== '아직' && x.tag !== '조회 실패' && <small className="rp-mtag">{x.tag}</small>}</td>
+        <tbody>{rowsM.map((x, i) => <tr key={x.m} className={[x.mid ? 'rp-mid' : '', i % 3 === 2 && i < 11 ? 'rp-qend' : ''].filter(Boolean).join(' ') || undefined}><td><b>{mm(x.m)}</b>{x.tag && x.tag !== '기록 없음' && x.tag !== '아직' && x.tag !== '조회 실패' && <small className="rp-mtag">{x.tag}</small>}</td>
           {x.future || !x.r || (x.tag === '기록 없음') ? <td className="num" colSpan={3}><small className="iv-muted">{x.tag}</small></td> : <>
             <td className="num">{n0(x.r.spend_general)}</td><td className="num">{x.r.spend_prepaid ? n0(x.r.spend_prepaid) : '—'}</td><td className="num"><b>{n0(x.r.spend_total)}</b></td></>}</tr>)}
           <tr className="iv-total-row"><td>합계</td>

@@ -44,14 +44,14 @@ test('user 12-12 밤: 결산 요약 안 전년도 대비 — 등록된 2025 합�
   const empty = Array.from({ length: 12 }, (_, i) => ({ month: `2025-${String(i + 1).padStart(2, '0')}`, general: 0, prepaid: 0, total: 0 }));
   const sum = { amount: 6873694, from: 4, to: 11 };
   const done = text(ui.year(mm, null, { prev: empty, cut: null, sum }, '2027-01-05'));
-  assert.match(done, /전년도 대비 구매 현황 비교 기간 2025년 5~12월 · 2026년 5~12월 2025년 총 구매금액 6,873,694원 2026년 비교 금액 3,000,000원 전년 대비 증감 −56\.4% −3,873,694원/);
+  assert.match(done, /전년도 대비 구매 현황 비교 기간 2025년 5~12월 · 2026년 5~12월 2025년 구매금액 6,873,694원 2026년 구매금액 3,000,000원 전년 대비 −3,873,694원 56\.4% 감소/);
   assert.doesNotMatch(done, /상이/);
   assert.doesNotMatch(done.split('전년도 대비')[0], /6,873,694/); // 연간 총 구매금액 아래 중복 표시 없음
   const mid = text(ui.year(mm, null, { prev: empty, cut: null, sum }, '2026-12-12'));
   assert.match(mid, /비교 기간 2025년 5~12월 · 2026\.05\.01~2026\.12\.12 · 비교 기간 상이 · 참고용 중간 집계/);
   // 2025 1~4월 상세 기록을 더하면 기간이 1월부터, 5~12월 합계에 같은 기간 상세가 들어와도 두 번 안 더함
   const more = empty.map((r, i) => (i === 1 ? { ...r, general: 200000, total: 200000 } : i === 6 ? { ...r, general: 999, total: 999 } : r));
-  assert.match(text(ui.year(mm, null, { prev: more, cut: null, sum }, '2027-01-05')), /2025년 2~12월 · 2026년 2~12월 2025년 총 구매금액 7,073,694원 2026년 비교 금액 3,900,000원/);
+  assert.match(text(ui.year(mm, null, { prev: more, cut: null, sum }, '2027-01-05')), /2025년 2~12월 · 2026년 2~12월 2025년 구매금액 7,073,694원 2026년 구매금액 3,900,000원/);
   assert.match(text(ui.year(mm, null, null, '2027-01-05')), /전년도 대비 구매 현황 비교 자료 없음/);
   assert.match(text(ui.year(mm, null, 'fail', '2027-01-05')), /전년도 대비 구매 현황 조회 실패/);
 });
@@ -70,7 +70,7 @@ test('user 11-30: 총 피부관리 인원 = 성과표 관리 수 합', async () 
 test('user 12-12: 업체별 구매 비중 — 금액 큰 업체부터 · 비중 = 업체 ÷ 합계 · 팀장 결제 제외 · 합계가 총 구매금액과 다르면 집계 확인 필요', () => {
   const list = [{ name: '나', amount: 250000, leader: false }, { name: '가', amount: 750000, leader: false }, { name: '팀', amount: 90000, leader: true }, { name: '영', amount: 0, leader: false }];
   const t = text(ui.share(list, 1000000));
-  assert.match(t, /총 구매금액 1,000,000원 가 750,000원 75% 나 250,000원 25%/);
+  assert.match(t, /총 구매금액 1,000,000원 업체명 구매금액 비중 가 750,000원 75% 나 250,000원 25%/);
   assert.doesNotMatch(t, /팀|영|집계 확인/);
   assert.match(text(ui.share(list, 1100000)), /100,000원 차이 · 집계 확인 필요/);
   const many = Array.from({ length: 8 }, (_, i) => ({ name: `업체${i + 1}`, amount: 800 - i * 50, leader: false }));
