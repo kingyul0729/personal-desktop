@@ -388,11 +388,10 @@ export function YoyBuy({ year, buy, plan, total }: { year: number; buy?: YearBuy
   const head = (side?: React.ReactNode) => <div className="rp-yoy-h"><h4 className="iv-paysub">전년도 대비 구매 현황</h4>{side}</div>;
   if (buy === 'fail') return <div className="rp-yoy">{head()}<p className="sf-hint is-warn">조회 실패</p></div>;
   if (!plan || !total) return <div className="rp-yoy">{head()}<p className="sf-hint">비교 자료 없음</p></div>;
-  const [pl, cl] = yoyLabel(year, plan);
   // 2026-12-24 사용자 그림 '1번에서 2번처럼': 두 해 구매금액 아래 길이 막대(큰 쪽 = 100%) · 전년 대비는 증감액 크게 + 'N% 감소/증가'
   const top = Math.max(total.prev, total.cur, 1), w = (v: number) => `${Math.max(0, Math.min(100, (v / top) * 100))}%`;
   const chg = total.rate == null ? '—' : total.rate === 0 ? '변화 없음' : `${Math.abs(total.rate).toFixed(1)}% ${total.rate < 0 ? '감소' : '증가'}`;
-  return <div className="rp-yoy">{head(<small className="rp-yoy-period">비교 기간 {pl} · {cl}{plan.differ ? ' · 비교 기간 상이 · 참고용 중간 집계' : ''}</small>)}
+  return <div className="rp-yoy">{head() /* 2026-12-24 사용자 '비교 기간 … 문장 삭제' */}
     <div className="rp-yoy2"><div><span>{year - 1}년 구매금액</span><b>{n0(total.prev)}원</b><i className="rp-yoy-bar is-prev"><em style={{ width: w(total.prev) }} /></i></div>
       <div><span>{year}년 구매금액</span><b>{n0(total.cur)}원</b><i className="rp-yoy-bar is-cur"><em style={{ width: w(total.cur) }} /></i></div>
       <div><span>전년 대비</span><b>{wonS(total.diff)}</b><small>{chg}</small></div></div>
