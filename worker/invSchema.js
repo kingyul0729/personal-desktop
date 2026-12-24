@@ -589,6 +589,18 @@ export async function ensureInvSchema(db) {
         fixes = `${fixes} prevyear1`.trim();
       } catch (e) { console.error('prevyear1', e); }
     }
+    if (!fixes.includes('prevyear2')) {
+      // 2026-12-24 사용자 '1월은 내가 안 산 거니까 그냥 1년': 2025년 등록 합계(5~12월)에 full — 2~4월은 지난 기록, 1월은 구매 0원, 전년도 비교는 1~12월
+      try {
+        const row = await db.prepare(`SELECT value FROM inv_meta WHERE key = 'year_total:2025'`).first();
+        let v = null; try { v = row ? JSON.parse(row.value) : null; } catch { v = null; }
+        const qs = [];
+        if (v && Number(v.amount) === 6873694 && !v.full) qs.push(db.prepare(`UPDATE inv_meta SET value = ? WHERE key = 'year_total:2025'`).bind(JSON.stringify({ ...v, full: true })));
+        qs.push(db.prepare(`INSERT OR REPLACE INTO inv_meta (key, value) VALUES ('fixes', ?)`).bind(`${fixes} prevyear2`.trim()));
+        await db.batch(qs);
+        fixes = `${fixes} prevyear2`.trim();
+      } catch (e) { console.error('prevyear2', e); }
+    }
     if (!fixes.includes('leavelog1')) {
       // 2026-11-20 사용자: 연차 기록 수정·취소 — 기록은 지우지 않고 취소 표시(취소일·사유)와 정정 줄 연결(ref_id)만 더함. 있는 기록·숫자는 그대로.
       for (const col of ['cancelled_at TEXT', 'cancel_reason TEXT', 'ref_id INTEGER']) {

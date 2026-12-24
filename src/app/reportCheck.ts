@@ -139,12 +139,13 @@ export function buyPeriodLabel(year: number, r: BuyRange): [string, string] {
 
 // 연간 결산 요약 안 전년도 비교 v2(2026-12-12 밤 사용자): 총 구매금액만 · 전년도에 등록된 합계(inv_meta year_total — 'M~N월' 기간 한 줄)도 쓴다.
 // 합계 기간 안의 달은 합계만 쓰고(그 달의 상세 기록은 더하지 않음 — 중복 방지, 합계를 상세로 바꾸지도 않음), 합계 기간 밖 달의 상세 기록만 더해 기간을 넓힌다.
-export type YearSummary = { amount: number; from: number; to: number } | null; // 달 번호 0~11
-export function summaryOf(t: { amount: number | null; range?: string | null } | null | undefined): YearSummary {
+// full(2026-12-24 사용자 '1월은 내가 안 산 거니까 그냥 1년'): 합계 기간 밖 달은 기록이 없으면 구매 0원 — 비교 기간은 늘 1~12월.
+export type YearSummary = { amount: number; from: number; to: number; full?: boolean } | null; // 달 번호 0~11
+export function summaryOf(t: { amount: number | null; range?: string | null; full?: boolean } | null | undefined): YearSummary {
   if (!t || t.amount == null || !Number.isFinite(Number(t.amount))) return null;
   const m = /(\d{1,2})\s*~\s*(\d{1,2})\s*월/.exec(t.range || '');
   const from = m ? Number(m[1]) - 1 : 0, to = m ? Number(m[2]) - 1 : 11;
-  return from >= 0 && to <= 11 && from <= to ? { amount: Math.round(Number(t.amount)), from, to } : null;
+  return from >= 0 && to <= 11 && from <= to ? { amount: Math.round(Number(t.amount)), from, to, ...(t.full ? { full: true } : {}) } : null;
 }
 export type YoyPlan = { start: number; end: number; endDay: number | null; prevStart: number; prevEnd: number; summary: YearSummary; differ: boolean };
 export function yoyPlan(prev: BuyMonth[] | null, sum: YearSummary, cur: BuyMonth[], asOf: string | null): YoyPlan | null {
@@ -154,7 +155,7 @@ export function yoyPlan(prev: BuyMonth[] | null, sum: YearSummary, cur: BuyMonth
     return r ? { ...r, prevStart: r.start, prevEnd: r.end, summary: null, differ: false } : null;
   }
   const extra = (prev || []).map((m, i) => (i < sum.from || i > sum.to) && hasBuy(m) ? i : -1).filter(i => i >= 0);
-  const prevStart = Math.min(sum.from, ...extra), prevEnd = Math.max(sum.to, ...extra);
+  const prevStart = sum.full ? 0 : Math.min(sum.from, ...extra), prevEnd = sum.full ? 11 : Math.max(sum.to, ...extra);
   const curEnd = asOf ? Number(asOf.slice(5, 7)) - 1 : 11, end = Math.min(prevEnd, curEnd);
   if (end < prevStart) return null;
   const endDay = asOf && end === curEnd ? Number(asOf.slice(8, 10)) : null;

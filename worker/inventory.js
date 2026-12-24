@@ -940,7 +940,7 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
       const year = /^\d{4}$/.test(url.searchParams.get('year') || '') ? url.searchParams.get('year') : '';
       const row = year ? await db.prepare(`SELECT value FROM inv_meta WHERE key = ?`).bind(`year_total:${year}`).first() : null;
       let v = null; try { v = row ? JSON.parse(row.value) : null; } catch { v = null; }
-      return json(v && Number.isFinite(Number(v.amount)) ? { year, amount: Math.round(Number(v.amount)), range: v.range || null } : { year, amount: null });
+      return json(v && Number.isFinite(Number(v.amount)) ? { year, amount: Math.round(Number(v.amount)), range: v.range || null, ...(v.full ? { full: true } : {}) } : { year, amount: null });
     }
     if (m === 'GET' && path === '/buy-year') {
       // 전년도 대비 구매 현황(2026-12-12 사용자): 그 해 달마다 일반·선결제·총 구매금액(월말 보고와 같은 계산 monthReport) — to=YYYY-MM-DD면 그 날까지만(뒤 달은 null)

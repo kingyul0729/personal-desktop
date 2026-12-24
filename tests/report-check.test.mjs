@@ -112,6 +112,19 @@ test('user 12-12 밤 전년도 비교 v2: 등록된 합계 기간 + 그 밖 상�
   assert.equal(yoyTotal(yoyPlan(full(2025, 0, 0).map((m, i) => (i === 3 ? { ...m, prepaid: 5, total: 0 } : m)), null, cur, null), full(2025, 0, 0), cur, null).rate, null); // 전년도 0원 → 증감률 —
 });
 
+test('user 12-24: 1월은 안 산 것 — full이면 전년도 비교는 늘 1~12월, 2~4월 지난 기록은 더하고 5월 이후는 합계만', () => {
+  const sum = summaryOf({ amount: 1000, range: '5~12월', full: true });
+  assert.deepEqual(sum, { amount: 1000, from: 4, to: 11, full: true });
+  const cur = full(2026, 100, 0);
+  const prev = full(2025, 0, 0).map((m, i) => (i >= 1 && i <= 4 ? { ...m, general: 10, total: 10 } : m)); // 2~5월 지난 기록 · 1월 없음
+  const p = yoyPlan(prev, sum, cur, null);
+  assert.deepEqual([p.start, p.end, p.prevStart, p.prevEnd], [0, 11, 0, 11]);
+  assert.deepEqual(yoyTotal(p, prev, cur, null), { prev: 1030, cur: 1200, diff: 170, rate: 16.5 });
+  assert.deepEqual(yoyLabel(2026, p), ['2025년 1~12월', '2026년 1~12월']);
+  const mid = yoyPlan(prev, sum, cur, '2026-12-24');
+  assert.deepEqual(yoyLabel(2026, mid), ['2025년 1~12월', '2026.01.01~2026.12.24']);
+});
+
 test('user 12-23: 재고 숫자 표시 — 장·개·박스 정수, 하루 1개 미만은 사용 주기, kg·ml 소수 유지, 하루 평균 분모는 진료일', async () => {
   const { qtyText, perDayText, yearItemUse } = await import('../src/app/reportCheck.ts');
   assert.equal(qtyText(9.98, 'ea'), '10'); assert.equal(qtyText(446, 'sheet'), '446'); assert.equal(qtyText(1.25, 'kg'), '1.25');
