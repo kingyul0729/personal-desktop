@@ -4910,3 +4910,87 @@ body:has(.pb-costpage) .mac-alert-back { z-index: 1000020; }
 
 /* 연말 ⑤ 사용량이 첫 재고조사일부터일 때 작은 날짜(2026-12-25 사용자 '재고 계산 = 시작 재고 + 입고 − 끝 재고') */
 .rp-since { display: block; font-size: 11px; color: #8a9099; font-weight: 400; line-height: 1.2; }
+
+/* ===== 디자인 정리(2026-12-25 사용자 '전체적으로 AI 디자인 요소 정리, 가격표는 가격표에 맞게 · 재고/직원은 업무 화면에 맞게' — 비교 그림 확인 후 '수정된 디자인 그대로, 기능 유지'). 모양만, 기능·숫자·배치 그대로 ===== */
+
+/* ── 가격표: 가격표 종이와 같은 바탕·글자색 ───────────────── */
+.web-os .price-board, .web-os .price-board .pb-top { background: #f2f0ed; }
+.web-os .price-board .pb-top { border-bottom: 1px solid #e3ded6; box-shadow: none; }
+.web-os .price-board .pb-top h2 { color: #1c2b3a; font-weight: 700; letter-spacing: -.01em; }
+.web-os .pb-tabs button { color: #8a837b; font-weight: 500; border-bottom-width: 2px; }
+.web-os .pb-tabs button small { color: #bdb6ad; font-size: 11px; margin-left: 4px; }
+.web-os .pb-tabs button.is-on { color: #1c2b3a; font-weight: 700; border-bottom-color: #1c2b3a; }
+.web-os .pb-tabs button.is-on small { color: #8a837b; }
+.web-os .pb-modes { gap: 0; }
+.web-os .pb-modes button { position: relative; border: 0; border-radius: 0; background: none; color: #8a837b; padding: 0 12px; font-weight: 500; }
+.web-os .pb-modes button + button::before { content: ''; position: absolute; left: 0; top: 50%; height: 12px; margin-top: -6px; border-left: 1px solid #d9d3cb; }
+.web-os .pb-modes button[aria-pressed="true"] { background: none; border: 0; color: #1c2b3a; font-weight: 700; }
+.web-os .price-board .pb-menu, .web-os .pb-focus, .web-os .pb-edit.is-quiet { color: #9a938b; }
+.web-os .pb-dots { background: rgba(242, 240, 237, .94); color: #7a736b; border: 1px solid #e3ded6; border-radius: 6px; padding: 6px 10px; gap: 6px; font-size: 12px; }
+.web-os .pb-dots button { width: 6px; height: 6px; border-radius: 3px; background: #d2cbc2; }
+.web-os .pb-dots button.is-on { width: 16px; background: #1c2b3a; }
+.web-os .pb-view .pb-float.pb-nav { color: #b0a99f; }
+
+/* ── 재고·직원: 업무 장부처럼 — 알약·배지·카드 속 회색 상자 없이 선으로 나눔 ── */
+.web-os .sf-wrap { --ui-card-r: 8px; --app-line: #e4e7eb; }
+/* 탭: 회색 알약 → 글자 + 밑줄 */
+.web-os .sf-wrap .sf-pills, .web-os .sf-wrap .sf-seg { gap: 24px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.web-os .sf-wrap .sf-hubtabs { border-bottom: 1px solid #e4e7eb; align-self: stretch; }
+.web-os .sf-wrap .sf-pills button, .web-os .sf-wrap .sf-seg button { height: auto; min-height: 0; padding: 9px 0 10px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: #7b828c; font-weight: 500; box-shadow: none; }
+.web-os .sf-wrap .sf-pills button[aria-pressed="true"], .web-os .sf-wrap .sf-pills button[aria-checked="true"], .web-os .sf-wrap .sf-seg button[aria-pressed="true"], .web-os .sf-wrap .sf-seg button[aria-checked="true"], .web-os .sf-wrap .sf-seg button[aria-selected="true"] { background: none; border-color: transparent; border-bottom-color: #1b1f27; color: #1b1f27; font-weight: 600; }
+.web-os .sf-wrap .iv-ifilter { gap: 18px; }
+.web-os .sf-wrap .iv-ifilter button small, .web-os .sf-wrap .iv-ifilter button span { color: #a3a9b1; }
+
+/* 카드: 둥글기 줄이고 그림자 없이 얇은 선 */
+.web-os .sf-wrap .iv-sec, .web-os .sf-wrap .iv-block, .web-os .sf-wrap .sf-cal, .web-os .sf-wrap .sf-side, .web-os .sf-wrap .vb-card, .web-os .sf-wrap .iv-split-detail, .web-os .sf-wrap .iv-split-list, .web-os .sf-wrap .lv-card, .web-os .sf-wrap .bk-card, .web-os .sf-wrap .sf-perf > section, .web-os .sf-wrap .iv-dcard, .web-os .sf-wrap .iv-daybar, .web-os .ed-wrap .ed-list, .web-os .ed-wrap .ed-main { border-radius: 8px; border-color: #e4e7eb; box-shadow: none; }
+
+/* 숫자 요약 카드 3장 → 한 줄 띠 */
+.web-os .sf-wrap .iv-cards { gap: 0; border: 1px solid #e4e7eb; border-radius: 8px; background: #fff; overflow: hidden; }
+.web-os .sf-wrap .iv-card { border: 0; border-radius: 0; background: none; box-shadow: none; padding: 16px 20px; }
+.web-os .sf-wrap .iv-card + .iv-card { border-left: 1px solid #eceef1; }
+.web-os .sf-wrap .iv-card > strong { font-size: 22px; font-weight: 600; }
+
+/* 품목별 재고 숫자 띠: 회색 상자 → 위아래 선 */
+.web-os .sf-wrap .iv-hub-stats { background: none; border: 0; border-top: 1px solid #eceef1; border-bottom: 1px solid #eceef1; border-radius: 0; padding: 14px 0; }
+.web-os .sf-wrap .iv-hub-stats b, .web-os .sf-wrap .iv-hub-stats strong { font-weight: 600; }
+
+/* 상태 표시: 알약 → 글자만 */
+.web-os .sf-wrap .iv-tag { background: none; border: 0; box-shadow: none; padding: 0; border-radius: 0; font-weight: 600; font-size: 12px; }
+.web-os .sf-wrap .iv-tag.is-low { color: #c2504a; }
+.web-os .sf-wrap .iv-tag.is-bring { color: #1b1f27; font-weight: 700; }
+.web-os .sf-wrap .iv-kind { background: none; border: 0; padding: 0; color: #8a9099; font-weight: 500; }
+.web-os .rp-state { background: none !important; border: 0 !important; padding: 0; border-radius: 0; font-weight: 700; }
+
+/* 보고서: 번호 네모 → 번호 글자, 안쪽 회색 상자 없앰 */
+.web-os .iv-num i { width: auto; height: auto; min-width: 0; margin-right: 10px; border-radius: 0; background: none !important; color: #a3a9b1; font-size: 15px; font-weight: 600; }
+.web-os .rp-mminor { background: none; border-top: 1px solid #eceef1; border-radius: 0; padding: 12px 0 0; }
+
+/* 직원: 동그라미 이름표 → 이름 글자색만 */
+.web-os .sf-wrap .sf-srow .ui-avatar { display: none; }
+.web-os .lv-name { width: auto !important; height: auto !important; padding: 0 4px 0 0; background: none !important; border-radius: 0 !important; font-size: 16px; }
+.web-os .lv-sum { background: none; border-left: 1px solid #eceef1; border-radius: 0; }
+/* 달력 칸 속 회색 칩 → 글자 줄 */
+.web-os .sf-wrap .sf-ev { background: none; border: 0; padding: 0 2px; }
+.web-os .sf-wrap .sf-ev.is-off { color: #8a9099; }
+
+/* 품목 목록: 카드 상자 → 줄 목록 */
+.web-os .sf-wrap .iv-split-list li button { border: 0; border-radius: 6px; background: none; box-shadow: none; }
+.web-os .sf-wrap .iv-split-list li button[aria-current="true"] { background: #f1f2f4; }
+.web-os .sf-wrap .vb-list button { border: 0; border-radius: 6px; background: none; }
+.web-os .sf-wrap .vb-list button[aria-current="true"] { background: #f1f2f4; }
+
+.web-os .sf-wrap .iv-dstate, .web-os .sf-wrap .iv-off-tag { background: none; border: 0; padding: 0; border-radius: 0; color: #8a9099; font-weight: 500; }
+/* 입출고 내역: 줄마다 상자 → 표 줄(아래 선) */
+.web-os .sf-wrap .iv-txrow { border: 0; border-bottom: 1px solid #eef0f2; border-radius: 0; background: none; min-height: 56px; }
+.web-os .sf-wrap .iv-txrow.is-group { background: #f8f9fa; }
+.web-os .sf-wrap .iv-txrow.is-src-paid { background: #f2f3f6; }
+.web-os .sf-wrap .iv-txrow.is-src-pp { background: #f4f5f8; }
+.web-os .sf-wrap .iv-txgrid { gap: 0; }
+.web-os .sf-wrap .iv-txrow.is-head { border-bottom-color: #e4e7eb; min-height: 36px; }
+.web-os .sf-wrap .iv-inv-mini { border: 0; background: none; box-shadow: none; color: #a3a9b1; }
+/* 연차 사용 내역: 색 상자 → 글자 */
+.web-os .lv-tags button { background: none !important; border: 0 !important; box-shadow: none; padding-left: 0; }
+/* 누를 수 없는 버튼: 회색 채움 → 흐린 선 */
+.web-os .sf-wrap .sf-btn:disabled, .web-os .sf-wrap .sf-btn[aria-disabled="true"] { background: #fff; border-color: #e4e7eb; color: #b6bbc2; }
+/* 예약표 숫자 띠·카드 */
+.web-os .sf-wrap .bk-sum { border-radius: 8px; border-color: #e4e7eb; }
