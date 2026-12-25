@@ -14,7 +14,7 @@
 // - 단위는 숫자만 비교하지 않고 품목에 등록된 구성수량(pack_qty: 주문단위 1개 = 재고단위 몇 개)으로 환산.
 // - 입고·출고 기록 삭제 = 그 기록이 바꾼 병원재고·업체 보관 잔량를 정확히 되돌림(기록마다 증감값을 저장해 둠).
 // - 단가 미확인 품목은 price=null 그대로(0원으로 바꾸지 않음).
-import { flowUse } from './invFlow.js';
+import { flowUse, yearUse } from './invFlow.js';
 import { useCheck } from './invUseCheck.js';
 import { isRedDay } from './redDays.js';
 import { dailyPatientsAuto } from './staff.js';
@@ -958,41 +958,40 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
       return json({ year, to, months });
     }
     if (m === 'GET' && path === '/year-use') {
-      // 연말 재고·사용량 소진율(2026-12-12 사용자): 소진율 = 연간 사용량(출고) ÷ (연초 원내 재고 + 연간 원내 입고량) — 업체 보관(미입고)·재고 맞추기(조정)는 넣지 않음, 계산만(새 표 없음)
+      // 연말 재고·사용량(2026-12-25 사용자 문서 '연말 집계 로직 최종 수정'): 소진율 = 연간 사용량 ÷ (기초 재고 + 연간 입고(지난 기록 포함)) — 계산만(새 표 없음)
       const year = /^\d{4}$/.test(url.searchParams.get('year') || '') ? url.searchParams.get('year') : kstToday().slice(0, 4);
       const from = `${year}-01-01`, to = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('to') || '') && url.searchParams.get('to').startsWith(year) ? url.searchParams.get('to') : `${year}-12-31`;
-      const rows = await all(db, `SELECT i.id, i.hospital_stock,
-          (SELECT coalesce(sum(t.hospital_delta), 0) FROM inv_tx t WHERE t.item_id = i.id AND t.deleted_at IS NULL AND t.date >= ?) AS since_start,
-          (SELECT coalesce(sum(t.hospital_delta), 0) FROM inv_tx t WHERE t.item_id = i.id AND t.deleted_at IS NULL AND t.kind IN ('in','prepaid_in') AND t.date BETWEEN ? AND ?) AS in_qty,
-          (SELECT coalesce(sum(t.qty), 0) FROM inv_tx t WHERE t.item_id = i.id AND t.deleted_at IS NULL AND t.kind = 'out' AND t.date BETWEEN ? AND ?) AS used,
-          (SELECT count(*) FROM inv_tx t WHERE t.item_id = i.id AND t.deleted_at IS NULL AND t.date < ?) AS before_n,
-          (SELECT min(t.date) FROM inv_tx t WHERE t.item_id = i.id AND t.deleted_at IS NULL AND t.date BETWEEN ? AND ?) AS first_date
-        FROM inv_items i WHERE i.daily_mode IS NOT NULL AND (i.price IS NULL OR i.price <> 0)`, from, from, to, from, to, from, from, to);
-      // 하루 평균 분모(2026-12-23 사용자 '실제 재고 기록 기간과 진료일 수 기준'): 품목의 기록 시작일(그 해 이전 기록이 있으면 1/1)부터
-      // 마지막 재고조사일(일일재고 마지막 날, 없으면 기준일)까지의 진료일 = 빨간 날(일요일·공휴일)과 병원휴무(staff_day_status clinic_off)를 뺀 날
+      // 하루 평균 분모(2026-12-25 사용자 문서 7번): 연간 사용량 ÷ 집계 기간 진료일 — 이월 품목은 1/1부터, 첫 해·새 품목은 최초 기록 달 1일부터, 집계 마감일(오늘을 넘지 않음)까지,
+      // 빨간 날(일요일·공휴일)과 병원휴무(staff_day_status clinic_off) 제외
+      const today = kstToday(), cut = to < today ? to : today;
       const lastDaily = (await one(db, `SELECT max(date) AS d FROM inv_daily WHERE date BETWEEN ? AND ?`, from, to))?.d || null;
-      const recTo = lastDaily || to;
       let offSet = new Set();
-      try { offSet = new Set((await all(db, `SELECT work_date FROM staff_day_status WHERE status = 'clinic_off' AND work_date BETWEEN ? AND ?`, from, recTo)).map(r => r.work_date)); } catch { /* 표가 없으면 빨간 날만 */ }
+      try { offSet = new Set((await all(db, `SELECT work_date FROM staff_day_status WHERE status = 'clinic_off' AND work_date BETWEEN ? AND ?`, from, cut)).map(r => r.work_date)); } catch { /* 표가 없으면 빨간 날만 */ }
       const clinicDays = (a, z) => { let n = 0; for (let d = new Date(`${a}T00:00:00Z`); d.toISOString().slice(0, 10) <= z; d.setUTCDate(d.getUTCDate() + 1)) { const k = d.toISOString().slice(0, 10); if (!isRedDay(k) && !offSet.has(k)) n++; } return n; };
       // 사용량 검증(2026-12-13 사용자): 그 해 사용 기록을 한 줄씩 다시 읽어 달별 합계·중복·단위·기간 의심 줄(읽기만) + 집계에서 빠진 출고 건수
       const outs = await all(db, `SELECT t.item_id, t.date, t.daily_date, t.qty, t.hospital_delta, t.memo FROM inv_tx t JOIN inv_items i ON i.id = t.item_id
         WHERE t.deleted_at IS NULL AND t.kind = 'out' AND t.date BETWEEN ? AND ? AND i.daily_mode IS NOT NULL AND (i.price IS NULL OR i.price <> 0)`, from, to);
       const chk = useCheck(outs);
-      // 사용량 = 시작 재고 + 입고 − 끝 재고(2026-12-25 사용자, invFlow.js): 연간·달별 모두 같은 기준 — 출고 기록 합은 검증(중복·단위 의심 줄)에만
+      const recUsed = new Map();
+      for (const o of outs) recUsed.set(o.item_id, (recUsed.get(o.item_id) || 0) + (o.qty || 0));
+      // 연간 사용량 = invFlow.yearUse(지난 기록 포함·기초 재고 이월·첫 해는 첫 재고조사 기준) · 달별(months)은 월말 보고와 같은 flowUse — 두 값은 합치지 않고 검증에만 견줌
       const mp = Array.from({ length: 12 }, (_, i) => { const mf = `${year}-${String(i + 1).padStart(2, '0')}-01`, ml = `${year}-${String(i + 1).padStart(2, '0')}-${String(new Date(Date.UTC(+year, i + 1, 0)).getUTCDate()).padStart(2, '0')}`;
         return { key: String(i), from: mf, to: ml < to ? ml : to }; }).filter(p => p.from <= to);
-      const fl = await flowUse(db, [{ key: 'y', from, to }, ...mp], all);
+      const fl = await flowUse(db, mp, all);
+      const yu = await yearUse(db, from, to, all);
+      const pdays = await all(db, `SELECT date, json_extract(extra, '$.modeling_people') AS n FROM inv_daily WHERE date BETWEEN ? AND ? AND json_extract(extra, '$.modeling_people') IS NOT NULL`, from, cut);
+      const peopleIn = (a, b) => { const r = pdays.filter(d => d.date >= a && d.date <= b); return r.length ? r.reduce((t, d) => t + (Number(d.n) || 0), 0) : null; };
       const ex = await one(db, `SELECT sum(CASE WHEN i.daily_mode IS NULL THEN 1 ELSE 0 END) AS nondaily, sum(CASE WHEN i.daily_mode IS NOT NULL AND i.price = 0 THEN 1 ELSE 0 END) AS sample
         FROM inv_tx t JOIN inv_items i ON i.id = t.item_id WHERE t.deleted_at IS NULL AND t.kind = 'out' AND t.date BETWEEN ? AND ?`, from, to);
-      return json({ year, to, excluded: { nondaily: ex?.nondaily || 0, sample: ex?.sample || 0 },
-        rec_to: recTo,
-        items: rows.map(r => { const c = chk.get(r.id); const recFrom = r.before_n > 0 ? from : r.first_date;
-          const days = recFrom && recFrom <= recTo ? clinicDays(recFrom, recTo) : null;
-          const y = fl.get('y').get(r.id), since = y?.since || null, from2 = since || recFrom, days2 = since ? (since <= recTo ? clinicDays(since, recTo) : null) : days;
-          const months = Array.from({ length: 12 }, (_, i) => fl.get(String(i))?.get(r.id)?.used ?? 0);
-          return { id: r.id, opening: y?.opening ?? round(r.hospital_stock - r.since_start), in_qty: round(r.in_qty), used: y?.used ?? 0, rec_used: round(r.used), since, has_before: r.before_n > 0, rec_from: from2 || null, clinic_days: days2,
-          months, rows: c ? c.rows : 0, flags: c ? c.flags : [] }; }) });
+      return json({ year, to, cut, excluded: { nondaily: ex?.nondaily || 0, sample: ex?.sample || 0 }, rec_to: lastDaily || cut,
+        items: [...yu.values()].map(y => { const c = chk.get(y.id);
+          const recFrom = y.mode === 'carry' ? from : y.first_date ? `${y.first_date.slice(0, 7)}-01` : null;
+          const days = recFrom && recFrom <= cut ? clinicDays(recFrom, cut) : null;
+          const checks = [...y.checks]; if (y.used != null && !days) checks.push({ kind: 'days_zero' });
+          const months = Array.from({ length: 12 }, (_, i) => fl.get(String(i))?.get(y.id)?.used ?? 0);
+          // 모델링팩 하루 평균 = 적어 둔 사용 인원(명) ÷ 같은 진료일(2026-12-25 사용자 '가' — 재고는 kg 그대로)
+          const people = /모델링/.test(y.name || '') && recFrom && recFrom <= cut ? peopleIn(recFrom, cut) : null;
+          return { ...y, checks, people, rec_used: round(recUsed.get(y.id) || 0), has_before: y.mode === 'carry', rec_from: recFrom, clinic_days: days, months, rows: c ? c.rows : 0, flags: c ? c.flags : [] }; }) });
     }
     if (m === 'GET' && path === '/report-year') {
       const year = /^\d{4}$/.test(url.searchParams.get('year') || '') ? url.searchParams.get('year') : kstToday().slice(0, 4);
@@ -1094,11 +1093,13 @@ async function monthReport(db, month, brief = false, until = null) {
     .filter(i => flow.get(i.id)?.used != null && Math.abs(flow.get(i.id).used) > 1e-9).map(i => ({ ...i, used: flow.get(i.id).used, since: flow.get(i.id).since }));
   // 영업일 = 피부관리 인원이 있는 날. 인원을 안 적은 달(성과 미입력)은 일일재고를 적은 날로(사용량이 있는데 '기록 없음'으로 보이지 않게)
   const openDays = days.open_days || days.record_days || 0;
+  // 모델링팩 사용 인원 합(일일재고 '사용 인원', 적은 날만 — 안 적은 달은 null)
+  const mp = await one(db, `SELECT count(*) AS c, coalesce(sum(json_extract(extra, '$.modeling_people')), 0) AS n FROM inv_daily WHERE date BETWEEN ? AND ? AND json_extract(extra, '$.modeling_people') IS NOT NULL`, from, to);
   const out = {
     month, spend_total: generalPaid + (spend.prepaid || 0) - leaderPrepaid - balUsed, spend_buy: generalPaid + (spend.prepaid || 0) - leaderPrepaid, bal_used: balUsed, bal_refund: Math.round(refund?.n || 0),
     spend_general: generalPaid, spend_prepaid: (spend.prepaid || 0) - leaderPrepaid,
     in_count: spend.in_count || 0, no_invoice: spend.no_invoice || 0, no_amount: spend.no_amount || 0, patients: days.patients || 0, open_days: openDays,
-    usage: usage.map(u => ({ ...u, used: round(u.used), per_day: openDays ? Math.round((u.used / openDays) * 10) / 10 : null })),
+    usage: usage.map(u => ({ ...u, used: round(u.used), per_day: openDays ? Math.round((u.used / openDays) * 10) / 10 : null, ...(/모델링/.test(u.name) ? { people: mp?.c ? mp.n : null } : {}) })),
   };
   if (brief) return out;
   // 결제 내역(2026-11-12 사용자: 원장님 제출용, 모든 업체를 결제 시점별로 · 결제 상태는 자동 — 주문 시 = 결제 완료, 월말 = 그 달 말까지 결제 예정 → 다음 달부터 결제 완료)

@@ -1315,7 +1315,8 @@ test('user 12-13: /year-use 사용량 검증 — 달별 합·중복 의심·단�
   const it = r.items.find(x => x.id === 1005);
   // 사용량은 재고 증감 기준(2026-12-25): 5/1은 수량 4가 아니라 재고가 40 줄어든 줄 → 40(단위 확인으로 따로 표시됨)
   assert.deepEqual(it.months.slice(2, 7), [14, 6, 40, 50, 1]);
-  assert.equal(it.used, 111); assert.equal(it.rec_used, 75);
+  assert.equal(it.used, null); assert.equal(it.rec_used, 75); // 첫 조사(3/1) 재고가 그 전 입고(0)보다 많아 연말 사용량은 산정 불가(12-25 문서 5-4) — 달별은 월말 기준 그대로
+  assert.ok(it.checks.some(c => c.kind === 'pre_neg'));
   const kinds = it.flags.map(f => f.kind).sort();
   assert.deepEqual(kinds, ['dup', 'dup', 'odd', 'period', 'unit']);
   assert.ok(it.flags.find(f => f.kind === 'dup' && f.daily && f.date === '2026-03-02' && f.n === 2));
@@ -1377,7 +1378,7 @@ test('user 12-15: unitfix2 — 모델링팩 봉→kg, 리라신 개→ea + ml로
   assert.equal(e.inv.prepare(`SELECT qty FROM inv_tx WHERE item_id = ? AND kind = 'in'`).get(li.id).qty, 9); // 두 번 안 함
 });
 
-test('user 12-23: /year-use 하루 평균 분모 = 품목 기록 시작일 ~ 마지막 재고조사일의 진료일(일요일·공휴일·병원휴무 제외)', async () => {
+test('user 12-23 → 12-25 문서 7번: /year-use 하루 평균 분모 = 최초 기록 달 1일 ~ 집계 마감일의 진료일(일요일·공휴일·병원휴무 제외)', async () => {
   const e = env(); await call(e, '/state');
   const ins = (date, kind, qty, h) => e.inv.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, hospital_delta, vendor_delta, created_at) VALUES ('${date}', '${kind}', 1005, ${qty}, ${h}, 0, 1)`).run();
   ins('2026-06-01', 'in', 50, 50); ins('2026-06-05', 'out', 10, -10);
@@ -1388,7 +1389,8 @@ test('user 12-23: /year-use 하루 평균 분모 = 품목 기록 시작일 ~ 마
   const it = d.items.find(x => x.id === 1005);
   assert.equal(d.rec_to, '2026-06-13');
   assert.equal(it.rec_from, '2026-06-01');
-  assert.equal(it.clinic_days, 9); // 6/1~6/13 13일 − 일요일 6/7 − 선거일 6/3 − 현충일 6/6 − 병원휴무 6/10
+  assert.equal(it.mode, 'new'); // 그 해 장부가 0에서 시작 → 새 품목, 기초 0 확인
+  assert.equal(it.clinic_days, 165); // 6/1~12/23 진료일(빨간 날·병원휴무 6/10 뺌) — 집계 마감일까지
 });
 
 test('user 12-25: 사용량 = 시작 재고 + 입고 − 끝 재고 · 그 전 기록이 없어 시작 재고가 0보다 적으면 첫 재고조사일부터 · 안 적은 날 쓴 양도 들어감', async () => {
@@ -1404,15 +1406,78 @@ test('user 12-25: 사용량 = 시작 재고 + 입고 − 끝 재고 · 그 전 �
   const y = (await call(e, '/year-use?year=2026')).data.items.find(x => x.id === 1005);
   // 6/1 실사 뒤 42 + 입고 400 − 250 + 그날 적은 사용 3 = 195 (적은 사용만 더하면 14)
   assert.equal(y.since, '2026-06-01');
-  assert.equal(y.used, 42 + 400 - 250 + 3);
+  assert.equal(y.used, null); // 12-25 문서 5-4: 첫 조사 이전을 산정할 수 없으면 이후만으로 연간을 대신하지 않음
   assert.equal(y.rec_used, 14);
+  assert.ok(y.checks.some(c => c.kind === 'pre_neg')); // 6/1 재고 42가 그 전 입고(0)보다 많음 → 기초 0 가정이 안 맞아 검증 대상, 연간은 첫 조사 이후만
   const jun = (await call(e, '/report?month=2026-06')).data.usage.find(u => u.id === 1005);
   const jul = (await call(e, '/report?month=2026-07')).data.usage.find(u => u.id === 1005);
   assert.deepEqual([jun.used, jun.since, jul.used, jul.since], [42 + 100 - 60 + 3, '2026-06-01', 60 + 300 - 250, null]);
-  assert.equal(y.months[5] + y.months[6], y.used); // 달별 합 = 연간
+  assert.equal(y.months[5] + y.months[6], 42 + 400 - 250 + 3); // 달별(월말 기준)은 그대로
   // 1월 재고를 알면(장부가 0 이상) 처음부터: 1/1 재고 20을 맞추면 20 + 400 − 250
   ins('2025-12-31', 'adjust', 547, 547); // −527 → 20
   e.inv.prepare(`UPDATE inv_tx SET hospital_delta = 25, qty = 25 WHERE item_id = 1005 AND date = '2026-06-01' AND kind = 'adjust'`).run(); // 6/1 실사 차이도 그만큼 줄어듦
   const y2 = (await call(e, '/year-use?year=2026')).data.items.find(x => x.id === 1005);
   assert.deepEqual([y2.since, y2.opening, y2.used], [null, 20, 20 + 400 - 250]);
+});
+
+test('user 12-25 문서 연말 집계: 첫 해 = 기초 0 + 첫 조사까지 입고(지난 기록 포함) − 첫 조사 재고, 이후는 수불 · 같은 거래 지난 기록은 한 번 · 2027년은 12/31 재고 자동 이월(반복해도 같음) · 기록·재고 그대로', async () => {
+  const e = env(); await call(e, '/state');
+  const ins = (date, kind, qty, h, daily = null, memo = null, cancelled = null) => e.inv.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, hospital_delta, vendor_delta, daily_date, memo, cancelled_at, created_at) VALUES (?, ?, 1005, ?, ?, 0, ?, ?, ?, 1)`).run(date, kind, qty, h, daily, memo, cancelled);
+  const past = '지난 기록 · 병원재고 추가 안 함';
+  ins('2026-01-05', 'in', 100, 0, null, past); ins('2026-04-24', 'in', 100, 0, null, past); ins('2026-05-18', 'in', 100, 0, null, past);
+  ins('2026-03-03', 'in', 50, 0, null, past, 1); // 취소한 지난 기록은 안 셈
+  ins('2026-06-01', 'adjust', 545, 545, '2026-06-01'); // 첫 재고조사: 장부 −500 → 45
+  ins('2026-07-02', 'prepaid_in', 500, 500); ins('2026-07-02', 'in', 500, 0, null, past); // 같은 거래가 지난 기록으로도 있음 → 한 번만
+  ins('2026-08-01', 'adjust', 425, -425, '2026-08-01'); // 545 → 120
+  e.inv.prepare(`UPDATE inv_items SET hospital_stock = 120 WHERE id = 1005`).run();
+  const before = e.inv.prepare('SELECT count(*) AS n, sum(hospital_delta) AS h FROM inv_tx').get();
+  // 날짜·수량만 같고 같은 거래명세서로 확인되지 않으면 → 합치지도 빼지도 않고 확정 안 함('—')
+  const u = (await call(e, '/year-use?year=2026')).data.items.find(x => x.id === 1005);
+  assert.deepEqual([u.used, u.est, u.burn], [null, false, null]);
+  assert.ok(u.checks.some(c => c.kind === 'dup_unsure' && c.date === '2026-07-02'));
+  // 같은 거래명세서에 걸려 있으면 같은 거래로 확인 → 한 번만
+  const ids = e.inv.prepare(`SELECT id FROM inv_tx WHERE item_id = 1005 AND date = '2026-07-02'`).all().map(r => r.id);
+  for (const id of ids) e.inv.prepare('INSERT INTO inv_invoice_links (invoice_id, tx_id) VALUES (77, ?)').run(id);
+  const y = (await call(e, '/year-use?year=2026')).data.items.find(x => x.id === 1005);
+  assert.deepEqual([y.mode, y.est, y.since, y.count, y.pre, y.post], ['first', true, '2026-06-01', 45, 300 - 45, 45 + 500 - 120]);
+  assert.deepEqual([y.used, y.in_qty, y.past_in, y.real_in, y.opening, y.burn], [680, 800, 300, 500, 0, 85]);
+  assert.deepEqual(y.merged, [{ date: '2026-07-02', qty: 500 }]); assert.equal(y.checks.length, 0);
+  assert.equal(y.rec_from, '2026-01-01'); // 최초 기록 달(지난 기록 1/5) 1일부터
+  const jun = (await call(e, '/report?month=2026-06')).data.usage.find(u => u.id === 1005); // 월말 계산은 그대로(지난 기록 안 셈)
+  assert.equal(jun?.used ?? 0, 0); // 사용량 0이면 월말 줄 없음
+  // 2027년: 2026-12-31 재고 120이 기초로 이월, 사용 20 → 20 · 두 번 불러도 같음
+  ins('2027-01-10', 'out', 20, -20, '2027-01-10'); e.inv.prepare(`UPDATE inv_items SET hospital_stock = 100 WHERE id = 1005`).run();
+  for (let k = 0; k < 2; k++) {
+    const z = (await call(e, '/year-use?year=2027&to=2027-01-31')).data.items.find(x => x.id === 1005);
+    assert.deepEqual([z.mode, z.est, z.opening, z.in_qty, z.used, z.rec_from], ['carry', false, 120, 0, 20, '2027-01-01']);
+  }
+  const y2 = (await call(e, '/year-use?year=2026')).data.items.find(x => x.id === 1005);
+  assert.equal(y2.used, 680); // 2027년 기록은 2026년에 안 들어감
+  // 2027년에 처음 기록된 품목인데 장부가 0에서 시작하지 않음(기초 재고 확인 안 됨) → 2026년 0 가정을 재사용하지 않고 '—'
+  const other = e.inv.prepare(`SELECT id FROM inv_items WHERE daily_mode IS NOT NULL AND (price IS NULL OR price <> 0) AND id <> 1005 AND id NOT IN (SELECT item_id FROM inv_tx) LIMIT 1`).get().id;
+  e.inv.prepare(`UPDATE inv_items SET hospital_stock = 30 WHERE id = ?`).run(other);
+  e.inv.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, hospital_delta, vendor_delta, daily_date, created_at) VALUES ('2027-01-05', 'out', ?, 5, -5, 0, '2027-01-05', 1)`).run(other);
+  const o = (await call(e, '/year-use?year=2027&to=2027-01-31')).data.items.find(x => x.id === other);
+  assert.deepEqual([o.mode, o.used, o.est, o.burn], ['none', null, false, null]);
+  assert.ok(o.checks.some(c => c.kind === 'no_opening'));
+  e.inv.prepare(`DELETE FROM inv_tx WHERE item_id = ? AND date = '2027-01-05'`).run(other); e.inv.prepare(`UPDATE inv_items SET hospital_stock = 0 WHERE id = ?`).run(other);
+  const now = e.inv.prepare('SELECT count(*) AS n, sum(hospital_delta) AS h FROM inv_tx').get();
+  assert.deepEqual([now.n, now.h], [before.n + 1, before.h - 20]); // 읽기만(더한 건 테스트의 2027 출고 한 줄뿐)
+});
+test('user 12-25 가: 모델링팩 사용 인원 합(적은 날만) — 월말 usage.people · 연말 people, 다른 품목엔 없음 · 재고 그대로', async () => {
+  const e = env(); await call(e, '/state');
+  e.inv.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, hospital_delta, vendor_delta, created_at) VALUES ('2026-11-01', 'in', 1011, 10, 10, 0, 1)`).run();
+  const day = (date, n) => e.inv.prepare(`INSERT INTO inv_daily (date, patients, extra) VALUES (?, 10, ?)`).run(date, JSON.stringify({ modeling_people: n }));
+  day('2026-11-03', 5); day('2026-11-04', 6); day('2026-11-05', null);
+  e.inv.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, hospital_delta, vendor_delta, daily_date, created_at) VALUES ('2026-11-04', 'out', 1011, 1, -1, 0, '2026-11-04', 1)`).run();
+  e.inv.prepare(`UPDATE inv_items SET hospital_stock = 9 WHERE id = 1011`).run();
+  const before = e.inv.prepare('SELECT hospital_stock AS h FROM inv_items WHERE id = 1011').get().h;
+  const r = (await call(e, '/report?month=2026-11')).data;
+  const mo = r.usage.find(u => u.id === 1011);
+  assert.equal(mo.people, 11); assert.ok(r.usage.filter(u => u.id !== 1011).every(u => !('people' in u)));
+  const oct = (await call(e, '/report?month=2026-10')).data.usage.find(u => u.id === 1011);
+  if (oct) assert.equal(oct.people, null);
+  const y = (await call(e, '/year-use?year=2026')).data.items.find(x => x.id === 1011);
+  assert.ok(y.people == null || y.people === 11);
+  assert.equal(e.inv.prepare('SELECT hospital_stock AS h FROM inv_items WHERE id = 1011').get().h, before);
 });

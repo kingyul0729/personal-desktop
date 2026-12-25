@@ -140,6 +140,27 @@ test('user 12-13: 연말 ⑤ 연간 사용량 = 사용 기록 직접 합 · 월�
   assert.match(bad, /시트팩 중복 의심 10\/5 · 같은 마감일 사용 기록 2줄 · 합 20/);
 });
 
+test('user 12-25 문서: 연말 ⑤ 첫 해 품목(기초 0 적용)은 표 아래 공통 안내 한 줄만 · 월별 합계와 달라도 확인 필요 아님 · 배지·기간 글자 없음 · 이월만 있으면 안내 없음', () => {
+  const u = used => [{ id: 7, name: '시트팩', stock_unit: 'ea', used, per_day: null }];
+  const months = Array.from({ length: 12 }, (_, i) => ({ ...rep(`2026-${String(i + 1).padStart(2, '0')}`, 0), open_days: 20, usage: i === 9 ? u(100) : [] }));
+  const NOTE = '사용량은 거래명세서 및 재고 기록을 기준으로 산출하였으며, 미확인 기초 재고는 0으로 적용하였습니다.';
+  const first = { id: 7, name: '시트팩', stock_unit: 'ea', mode: 'first', est: true, since: '2026-06-01', opening: 0, in_qty: 800, used: 680, has_before: false, months: [0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0], rows: 3, flags: [], checks: [] };
+  const five = text(ui.year(months, null, null, '2026-12-31', [first])).split('연간 재고·사용량')[1];
+  assert.match(five, /시트팩 ea 680 /);
+  assert.ok(five.includes(NOTE));
+  assert.doesNotMatch(five, /집계 확인 필요|6\/1부터|추정|기초 재고 미확인/);
+  const carry = text(ui.year(months, null, null, '2026-12-31', [{ ...first, mode: 'carry', est: false, used: 100 }]));
+  assert.ok(!carry.includes(NOTE));
+  const neg = text(ui.year(months, null, null, '2026-12-31', [{ ...first, est: false, used: null, checks: [{ kind: 'pre_neg', date: '2026-06-01', qty: -45 }] }]));
+  assert.match(neg, /집계 확인 필요 1품목/);
+  assert.match(neg, /첫 조사 이전 사용량 음수/);
+  const negFive = neg.split('연간 재고·사용량')[1];
+  assert.match(negFive, /시트팩 ea — — /); // 사용량·하루 평균 모두 '—'
+  assert.ok(negFive.includes('‘—’는 사용량을 산정할 수 없는 품목입니다.'));
+  assert.ok(!negFive.includes(NOTE)); // 0 가정을 실제로 적용한 품목이 없으면 그 안내는 없음
+  assert.ok(!five.includes('‘—’는'));
+});
+
 test('user 12-14: 연말 ⑤ 소진율 칸·② 월평균 줄 없음 (계산 함수는 남음)', () => {
   const u = [{ id: 7, name: '시트팩', stock_unit: 'ea', used: 10, per_day: null }];
   const months = Array.from({ length: 12 }, (_, i) => ({ ...rep(`2026-${String(i + 1).padStart(2, '0')}`, 1000), open_days: 20, usage: u }));
@@ -147,4 +168,17 @@ test('user 12-14: 연말 ⑤ 소진율 칸·② 월평균 줄 없음 (계산 함
   assert.doesNotMatch(y, /소진율/);
   assert.doesNotMatch(y, /월평균/);
   assert.match(y, /시트팩 ea 120 /);
+});
+
+test('user 12-25 가: 모델링팩 하루 평균 = 사용 인원 ÷ 같은 날 수 \'N.N명\' · 재고·사용량은 kg 그대로 (월말·연말)', () => {
+  const mo = (used, people) => ({ id: 1011, name: '보관용 모델링팩', stock_unit: 'kg', used, per_day: 0.2, people });
+  const a = { ...rep('2026-11', 1000), open_days: 20, usage: [mo(4, 113)] }, b = { ...rep('2026-10', 1000), open_days: 20, usage: [mo(3, null)] };
+  const m = text(ui.month(a, b)).split('재고·사용량 현황')[1];
+  assert.match(m, /보관용 모델링팩 명\/일 — 5\.7명/); // 10월 사용 인원 미입력 → '—'(0명 아님), 11월 113 ÷ 20 = 5.65 → 5.7명
+  const months = Array.from({ length: 12 }, (_, i) => ({ ...rep(`2026-${String(i + 1).padStart(2, '0')}`, 0), open_days: 20, usage: i === 10 ? [mo(4, 113)] : [] }));
+  const y = { id: 1011, name: '보관용 모델링팩', stock_unit: 'kg', mode: 'carry', est: false, used: 4.5, people: 300, clinic_days: 120, has_before: true, months: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4.5, 0], rows: 2, flags: [], checks: [] };
+  const five = text(ui.year(months, null, null, '2026-12-31', [y])).split('연간 재고·사용량')[1];
+  assert.match(five, /보관용 모델링팩 kg 4\.5 2\.5명 /); // 사용량 kg 그대로, 하루 평균 300 ÷ 120 = 2.5명
+  const none = text(ui.year(months, null, null, '2026-12-31', [{ ...y, used: null, checks: [{ kind: 'pre_neg', date: '2026-06-01', qty: -1 }] }])).split('연간 재고·사용량')[1];
+  assert.match(none, /보관용 모델링팩 kg — — /); // 사용량을 산정할 수 없으면 하루 평균도 '—'
 });
