@@ -472,7 +472,8 @@ export function YearReport({ year, months, perf, list, book, bookFail, meta, at,
     const r = months[i] || null, p = perf ? perf[i] : undefined;
     const future = m > cur, mid = m === cur;
     const has = !!r && (r.spend_total || r.in_count || r.patients || r.usage.length || r.payments?.some(x => x.amount > 0 || (x.lines?.length ?? 0) > 0));
-    const days = r ? (p === undefined ? r.open_days : recordDays(m, r.open_days, p)) : null, mg = r ? (p === undefined ? r.patients : managedOf(m, r.patients, p)) : null;
+    // 연말 ① 피부관리 인원 = 1~12월 모두 성과표 관리 수 합(2026-12-25 사용자 — ④ 직원별 총 관리 수 합계와 같게, 월말 보고 10월 이전은 일일재고 그대로), 성과를 못 받은 달은 null
+    const days = r ? (p === undefined ? r.open_days : recordDays(m, r.open_days, p)) : null, mg = r ? (p === undefined ? r.patients : p ? managedSum(p) : null) : null;
     const tag = future ? '아직' : !r ? '조회 실패' : mid ? '중간 집계' : !has && !days ? '기록 없음' : '';
     return { m, r, p, future, mid, has, days, mg, dg: p === undefined ? null : designatedOf(p ?? null), hrs: p === undefined ? null : hoursOf(p ?? null), tag };
   });

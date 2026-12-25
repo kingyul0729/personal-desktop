@@ -173,8 +173,8 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [name, setName] = useState('');
   const tall = useTall();
-  // 프로그램 비교(2026-11-26 사용자): [한 장] [프로그램 비교] — 비교는 상담용이라 탭 줄·편집 버튼 숨김
-  const [mode, setMode] = useState<'one' | 'compare' | 'print'>(() => { try { const m = localStorage.getItem('price-mode'); return m === 'compare' || m === 'print' ? m : 'one'; } catch { return 'one'; } });
+  // 보기 [한 장] [순서지] — [프로그램 비교]는 2026-12-25 사용자 '겹치는 프로그램 비교 화면 삭제'로 뺌(비용 비교 페이지와 겹침, 기기에 남은 'compare'는 한 장으로)
+  const [mode, setMode] = useState<'one' | 'print'>(() => { try { return localStorage.getItem('price-mode') === 'print' ? 'print' : 'one'; } catch { return 'one'; } });
   useEffect(() => { try { localStorage.setItem('price-mode', mode); } catch { /* 이 기기 편의 */ } }, [mode]);
   const [programs, setPrograms] = useState<ProgramData>(emptyPrograms);
   useEffect(() => { if (editing) loadPrograms().then(setPrograms).catch(() => undefined); }, [editing]);
@@ -201,7 +201,6 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
   const picsFolder = files.folders.find(f => f.name === PICS);
   const allPics = useMemo(() => files.images.filter(i => i.folderId === picsFolder?.id), [files.images, picsFolder?.id]);
   const [picsOpen, setPicsOpen] = useState(false);
-  const [compareCat, setCompareCat] = useState(''), [compareNames, setCompareNames] = useState<string[]>([]);
   const [weeksOpen, setWeeksOpen] = useState(false), [weeksFrom, setWeeksFrom] = useState<string[] | null>(null);
   const current = folders.find(f => f.id === tab || f.id.endsWith(`:${tab}`)) ?? folders[0];
   useEffect(() => { if (current) { try { localStorage.setItem('price-tab', current.id); } catch { /* 이 기기 편의 */ } onLocation?.(current.id); } }, [current?.id]);
@@ -233,11 +232,11 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
     const pool = files.images.filter(i => i.folderId === costFolder?.id);
     setCmpImgs((r.images ?? []).map(m => ({ label: m.label || '', image: pool.find(i => looseName(i.name) === looseName(m.name)) })).filter((x): x is { label: string; image: PriceImage } => !!x.image));
     setCmpStart({ members: r.members, label: r.label, doc: docHint(images[page]?.name ?? ''), n: Date.now() }); };
-  const weeksCat = mode === 'compare' ? compareCat : current?.name ?? '';
+  const weeksCat = current?.name ?? '';
   const weeks = weeksFor(allWeeks, weeksCat);
   const pageKey = `${current?.id ?? ''}${docImages ? `:${doc}` : ''}`;
   const page = Math.min(pages[pageKey] ?? 0, Math.max(0, images.length - 1));
-  const weeksNames = mode === 'compare' ? compareNames : images[page] ? [images[page].name] : [];
+  const weeksNames = images[page] ? [images[page].name] : [];
   const weeksHere = weeksOnly(weeks, weeksCat, weeksNames);
   const pics = picGroups(weeksFor(allPics, weeksCat), weeksCat);
   const canPics = pics.length > 0; // 빈 '설명 그림' 버튼(추가용)은 환자 화면에 안 보이게 — 추가는 [편집] 안에서
@@ -426,7 +425,6 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
       {!editing && mode !== 'print' && canPics && <button type="button" className={`pb-weeks${pics.length ? '' : ' is-empty'}`} onClick={() => setPicsOpen(true)}><Images size={16} />설명 그림</button>}
       {!editing && files.authenticated && <div className="pb-modes" role="group" aria-label="보기">
         <button type="button" aria-pressed={mode === 'one'} onClick={() => setMode('one')}>한 장</button>
-        <button type="button" aria-pressed={mode === 'compare'} onClick={() => setMode('compare')}>프로그램 비교</button>
         <button type="button" aria-pressed={mode === 'print'} onClick={() => setMode('print')}>순서지</button></div>}
       {!editing && <button type="button" className="pb-focus" aria-label={focus ? '꽉 찬 화면 끄기' : '꽉 찬 화면'} aria-pressed={focus} onClick={toggleFocus}><Maximize2 size={16} strokeWidth={1.8} /></button>}
       {mode !== 'one' && !editing ? null : files.authenticated ? <button type="button" className={`pb-edit${editing ? ' is-on' : ' is-quiet'}`} aria-label={editing ? '완료' : '편집'} title={editing ? undefined : '편집'} onClick={() => { setEditing(v => !v); setError(''); setNotice(''); }}>{editing ? '완료' : <Pencil size={15} />}</button>
@@ -455,7 +453,6 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
       {current && <button type="button" className="pb-add" disabled={pending} onClick={() => pick(IMG, f => { if (!tooBig(f)) openDialog({ type: 'add', file: f }); })}><Plus size={16} />가격표 추가</button>}
       {current && <ProgramEditor category={current.name} data={programs} onChange={setPrograms} />}
     </div>
-      : mode === 'compare' ? <ProgramCompare onCategory={(c, names) => { setCompareCat(c); setCompareNames(names); }} />
       : mode === 'print' ? <SheetPrint sheets={sheets} loading={loading} pending={pending} onAdd={addSheet} onRemove={image => void removeSheet(image)} />
       : images.length ? <>{docImages && <div className="pb-docs" role="group" aria-label="원장님">
         {([['main', '대표 원장님'], ['sub', '부원장님']] as const).map(([d, n]) => <button key={d} type="button" aria-pressed={doc === d} onClick={() => current && setDocs(o => ({ ...o, [current.id]: d }))}>{n}</button>)}

@@ -12,6 +12,7 @@ const bundled = await build({
       export const share = (list, total) => renderToStaticMarkup(React.createElement(VendorShare, { list, total }));
       export const month = (a, b, ly) => renderToStaticMarkup(React.createElement(MonthReport, { a, b, ly }));
       export const year = (months, book, buy, today, use) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months, book, buy, today, use }));
+      export const yearP = (months, perf, today) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months, perf, today }));
     `,
     resolveDir: process.cwd(), loader: 'tsx', sourcefile: 'report-entry.tsx',
   },
@@ -61,6 +62,19 @@ test('user 11-29: 월말은 작년 같은 달 기록이 있을 때만 비교', (
   assert.match(text(ui.month(a, b, rep('2026-11', 2000000))), /총 구매금액 1,800,000원 작년 11월 대비 −200,000원/);
   assert.doesNotMatch(text(ui.month(a, b, rep('2026-11', 0))), /작년/); // 작년 같은 달 0원이면 안 보임
   assert.match(text(ui.month(a, b)), /일반 구매 1,800,000원 10월 대비 \+300,000원/); // 일반 구매 전월 비교는 그대로
+});
+
+test('user 12-25: 연말 ① 피부관리 인원 = 1~12월 성과표 관리 수 합 — ④ 직원별 총 관리 수 합계와 같음(10월 이전도 일일재고 인원 안 씀)', () => {
+  const mo = (i) => `2026-${String(i + 1).padStart(2, '0')}`;
+  const months = Array.from({ length: 12 }, (_, i) => ({ ...rep(mo(i), 1000), patients: i === 9 ? 400 : i === 10 ? 553 : 0 }));
+  const perf = Array.from({ length: 12 }, (_, i) => (i === 9 ? [{ id: 1, name: '가', total_managed: 300, work_days: 20 }, { id: 2, name: '나', total_managed: 150, work_days: 18 }]
+    : i === 10 ? [{ id: 1, name: '가', total_managed: 300, work_days: 20 }, { id: 2, name: '나', total_managed: 260, work_days: 19 }]
+    : [{ id: 1, name: '가', total_managed: 0 }, { id: 2, name: '나', total_managed: null }]));
+  const t = text(ui.yearP(months, perf, '2027-01-05'));
+  assert.match(t, /피부관리 인원 1,010 ?명/); // 10월 450 + 11월 560 (일일재고 400 + 553 = 953 아님)
+  assert.match(t, /합계·평균 1,010/);
+  const fail = perf.map((p, i) => (i === 9 ? null : p)); // 성과를 못 받은 달은 일일재고로 채우지 않음
+  assert.match(text(ui.yearP(months, fail, '2027-01-05')), /피부관리 인원 560 ?명/);
 });
 
 test('user 11-30: 총 피부관리 인원 = 성과표 관리 수 합', async () => {
