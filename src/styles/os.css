@@ -5072,3 +5072,19 @@ body:has(.pb-costpage) .mac-alert-back { z-index: 1000020; }
 .web-os .sf-wrap .iv-past-btn { border-radius: 8px; }
 /* 신입 목록·가르친 직원 고르기: 동그라미 이름표 숨김(이름 글자는 그대로) */
 .web-os .ed-list .ui-avatar, .web-os .ed-teach-names .ui-avatar { display: none; }
+
+/* ===== 예약표 정리(2026-12-25 사용자 정리안 v2 확인 '올려줘'): 숫자 띠 상자 → 한 줄 글자 · 관리 S…X 동그라미 6개 → 한 묶음 칸(고른 것만 진하게) · 취소 버튼 → 글자 · 표 줄 높이 고르게. 모양만 ===== */
+.web-os .sf-wrap .bk-sum { display: flex; justify-content: flex-start; gap: 0; padding: 2px 0; background: none; border: 0; border-radius: 0; }
+.web-os .sf-wrap .bk-sum > div { flex: none; display: flex; align-items: baseline; gap: 8px; padding: 0 22px; text-align: left; }
+.web-os .sf-wrap .bk-sum > div:first-child { padding-left: 0; }
+.web-os .sf-wrap .bk-sum > div + div { border-left: 1px solid #e4e7eb; }
+.web-os .sf-wrap .bk-sum dt { font-size: 13px; color: #737b87; }
+.web-os .sf-wrap .bk-sum dd { margin: 0; font-size: 18px; font-weight: 700; color: #1b1f27; }
+.web-os .bk-care { gap: 0; border: 1px solid #dfe2e6; border-radius: 6px; overflow: hidden; background: #fff; }
+.web-os .bk-care button { min-width: 32px; height: 28px; padding: 0 8px; border: 0; border-radius: 0; background: none; color: #8a9099; }
+.web-os .bk-care button + button { border-left: 1px solid #eceef1; }
+.web-os .bk-care button[aria-pressed="true"] { background: #1b1f27; color: #fff; font-weight: 600; }
+.web-os .bk-table select, .web-os .bk-table input { border-color: #e4e7eb; border-radius: 6px; }
+.web-os .bk-cancel { height: 28px; padding: 0 6px; border: 0; border-radius: 0; background: none; color: #8a9099; }
+.web-os .bk-cancel[aria-pressed="true"] { background: none; color: #c2504a; font-weight: 600; }
+.web-os .bk-table td { padding-top: 10px; padding-bottom: 10px; }
