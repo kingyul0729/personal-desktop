@@ -985,7 +985,7 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
         FROM inv_tx t JOIN inv_items i ON i.id = t.item_id WHERE t.deleted_at IS NULL AND t.kind = 'out' AND t.date BETWEEN ? AND ?`, from, to);
       return json({ year, to, cut, excluded: { nondaily: ex?.nondaily || 0, sample: ex?.sample || 0 }, rec_to: lastDaily || cut,
         items: [...yu.values()].map(y => { const c = chk.get(y.id);
-          const recFrom = y.mode === 'carry' ? from : y.first_date ? `${y.first_date.slice(0, 7)}-01` : null;
+          const recFrom = y.mode === 'carry' ? from : y.partial ? y.partial : y.first_date ? `${y.first_date.slice(0, 7)}-01` : null;
           const days = recFrom && recFrom <= cut ? clinicDays(recFrom, cut) : null;
           const checks = [...y.checks]; if (y.used != null && !days) checks.push({ kind: 'days_zero' });
           const months = Array.from({ length: 12 }, (_, i) => fl.get(String(i))?.get(y.id)?.used ?? 0);

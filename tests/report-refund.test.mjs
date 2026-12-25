@@ -182,3 +182,11 @@ test('user 12-25 가: 모델링팩 하루 평균 = 사용 인원 ÷ 같은 날 �
   const none = text(ui.year(months, null, null, '2026-12-31', [{ ...y, used: null, checks: [{ kind: 'pre_neg', date: '2026-06-01', qty: -1 }] }])).split('연간 재고·사용량')[1];
   assert.match(none, /보관용 모델링팩 kg — — /); // 사용량을 산정할 수 없으면 하루 평균도 '—'
 });
+
+test('user 12-25 작년 재고: 첫 조사 재고가 그 전 입고보다 많은 품목은 그날부터 센 사용량 + 작은 \'M/D부터\' · 월별 합계와 달라도 확인 필요 아님', () => {
+  const months = Array.from({ length: 12 }, (_, i) => ({ ...rep(`2026-${String(i + 1).padStart(2, '0')}`, 0), open_days: 20, usage: [] }));
+  const y = { id: 1004, name: '더마 리바이브 팩', stock_unit: 'sheet', mode: 'first', est: false, partial: '2026-06-01', used: 107, clinic_days: 150, has_before: false, months: Array(12).fill(0), rows: 3, flags: [], checks: [] };
+  const five = text(ui.year(months, null, null, '2026-12-31', [y])).split('연간 재고·사용량')[1];
+  assert.match(five, /더마 리바이브 팩 sheet 107 6\/1부터 1일에 1장 /); // 107 · 6/1부터 · 하루 평균 107 ÷ 150 = 0.7장 → 1일에 1장
+  assert.doesNotMatch(five, /집계 확인 필요|‘—’는|미확인 기초 재고/);
+});

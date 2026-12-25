@@ -57,6 +57,12 @@ export async function yearUse(db, from, to, all, { zeroYears = ZERO_OPENING_YEAR
     WHERE t.deleted_at IS NULL AND t.date >= ? AND i.daily_mode IS NOT NULL AND (i.price IS NULL OR i.price <> 0) ORDER BY t.item_id, t.date, t.id`, from);
   const prior = new Set((await all(db, `SELECT DISTINCT t.item_id FROM inv_tx t JOIN inv_items i ON i.id = t.item_id
     WHERE t.deleted_at IS NULL AND t.date < ? AND (t.hospital_delta <> 0 OR t.daily_date IS NOT NULL) AND i.daily_mode IS NOT NULL`, from)).map(r => r.item_id));
+  // 2026-12-25 사용자 '가': 기초 0을 가정하는 해(첫 해)는 전년도 12월 입고(실제 입고 + 지난 기록, 취소 뺌)를 1/1 재고로 친다 — 12월에 쓴 양은 알 수 없음
+  const y0 = String(+from.slice(0, 4) - 1);
+  const decIn = new Map();
+  if (allowZero) for (const r of await all(db, `SELECT t.item_id, sum(CASE WHEN t.hospital_delta <> 0 THEN t.hospital_delta ELSE coalesce(t.qty, 0) + coalesce(t.bonus_qty, 0) END) AS q FROM inv_tx t
+    WHERE t.deleted_at IS NULL AND t.cancelled_at IS NULL AND t.kind IN ('in', 'prepaid_in') AND coalesce(t.vendor_delta, 0) = 0 AND t.date BETWEEN ? AND ? GROUP BY t.item_id`, `${y0}-12-01`, `${y0}-12-31`))
+    if (r.q > 0) decIn.set(r.item_id, r.q);
   const byItem = new Map(items.map(i => [i.id, []]));
   for (const t of txs) byItem.get(t.item_id)?.push(t);
   // 거래명세서 사진 연결(같은 명세서에 걸린 두 기록 = 같은 거래로 확인됨)
@@ -96,16 +102,19 @@ export async function yearUse(db, from, to, all, { zeroYears = ZERO_OPENING_YEAR
       else { checks.push({ kind: 'opening_neg', qty: r3(plain) }); mode = 'none'; }
     }
     if (mode === 'first' && !allowZero) { checks.push({ kind: 'no_opening' }); mode = 'none'; } // 예외 해가 아니면 기초 0을 가정하지 않음
-    let opening = mode === 'carry' ? plain : 0, used = null, est = false, since = null, count = null, pre = null, post = null;
+    let opening = mode === 'carry' ? plain : 0, used = null, est = false, partial = null, since = null, count = null, pre = null, post = null;
     if (mode === 'first') {
       const c = inYear.find(t => t.daily_date);
       if (!c) checks.push({ kind: 'no_count' });
       else {
+        opening = decIn.get(it.id) || 0;
         since = c.date; count = stockEnd(since);
         if (count < -1e-9) checks.push({ kind: 'count_neg', date: since, qty: r3(count) });
-        pre = rcpt(d => d <= since) - count; post = count + rcpt(d => d > since) - closing;
+        pre = opening + rcpt(d => d <= since) - count; post = count + rcpt(d => d > since) - closing;
         // 첫 조사 재고가 그 전 입고보다 많음(이월 재고·입고 누락·조정·단위 등 원인 불명) → 이전 사용량을 산정할 수 없어 연간도 '—', 0으로 바꾸거나 이후만으로 대신하지 않음
-        if (pre < -1e-9) checks.push({ kind: 'pre_neg', date: since, qty: r3(pre) });
+        // 2026-12-25 사용자 '작년에 사 둔 걸로 계속 썼을 것': 첫 조사 재고가 그 전 입고보다 많으면(작년 재고) 1/1 재고를 알 수 없으니
+        // 첫 재고조사 날부터 센 사용량(그날 적은 사용량 포함 — 월말 flowUse와 같은 기준) — 앞의 '—' 대체, 화면에 'M/D부터'
+        if (pre < -1e-9) { const dayUse = inYear.filter(t => t.date === since && t.kind === 'out').reduce((a, t) => a + (t.qty || 0), 0); used = post + dayUse; partial = since; }
         else { used = pre + post; est = true; } // 기초 0을 실제로 적용한 품목만 공통 안내 대상
       }
     } else if (mode !== 'none') used = opening + recv - closing;
@@ -116,7 +125,7 @@ export async function yearUse(db, from, to, all, { zeroYears = ZERO_OPENING_YEAR
     if (used != null) { if (!(avail > 1e-9)) checks.push({ kind: 'burn_den' }); else { burn = Math.round((used / avail) * 1000) / 10; if (burn > 100) checks.push({ kind: 'burn_high', qty: burn }); } }
     const firstDate = [...inYear.map(t => t.date), ...past.map(p => p.date)].sort()[0] || null;
     out.set(it.id, { id: it.id, name: it.name, stock_unit: it.stock_unit, mode, est, opening: r3(opening), real_in: r3(realIn), past_in: r3(pastIn), in_qty: r3(recv),
-      closing: r3(closing), since, count: count == null ? null : r3(count), pre: pre == null ? null : r3(pre), post: post == null ? null : r3(post), used: used == null ? null : r3(used), burn,
+      closing: r3(closing), since, count: count == null ? null : r3(count), pre: pre == null ? null : r3(pre), post: post == null ? null : r3(post), used: used == null ? null : r3(used), burn, partial,
       first_date: firstDate, merged, checks });
   }
   return out;

@@ -191,12 +191,12 @@ export function yoyLabel(year: number, p: YoyPlan): [string, string] {
 // 있으면 그것이 분모 — 영업일(피부관리 인원을 적은 날)은 예전 앱 자료가 사진으로 받은 날뿐이라 분모가 작아져 평균이 크게 나왔음. raw = 반올림 전 평균.
 export type ItemYearUse = { used: number | null; repSum: number; mismatch: boolean; badMonths: number[]; days: number | null; perDay: number | null; raw: number | null };
 // 2026-12-25 사용자 문서: rec.est(첫 해 — 지난 기록·첫 재고조사로 보완)면 연간 합이 월별 합계와 다른 게 정상이라 합계 차이로 안 셈, rec.used = null(계산 불가)이면 '—'
-export function yearItemUse(rep: (number | null)[], days: (number | null)[], rec: { used: number | null; months?: number[]; clinic_days?: number | null; est?: boolean } | null): ItemYearUse {
+export function yearItemUse(rep: (number | null)[], days: (number | null)[], rec: { used: number | null; months?: number[]; clinic_days?: number | null; est?: boolean; partial?: string | null } | null): ItemYearUse {
   const r1 = (v: number) => Math.round(v * 1000) / 1000;
   const repSum = r1(rep.reduce<number>((a, v) => a + (v || 0), 0));
   const badMonths: number[] = [];
   if (rec?.months) rec.months.forEach((v, i) => { if (days[i] != null && Math.abs((rep[i] || 0) - v) > 0.001) badMonths.push(i); });
-  const mismatch = !!rec && (badMonths.length > 0 || (!rec.est && rec.used != null && Math.abs(repSum - rec.used) > 0.001));
+  const mismatch = !!rec && (badMonths.length > 0 || (!rec.est && !rec.partial && rec.used != null && Math.abs(repSum - rec.used) > 0.001));
   const used = rec ? (rec.used == null ? null : r1(rec.used)) : repSum;
   const per = (i: number) => (rec?.months ? rec.months[i] : rep[i]) || 0;
   let first = -1, last = -1;
