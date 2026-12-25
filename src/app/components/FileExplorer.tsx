@@ -317,10 +317,10 @@ export function FileExplorer({ onFolders, goto, onLocation }: { onFolders?: (fol
       if (j?.format === 'dachaeum-compare-pairs') { // 비용 비교 조합 파일도 같은 버튼으로(통째로 바뀜)
         const r = await fetch('/api/unit-prices?kind=pairs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(j) });
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(d.error || '비용 비교를 저장하지 못했습니다.');
+        if (!r.ok) throw new Error(d.error || '프로그램 비교를 저장하지 못했습니다.');
         const data = d.data as CostData;
         const miss = data.sheets.filter(sh => !now.images.some(im => { const fo = now.folders.find(x => x.id === im.folderId); return fo && costMenu({ ...data, sheets: [sh] }, fo.name, im.name).rows.length; })).map(sh => `${sh.folder} ${sh.sheet}`);
-        setCostData(data); setNotice(miss.length ? `비용 비교 ${data.combos.length}개 · 맞는 가격표 없음: ${miss.join(', ')}` : `비용 비교 ${data.combos.length}개`); return;
+        setCostData(data); setNotice(miss.length ? `프로그램 비교 ${data.combos.length}개 · 맞는 가격표 없음: ${miss.join(', ')}` : `프로그램 비교 ${data.combos.length}개`); return;
       }
       if (j?.format === 'dachaeum-price-spots') { // 선결제가 위치 파일도 같은 버튼으로
         const r = await fetch('/api/unit-prices?kind=spots', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(j) });
@@ -647,7 +647,7 @@ function CostPage({ start, pics, tall, onClose }: { start: CompareStart; pics: {
     return sizes.length && right != null && m ? { sizes, right, rightName: m.label } : null;
   };
   const lv = pic ? liveOf(pic.image.name) : null;
-  if (pic) return createPortal(<div className="pb-costpage is-pic" role="dialog" aria-label="비용 비교" style={edge ? { background: edge } : undefined}
+  if (pic) return createPortal(<div className="pb-costpage is-pic" role="dialog" aria-label="프로그램 비교" style={edge ? { background: edge } : undefined}
     onPointerDown={e => { at.current = { x: e.clientX, y: e.clientY }; }}
     onPointerUp={e => { const a = at.current; at.current = null; if (!a || pics.length < 2 || (e.target as HTMLElement).closest('button')) return; const mx = e.clientX - a.x, my = e.clientY - a.y;
       if (Math.abs(mx) > 50 && Math.abs(mx) > Math.abs(my) * 1.3) step(mx < 0 ? 1 : -1); else if (Math.abs(mx) < 10 && Math.abs(my) < 10) step(1); }}>
@@ -658,8 +658,8 @@ function CostPage({ start, pics, tall, onClose }: { start: CompareStart; pics: {
     </div>
     <div className="pb-costpage-bar">{pics.length > 1 && <span>{k + 1} / {pics.length}</span>}<button type="button" aria-label="닫기" onClick={onClose}><X size={22} strokeWidth={1.6} /></button></div>
   </div>, document.body);
-  return createPortal(<div className="pb-costpage" role="dialog" aria-label="비용 비교">
-    <header><button type="button" onClick={onClose}><ChevronLeft size={20} />가격표</button><b>비용 비교</b><span /></header>
+  return createPortal(<div className="pb-costpage" role="dialog" aria-label="프로그램 비교">
+    <header><button type="button" onClick={onClose}><ChevronLeft size={20} />가격표</button><b>프로그램 비교</b><span /></header>
     <div className="pb-costpage-body"><ProgramCompare bare start={start} /></div>
   </div>, document.body);
 }
@@ -669,8 +669,8 @@ function CostPick({ title, rows, onPick, onClose }: { title: string | null; rows
   const down = useRef(false); // 길게 누른 손가락을 떼는 순간 창이 바로 닫히지 않게 — 배경에서 누르고 뗄 때만 닫음
   return createPortal(<>
     <div className="pb-tierback is-pop" aria-hidden onPointerDown={e => { e.stopPropagation(); down.current = true; }} onPointerUp={e => { e.stopPropagation(); if (down.current) onClose(); down.current = false; }} />
-    <div className="pb-costpick" role="dialog" aria-modal="true" aria-label="비용 비교" onPointerDown={stop} onPointerUp={stop}>
-      <header><div><b>비용 비교</b>{title && <small>{title}</small>}</div><button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={26} strokeWidth={1.5} /></button></header>
+    <div className="pb-costpick" role="dialog" aria-modal="true" aria-label="프로그램 비교" onPointerDown={stop} onPointerUp={stop}>
+      <header><div><b>프로그램 비교</b>{title && <small>{title}</small>}</div><button type="button" className="pb-tp-x" aria-label="닫기" onClick={onClose}><X size={26} strokeWidth={1.5} /></button></header>
       <ul>{rows.map((r, i) => <li key={i}><button type="button" onClick={() => onPick(r)}><span>{r.text}</span><ChevronRight size={22} strokeWidth={1.5} /></button></li>)}</ul>
     </div>
   </>, document.body);

@@ -209,13 +209,14 @@ export function ProgramCompare({ onCategory, start, bare }: { onCategory?: (cat:
   const allRows3 = category === '리프팅' ? includeOnly(allRows2) : allRows2;
   const rows = diffRows(allRows3); // 늘 차이 나는 줄만(2026-12-10 사용자 — '차이만 보기' 없앰)
   const eng = CAT_EN[category];
+  // 비용 비교 페이지(bare, 2026-12-25 사용자 그림 '간단한 차이점만'): 두 카드(이름·금액)와 시술 구성 차이만 — 위 줄(첫 등록·재등록)·제목·아래 프로그램 설명은 안 보임
   return <div className="pc-wrap">
-    <div className="pcz pcz-evx">
-      <div className="pcz-top">
-        {bare ? <span /> : <ListPicker className="pc-catbtn" label="탭" title="탭 선택" value={category} onChange={toCat} options={cats.map(c => ({ value: c, label: c }))}><span>{category}</span><ChevronDown size={16} /></ListPicker>}
+    <div className={`pcz pcz-evx${bare ? ' is-bare' : ''}`}>
+      {bare ? null : <><div className="pcz-top">
+        <ListPicker className="pc-catbtn" label="탭" title="탭 선택" value={category} onChange={toCat} options={cats.map(c => ({ value: c, label: c }))}><span>{category}</span><ChevronDown size={16} /></ListPicker>
         <div className="pcz-consult" role="group" aria-label="상담 유형">{([['first', '첫 등록'], ['re', '재등록']] as const).map(([k, t]) => <button key={k} type="button" aria-pressed={consult === k} className={consult === k ? 'is-on' : undefined} onClick={() => setConsult(k)}>{t}</button>)}</div>
       </div>
-      <header className="pcz-title">{eng && <small>{eng} PROGRAM</small>}<h3><i />{category} 프로그램 {re ? '연계' : '비교'}<i /></h3></header>
+      <header className="pcz-title">{eng && <small>{eng} PROGRAM</small>}<h3><i />{category} 프로그램 {re ? '연계' : '비교'}<i /></h3></header></>}
       <div className="pcz-two has-arrow">
         {pair.map((p, i) => <Fragment key={i}>{i ? <span className="pcz-arrow" aria-hidden="true">{re ? <ArrowRight size={30} strokeWidth={2.2} /> : <ArrowLeftRight size={30} strokeWidth={2.2} />}</span> : null}<div className={`pcz-card ${i ? "is-b" : "is-a"}`}>
           <span className="pcz-ab">{re ? (i ? '추천' : '기존') : i ? 'B' : 'A'}</span>
@@ -250,7 +251,7 @@ export function ProgramCompare({ onCategory, start, bare }: { onCategory?: (cat:
         <SideCols rows={rows} mode={consult} heads={re ? ['기존 프로그램', '추천 프로그램'] : ['PROGRAM A', 'PROGRAM B']} nameOf={r => (lmode && r.name === PICO_ROW ? `${r.name} (흑자 제거)` : r.name)} />
       </section> : null}
       {add.panelView(i => (re ? '추천 프로그램' : `PROGRAM ${i ? 'B' : 'A'}`), i => pair0[i])}
-      {pair.some(p => p?.desc) && <section className="pcz-box pcz-desc pcz-desc2">
+      {!bare && pair.some(p => p?.desc) && <section className="pcz-box pcz-desc pcz-desc2">
         {pair.map((p, i) => <div key={i} className={i ? "is-b" : "is-a"}><h5>{re ? (i ? '추천 프로그램' : '기존 프로그램') : `PROGRAM ${i ? 'B' : 'A'}`}</h5>{p?.desc ? descView(p.desc, noItems) : <p className="is-empty">—</p>}</div>)}
       </section>}
     </div>
