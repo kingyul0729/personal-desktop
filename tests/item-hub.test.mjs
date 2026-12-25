@@ -30,8 +30,9 @@ test('item hub: filters and 재고 차이 rows match the ledger; stock = sum of 
   const n = f => rows.filter(t => txIs(t, f)).length;
   assert.deepEqual({ use: n('use'), out: n('out'), diff: n('diff') }, { use: 2, out: 1, diff: 2 }); // 재고 맞추기 11/2 + 11/9 재고 차이
   assert.equal(txTitle(rows.find(t => t.kind === 'out' && !t.daily_date)), '출고');
-  // N월 사용 = 일일재고 사용(3 + 2) + 일반 출고(1) — 출고만 걸러 받아도 같은 값
-  assert.equal(monthUsed(rows), 6);
+  // N월 사용 = 이달 시작 재고 + 이달 입고 − 지금 재고(2026-12-25 사용자): 0 + 0 − 3 = −3(11/2 재고 맞추기로 10이 늘어난 게 입고 기록 없이 늘어난 재고라 빠짐)
+  assert.equal(monthUsed(rows), -3);
+  // 출고 기록만 넘기면 적은 사용 3 + 2 + 일반 출고 1
   assert.equal(monthUsed((await call(e, `/tx?from=2026-11-01&to=2026-11-31&kind=out&item_id=${pack.id}`)).data.rows), 6);
   const d9 = diffDays(rows).find(d => d.date === '2026-11-09');
   assert.deepEqual({ used: d9.used, book: d9.book, closing: d9.closing, diff: d9.diff }, { used: 3, book: 6, closing: 5, diff: -1 });

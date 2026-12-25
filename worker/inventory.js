@@ -14,6 +14,7 @@
 // - 단위는 숫자만 비교하지 않고 품목에 등록된 구성수량(pack_qty: 주문단위 1개 = 재고단위 몇 개)으로 환산.
 // - 입고·출고 기록 삭제 = 그 기록이 바꾼 병원재고·업체 보관 잔량를 정확히 되돌림(기록마다 증감값을 저장해 둠).
 // - 단가 미확인 품목은 price=null 그대로(0원으로 바꾸지 않음).
+import { flowUse } from './invFlow.js';
 import { useCheck } from './invUseCheck.js';
 import { isRedDay } from './redDays.js';
 import { dailyPatientsAuto } from './staff.js';
@@ -978,14 +979,20 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
       const outs = await all(db, `SELECT t.item_id, t.date, t.daily_date, t.qty, t.hospital_delta, t.memo FROM inv_tx t JOIN inv_items i ON i.id = t.item_id
         WHERE t.deleted_at IS NULL AND t.kind = 'out' AND t.date BETWEEN ? AND ? AND i.daily_mode IS NOT NULL AND (i.price IS NULL OR i.price <> 0)`, from, to);
       const chk = useCheck(outs);
+      // 사용량 = 시작 재고 + 입고 − 끝 재고(2026-12-25 사용자, invFlow.js): 연간·달별 모두 같은 기준 — 출고 기록 합은 검증(중복·단위 의심 줄)에만
+      const mp = Array.from({ length: 12 }, (_, i) => { const mf = `${year}-${String(i + 1).padStart(2, '0')}-01`, ml = `${year}-${String(i + 1).padStart(2, '0')}-${String(new Date(Date.UTC(+year, i + 1, 0)).getUTCDate()).padStart(2, '0')}`;
+        return { key: String(i), from: mf, to: ml < to ? ml : to }; }).filter(p => p.from <= to);
+      const fl = await flowUse(db, [{ key: 'y', from, to }, ...mp], all);
       const ex = await one(db, `SELECT sum(CASE WHEN i.daily_mode IS NULL THEN 1 ELSE 0 END) AS nondaily, sum(CASE WHEN i.daily_mode IS NOT NULL AND i.price = 0 THEN 1 ELSE 0 END) AS sample
         FROM inv_tx t JOIN inv_items i ON i.id = t.item_id WHERE t.deleted_at IS NULL AND t.kind = 'out' AND t.date BETWEEN ? AND ?`, from, to);
       return json({ year, to, excluded: { nondaily: ex?.nondaily || 0, sample: ex?.sample || 0 },
         rec_to: recTo,
         items: rows.map(r => { const c = chk.get(r.id); const recFrom = r.before_n > 0 ? from : r.first_date;
           const days = recFrom && recFrom <= recTo ? clinicDays(recFrom, recTo) : null;
-          return { id: r.id, opening: round(r.hospital_stock - r.since_start), in_qty: round(r.in_qty), used: round(r.used), has_before: r.before_n > 0, rec_from: recFrom || null, clinic_days: days,
-          months: c ? c.months : Array(12).fill(0), rows: c ? c.rows : 0, flags: c ? c.flags : [] }; }) });
+          const y = fl.get('y').get(r.id), since = y?.since || null, from2 = since || recFrom, days2 = since ? (since <= recTo ? clinicDays(since, recTo) : null) : days;
+          const months = Array.from({ length: 12 }, (_, i) => fl.get(String(i))?.get(r.id)?.used ?? 0);
+          return { id: r.id, opening: y?.opening ?? round(r.hospital_stock - r.since_start), in_qty: round(r.in_qty), used: y?.used ?? 0, rec_used: round(r.used), since, has_before: r.before_n > 0, rec_from: from2 || null, clinic_days: days2,
+          months, rows: c ? c.rows : 0, flags: c ? c.flags : [] }; }) });
     }
     if (m === 'GET' && path === '/report-year') {
       const year = /^\d{4}$/.test(url.searchParams.get('year') || '') ? url.searchParams.get('year') : kstToday().slice(0, 4);
@@ -1081,8 +1088,10 @@ async function monthReport(db, month, brief = false, until = null) {
       sum(CASE WHEN kind = 'in' AND amount IS NULL THEN 1 ELSE 0 END) AS no_amount
     FROM inv_tx WHERE deleted_at IS NULL AND date BETWEEN ? AND ?`, from, to);
   const days = await one(db, `SELECT coalesce(sum(patients), 0) AS patients, sum(CASE WHEN patients > 0 THEN 1 ELSE 0 END) AS open_days, count(*) AS record_days FROM inv_daily WHERE date BETWEEN ? AND ?`, from, to);
-  const usage = await all(db, `SELECT i.id, i.name, i.stock_unit, sum(t.qty) AS used FROM inv_tx t JOIN inv_items i ON i.id = t.item_id
-    WHERE t.deleted_at IS NULL AND t.kind = 'out' AND i.daily_mode IS NOT NULL AND (i.price IS NULL OR i.price <> 0) AND t.date BETWEEN ? AND ? GROUP BY i.id ORDER BY i.sort, i.id`, from, to); // 재고 확인 = 일일재고 품목만(2026-11-20 사용자), 가격 0원 샘플은 뺌(2026-11-25 사용자 '샘플은 보고서에서 빼기')
+  // 사용량 = 그 달 시작 재고 + 그 달 입고 − 그 달 끝 재고(2026-12-25 사용자 '모든 재고 계산을 그렇게', invFlow.js) — 일일재고 품목만, 0원 샘플 뺌(그대로)
+  const flow = (await flowUse(db, [{ key: 'm', from, to }], all)).get('m');
+  const usage = (await all(db, `SELECT id, name, stock_unit FROM inv_items WHERE daily_mode IS NOT NULL AND (price IS NULL OR price <> 0) ORDER BY sort, id`))
+    .filter(i => flow.get(i.id)?.used != null && Math.abs(flow.get(i.id).used) > 1e-9).map(i => ({ ...i, used: flow.get(i.id).used, since: flow.get(i.id).since }));
   // 영업일 = 피부관리 인원이 있는 날. 인원을 안 적은 달(성과 미입력)은 일일재고를 적은 날로(사용량이 있는데 '기록 없음'으로 보이지 않게)
   const openDays = days.open_days || days.record_days || 0;
   const out = {

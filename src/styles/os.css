@@ -4907,3 +4907,6 @@ body:has(.pb-costpage) .mac-alert-back { z-index: 1000020; }
 .rp-year .rp-share-list li.rp-share-h { min-height: 32px; border-bottom: 1px solid #dfe3e8; }
 .rp-year .rp-share-list li.rp-share-h > span { padding-left: 0; }
 @container sfw (max-width: 900px) { .rp-year .rp-share-list li, .rp-year .rp-share-list li.rp-share-h { grid-template-columns: 11px minmax(0, 1fr) auto 42px; column-gap: 8px; } .rp-year .rp-share-list li > b, .rp-year .rp-share-list li.rp-share-h > b { padding: 0 8px; } }
+
+/* 연말 ⑤ 사용량이 첫 재고조사일부터일 때 작은 날짜(2026-12-25 사용자 '재고 계산 = 시작 재고 + 입고 − 끝 재고') */
+.rp-since { display: block; font-size: 11px; color: #8a9099; font-weight: 400; line-height: 1.2; }

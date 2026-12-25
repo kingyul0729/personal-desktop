@@ -22,7 +22,7 @@ export type MonthRep = { month: string; spend_total: number; spend_general: numb
 export type PrevYear = { year: string; amount: number; range: string | null };
 export type YearBuy = { prev: BuyMonth[] | null; cut: BuyMonth; sum: YearSummary } | 'fail' | null;
 export type UseFlag = { kind: 'dup' | 'unit' | 'odd' | 'period'; date: string; qty: number; n?: number; daily?: boolean; delta?: number; median?: number; daily_date?: string };
-export type YearUse = { id: number; opening: number; in_qty: number; used: number; has_before: boolean; rec_from?: string | null; clinic_days?: number | null; months?: number[]; rows?: number; flags?: UseFlag[] };
+export type YearUse = { id: number; opening: number; in_qty: number; used: number; has_before: boolean; since?: string | null; rec_used?: number; rec_from?: string | null; clinic_days?: number | null; months?: number[]; rows?: number; flags?: UseFlag[] };
 export type UseExcluded = { nondaily: number; sample: number };
 // 5번 결제 내역에서 업체 잔액으로 낸 금액만 표기(2026-11-19 사용자 '따로 블록 없이 결제됐다는 것만')
 export type Pay = { bal_used?: number; bal_reason?: string | null; refunds?: { date: string; amount: number }[]; vendor_id: number; name: string; company: string | null; payment_method: string | null; timing?: 'order' | 'month' | 'leader' | null; when: string; can_mark?: boolean; paid_mark?: boolean; amount: number; pay_dates?: string[]; in_dates?: string[]; in_items?: number; status?: string; lines?: { date: string; item: string; qty: number; unit: string; note: string | null; invoice?: 'done' | 'missing' | 'none'; invoice_ids?: string | null }[]; holder?: string | null; bank?: string | null; account?: string | null };
@@ -304,7 +304,7 @@ export function MonthReport({ a, b, ly, book, team, bTeam, mid = false, cmpTo = 
         </div>
         {a.no_invoice > 0 && <p className="rp-mnote">거래명세서 미등록 {a.no_invoice}건</p>}
       </div>
-      <Fold label="집계 기준">총 구매금액 = 이달에 구매가 잡힌 금액(카드·온라인 = 주문일, 월말 결제 = 입고일, 선결제 = 결제일), 환급 입금은 따로 · 결제 완료·결제 예정 = 이달 구매 건의 지금 결제 상태 · 기록일수 = {a.month >= MG_FROM ? '성과 관리 수가 집계에 들어간 날(같은 날 여러 명은 1일, 모두 0·빈칸인 날 제외)' : '일일재고에 피부관리 인원이 있는 날'} · 관리 인원 = {a.month >= MG_FROM ? '성과표 관리 수 합' : '일일재고 피부관리 인원 합'}{mid ? ` · 비교 = ${cmpName}` : ''}</Fold>
+      <Fold label="집계 기준">총 구매금액 = 이달에 구매가 잡힌 금액(카드·온라인 = 주문일, 월말 결제 = 입고일, 선결제 = 결제일), 환급 입금은 따로 · 결제 완료·결제 예정 = 이달 구매 건의 지금 결제 상태 · 기록일수 = {a.month >= MG_FROM ? '성과 관리 수가 집계에 들어간 날(같은 날 여러 명은 1일, 모두 0·빈칸인 날 제외)' : '일일재고에 피부관리 인원이 있는 날'} · 관리 인원 = {a.month >= MG_FROM ? '성과표 관리 수 합' : '일일재고 피부관리 인원 합'} · 사용량 = 이달 시작 재고 + 이달 입고 − 이달 끝 재고{mid ? ` · 비교 = ${cmpName}` : ''}</Fold>
     </Block>
     {bookHasAny(book) && <Block n={++n} title="예약표 집계"><BookSummary sum={book!} wide /></Block>}
     <Block n={++n} title="직원 근태·관리 실적" sub={`${mid ? periodLabel(a.month, today || null) : mm(a.month)} · ${snap ? '잔여연차는 마감 당시' : `잔여연차는 현재 기준(${today ? md(today) : '오늘'} 조회)`}`}>
@@ -443,7 +443,7 @@ function UseCheck({ items, rowsM, ex }: { items: ({ name: string; unit: string; 
           <td className="num">{fmtQty(it.repSum)}</td><td className="num">{it.rec ? fmtQty(it.rec.used) : <small>확인 불가</small>}</td>
           <td className="rp-chkcell">{it.mismatch || kinds.length ? <span className="is-warn">{[...(it.mismatch ? ['합계 차이'] : []), ...kinds.map(k => `${k} ${fl.filter(f => FLAG_LABEL[f.kind] === k).length}`)].join(' · ')}</span> : '이상 없음'}</td></tr>; })}</tbody></table></div>
     {items.some(it => it.rec?.flags?.length) && <ul className="rp-flaglist">{items.flatMap(it => (it.rec?.flags || []).map((f, k) => <li key={`${it.name}${k}`}><b>{it.name}</b><span className="rp-st is-chk">{FLAG_LABEL[f.kind]}</span>{flagText(f)}</li>))}</ul>}
-    <p className="rp-note">연간 합산 = 사용 기록(출고) 직접 합계 · 월별 합계 = 월말 보고 사용량 합 · 하루 평균 = 연간 사용량 ÷ 기록 시작일부터 마지막 재고조사일까지 진료일(일요일·공휴일·병원휴무 제외){ex && (ex.nondaily || ex.sample) ? ` · 집계 제외 출고: ${[ex.nondaily ? `일일재고 품목 아님 ${ex.nondaily}건` : '', ex.sample ? `0원 샘플 ${ex.sample}건` : ''].filter(Boolean).join(' · ')}` : ''}</p>
+    <p className="rp-note">사용량 = 시작 재고 + 입고 − 끝 재고(기록이 없던 기간은 첫 재고조사일부터) · 연간 합산과 월별 합계 모두 이 기준 · 하루 평균 = 연간 사용량 ÷ 기록 시작일부터 마지막 재고조사일까지 진료일(일요일·공휴일·병원휴무 제외){ex && (ex.nondaily || ex.sample) ? ` · 집계 제외 출고: ${[ex.nondaily ? `일일재고 품목 아님 ${ex.nondaily}건` : '', ex.sample ? `0원 샘플 ${ex.sample}건` : ''].filter(Boolean).join(' · ')}` : ''}</p>
   </div>;
 }
 // 연말 보고(2026-12-12 사용자 승인 시안 → 같은 날 사용자 그림: 결제 완료·미결제 잔액·기록일수·지정 환자 수·명세서 미등록 칸과 '연말 미처리 업무' 삭제, 재고·사용량은 직원 아래로): ① 연간 결산 요약 ② 월별 운영 비교 ③ 연간 예약표 ④ 직원별 ⑤ 연간 재고·사용량 ⑥ 연간 입고·결제 ⑦ 다음 해 운영 계획
@@ -558,7 +558,7 @@ export function YearReport({ year, months, perf, list, book, bookFail, meta, at,
       {/* 단위는 품목 이름 옆에 한 번만(2026-12-13 사용자 '반복 표기 정리') */}
       {!items.size ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table rp-tight"><thead><tr><th>품목</th><th className="num">연간 사용량</th><th className="num">하루 평균</th><th className="num">원내</th><th className="num">업체 보관</th></tr></thead>
         <tbody>{[...items.entries()].map(([id, it]) => { const s = lastRep?.stock?.find(q => q.id === id), k = lastRep?.prepaid?.find(q => q.id === id);
-          return <tr key={id}><td>{it.name} <small>{it.unit}</small></td><td className="num">{qtyText(it.used, it.unit)}</td><td className="num">{perDayText(it.raw, it.unit)}</td><td className="num">{s ? qtyText(s.hospital_stock, it.unit) : <small>기록 없음</small>}</td><td className="num">{k ? qtyText(k.vendor_stock, it.unit) : <small>해당 없음</small>}</td></tr>; })}</tbody></table></div>}
+          return <tr key={id}><td>{it.name} <small>{it.unit}</small></td><td className="num">{qtyText(it.used, it.unit)}{it.rec?.since ? <small className="rp-since">{md(it.rec.since)}부터</small> : null}</td><td className="num">{perDayText(it.raw, it.unit)}</td><td className="num">{s ? qtyText(s.hospital_stock, it.unit) : <small>기록 없음</small>}</td><td className="num">{k ? qtyText(k.vendor_stock, it.unit) : <small>해당 없음</small>}</td></tr>; })}</tbody></table></div>}
       {/* 2026-12-13 사용자: 상세 검증은 본문에 기본으로 안 보임 — 확인할 품목이 있을 때만 표 아래 '집계 확인 필요 N품목' 한 줄, 누르면 펼침, 인쇄·PDF에는 없음 */}
       {use && flagged.length ? <details className="rp-fold rp-fold-keep rp-usefold iv-noprint"><summary>집계 확인 필요 {flagged.length}품목</summary><div><UseCheck items={[...items.values()]} rowsM={rowsM} ex={useEx || null} /></div></details> : null}
     </Block>

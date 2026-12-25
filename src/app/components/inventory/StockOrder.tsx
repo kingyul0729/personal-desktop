@@ -83,8 +83,8 @@ function ItemDetail({ item, state, notify, stopped, tag, onPickOpt }: { item: In
   const orders = state.orders.filter(o => o.item_id === item.id);
   const vendor = state.vendors.find(v => v.id === item.vendor_id) || null;
   const month = state.today.slice(0, 7), u = item.stock_unit;
-  // 이달 사용 = 이번 달 출고 기록 모두(일일재고 사용 + 일반 출고, 보기만)
-  useEffect(() => { let on = true; const load = () => invGet('/tx', { from: `${month}-01`, to: `${month}-31`, kind: 'out', item_id: String(item.id) })
+  // 이달 사용 = 이달 시작 재고 + 이달 입고 − 지금 재고(2026-12-25, monthUsed — 보기만)
+  useEffect(() => { let on = true; const load = () => invGet('/tx', { from: `${month}-01`, to: `${month}-31`, item_id: String(item.id) })
     .then(r => { if (on) setUsed(monthUsed(r.rows as InvTx[])); }).catch(() => { if (on) setUsed(null); });
     void load(); const off = subscribeInventory(() => { void load(); }); return () => { on = false; off(); }; }, [item.id, month]);
   const left = (o: InvOrder) => Math.round((o.qty + o.bonus_qty - (o.received_qty || 0)) * 1000) / 1000;

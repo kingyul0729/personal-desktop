@@ -241,8 +241,8 @@ test('2027-01 가상 운영', async t => {
     assert.deepEqual([pp.hospital_stock, pp.vendor_stock], [ledger[P][0], ledger[P][1]]);
     const u = n => rep.usage.find(x => x.name === n)?.used || 0;
     assert.equal(u(G), 0); // 재고 확인은 일일재고 품목만(2026-11-20 사용자) — 일반 품목 출고는 안 보임
-    assert.equal(u(P), used[P]); // 사용량(재고 차이 −2·+5는 사용량이 아님)
-    assert.equal(u(S), used[S]); // 마감재고 품목: 센 수량 차이가 사용량
+    assert.equal(u(P), used[P] + 2 - 5); // 사용량 = 시작 재고 + 입고 − 끝 재고(2026-12-25 사용자): 적은 사용량 + 재고 차이 −2(더 씀) · +5(덜 씀)
+    assert.equal(u(S), used[S] - 10); // 시작 재고 + 입고 − 끝 재고: 1/15 입고 10을 취소했지만 센 수량은 그대로(재고 차이 +10)라 입고 기록 없이 늘어난 재고로 빠짐
     // 결제 내역: 업체별 합계 = 지출 합계, 계좌이체 업체는 예금주·은행·계좌번호 칸, 결제 시점 구분
     const pay = n => rep.payments.find(x => x.name === n);
     assert.equal(rep.payments.reduce((a, x) => a + x.amount, 0), rep.spend_total);

@@ -623,18 +623,19 @@ test('daily: correcting 마감 전 재고 makes the month usage right; hospital 
   const it = item(e, '일회용해면');
   await call(e, '/adjust', 'POST', { item_id: it.id, hospital_stock: 10, date: '2026-11-01' });
   const usage = async () => ((await call(e, '/report?month=2026-11')).data.usage.find(u => u.id === it.id)?.used) ?? 0;
-  // 장부 10, 실제 시작 20, 센 마감재고 16 → 병원재고 16, 사용량 4
+  // 장부 10, 실제 시작 20, 센 마감재고 16 → 병원재고 16. 월 사용량은 2026-12-25부터 '시작 재고 + 입고 − 끝 재고'(재고 기준)라
+  // 마감 전 재고를 어떻게 적든 그 달 재고가 0 → 16으로 늘어 −16(입고 기록 없이 늘어난 재고 — 입고 빠짐이 보임)
   assert.equal((await call(e, '/daily', 'POST', { date: '2026-11-04', closing: { [it.id]: 16 }, opening: { [it.id]: 20 } })).status, 200);
   assert.equal(item(e, '일회용해면').hospital_stock, 16);
-  assert.equal(await usage(), 4);
+  assert.equal(await usage(), -16);
   const g = (await call(e, '/daily?date=2026-11-04')).data.items.find(x => x.id === it.id);
   assert.equal(g.stock_at + g.used + g.open_fix, 20); // 화면에 다시 열면 20
   // 같은 내용 다시 저장 → 그대로
   await call(e, '/daily', 'POST', { date: '2026-11-04', closing: { [it.id]: 16 }, opening: { [it.id]: 20 } });
-  assert.deepEqual([item(e, '일회용해면').hospital_stock, await usage()], [16, 4]);
-  // 마감 전 재고를 비우고 저장 → 장부 기준(10 → 16, 사용량 0)
+  assert.deepEqual([item(e, '일회용해면').hospital_stock, await usage()], [16, -16]);
+  // 마감 전 재고를 비우고 저장 → 장부 기준(10 → 16), 재고 기준 사용량은 그대로
   await call(e, '/daily', 'POST', { date: '2026-11-04', closing: { [it.id]: 16 } });
-  assert.deepEqual([item(e, '일회용해면').hospital_stock, await usage()], [16, 0]);
+  assert.deepEqual([item(e, '일회용해면').hospital_stock, await usage()], [16, -16]);
   // 마감재고가 고친 마감 전 재고보다 많으면 막음
   assert.equal((await call(e, '/daily', 'POST', { date: '2026-11-04', closing: { [it.id]: 30 }, opening: { [it.id]: 20 } })).status, 400);
   // 뒤 날짜 실사가 있을 때 앞 날짜의 마감 전 재고를 고쳐도 뒤 실사는 그대로
@@ -1286,15 +1287,16 @@ test('user 12-12: 보고서 기간 끝(to)·최근 재고조사일·마감 기�
   assert.equal((await call(e, '/report-meta', 'POST', { key: 'paid:1:2026-11', value: 1 })).status, 400); // 정해진 칸만
 });
 
-test('user 12-12: /year-use 소진율 재료 — 연초 원내 재고·연간 원내 입고(입고·업체 보관에서 입고)·연간 사용(출고), 재고 맞추기·업체 보관은 빼고', async () => {
+test('user 12-12: /year-use 소진율 재료 — 연초 원내 재고·연간 원내 입고(입고·업체 보관에서 입고)·연간 사용(시작 재고 + 입고 − 남은 재고)', async () => {
   const e = env(); await call(e, '/state');
   const ins = (date, kind, qty, h, v = 0) => e.inv.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, hospital_delta, vendor_delta, created_at) VALUES ('${date}', '${kind}', 1005, ${qty}, ${h}, ${v}, 1)`).run();
   ins('2025-12-20', 'in', 10, 10); ins('2026-02-01', 'in', 20, 20); ins('2026-03-01', 'prepaid_in', 5, 5, -5); ins('2026-04-01', 'out', 12, -12); ins('2026-05-01', 'adjust', 3, -3); ins('2026-12-20', 'out', 4, -4);
   e.inv.prepare(`UPDATE inv_items SET hospital_stock = 16 WHERE id = 1005`).run(); // 10 + 20 + 5 − 12 − 3 − 4
   const it = (await call(e, '/year-use?year=2026')).data.items.find(x => x.id === 1005);
-  assert.deepEqual([it.opening, it.in_qty, it.used], [10, 25, 16]);
+  // 2026-12-25 사용자 '사용량 = 시작 재고 + 입고 − 남은 재고': 10 + 25 − 16 = 19(재고 맞추기 −3도 줄어든 양이라 들어감), 출고 기록 합은 rec_used
+  assert.deepEqual([it.opening, it.in_qty, it.used, it.rec_used], [10, 25, 19, 16]);
   const mid = (await call(e, '/year-use?year=2026&to=2026-12-12')).data.items.find(x => x.id === 1005);
-  assert.equal(mid.used, 12); // 12/20 출고는 아직 아님
+  assert.equal(mid.used, 15); // 12/12 재고 20 → 10 + 25 − 20, 12/20 출고는 아직 아님
   assert.equal((await call(e, '/year-use?year=2026')).data.items.some(x => x.id === 1001), false); // 일일재고 품목만
 });
 
@@ -1311,8 +1313,9 @@ test('user 12-13: /year-use 사용량 검증 — 달별 합·중복 의심·단�
   const before = e.inv.prepare('SELECT count(*) AS n, sum(qty) AS q FROM inv_tx').get();
   const r = (await call(e, '/year-use?year=2026')).data;
   const it = r.items.find(x => x.id === 1005);
-  assert.deepEqual(it.months.slice(2, 7), [14, 6, 4, 50, 1]);
-  assert.equal(it.used, 75);
+  // 사용량은 재고 증감 기준(2026-12-25): 5/1은 수량 4가 아니라 재고가 40 줄어든 줄 → 40(단위 확인으로 따로 표시됨)
+  assert.deepEqual(it.months.slice(2, 7), [14, 6, 40, 50, 1]);
+  assert.equal(it.used, 111); assert.equal(it.rec_used, 75);
   const kinds = it.flags.map(f => f.kind).sort();
   assert.deepEqual(kinds, ['dup', 'dup', 'odd', 'period', 'unit']);
   assert.ok(it.flags.find(f => f.kind === 'dup' && f.daily && f.date === '2026-03-02' && f.n === 2));
@@ -1386,4 +1389,30 @@ test('user 12-23: /year-use 하루 평균 분모 = 품목 기록 시작일 ~ 마
   assert.equal(d.rec_to, '2026-06-13');
   assert.equal(it.rec_from, '2026-06-01');
   assert.equal(it.clinic_days, 9); // 6/1~6/13 13일 − 일요일 6/7 − 선거일 6/3 − 현충일 6/6 − 병원휴무 6/10
+});
+
+test('user 12-25: 사용량 = 시작 재고 + 입고 − 끝 재고 · 그 전 기록이 없어 시작 재고가 0보다 적으면 첫 재고조사일부터 · 안 적은 날 쓴 양도 들어감', async () => {
+  const e = env(); await call(e, '/state');
+  const ins = (date, kind, qty, h, daily = null) => e.inv.prepare(`INSERT INTO inv_tx (date, kind, item_id, qty, hospital_delta, vendor_delta, daily_date, created_at) VALUES (?, ?, 1005, ?, ?, 0, ?, 1)`).run(date, kind, qty, h, daily);
+  // 3종 시트팩처럼: 6/1 첫 실사 전 장부가 −527(그 전 사용이 기록에 없음) → 6/1 실사 재고 차이 +572 · 사용 3 → 42,
+  // 6/2 입고 100, 사용은 6/2·6/20 두 번만 적음, 6/30 실사 60(적지 않은 사용 = 재고 차이), 7/2 입고 300, 7/31 실사 250
+  ins('2026-06-01', 'adjust', 572, 572, '2026-06-01'); ins('2026-06-01', 'out', 3, -3, '2026-06-01');
+  ins('2026-06-02', 'in', 100, 100); ins('2026-06-02', 'out', 5, -5, '2026-06-02'); ins('2026-06-20', 'out', 6, -6, '2026-06-20');
+  ins('2026-06-30', 'adjust', 71, -71, '2026-06-30'); // 131 − 71 = 60
+  ins('2026-07-02', 'prepaid_in', 300, 300); ins('2026-07-31', 'adjust', 110, -110, '2026-07-31'); // 360 → 250
+  e.inv.prepare(`UPDATE inv_items SET hospital_stock = 250 WHERE id = 1005`).run();
+  const y = (await call(e, '/year-use?year=2026')).data.items.find(x => x.id === 1005);
+  // 6/1 실사 뒤 42 + 입고 400 − 250 + 그날 적은 사용 3 = 195 (적은 사용만 더하면 14)
+  assert.equal(y.since, '2026-06-01');
+  assert.equal(y.used, 42 + 400 - 250 + 3);
+  assert.equal(y.rec_used, 14);
+  const jun = (await call(e, '/report?month=2026-06')).data.usage.find(u => u.id === 1005);
+  const jul = (await call(e, '/report?month=2026-07')).data.usage.find(u => u.id === 1005);
+  assert.deepEqual([jun.used, jun.since, jul.used, jul.since], [42 + 100 - 60 + 3, '2026-06-01', 60 + 300 - 250, null]);
+  assert.equal(y.months[5] + y.months[6], y.used); // 달별 합 = 연간
+  // 1월 재고를 알면(장부가 0 이상) 처음부터: 1/1 재고 20을 맞추면 20 + 400 − 250
+  ins('2025-12-31', 'adjust', 547, 547); // −527 → 20
+  e.inv.prepare(`UPDATE inv_tx SET hospital_delta = 25, qty = 25 WHERE item_id = 1005 AND date = '2026-06-01' AND kind = 'adjust'`).run(); // 6/1 실사 차이도 그만큼 줄어듦
+  const y2 = (await call(e, '/year-use?year=2026')).data.items.find(x => x.id === 1005);
+  assert.deepEqual([y2.since, y2.opening, y2.used], [null, 20, 20 + 400 - 250]);
 });
