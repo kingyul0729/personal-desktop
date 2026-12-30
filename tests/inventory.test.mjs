@@ -1497,3 +1497,30 @@ test('user 12-25 가: 첫 해는 전년도 12월 입고(지난 기록)를 1/1 �
   const now = e.inv.prepare('SELECT count(*) AS n, sum(hospital_delta) AS h FROM inv_tx').get();
   assert.deepEqual([now.n, now.h], [before.n, before.h]);
 });
+
+// 2026-12-31 사용자: 피부관리 인원 = 평소 직원 성과·예약표 관리 수 + 팀장이 근무하지 않은 날(상담·휴무·연차 등)의 재고체크 총 피부관리 인원
+test('user 12-31: /report off_patients = 팀장 상담·휴무·연차·미기록·미입력 날의 재고체크 인원, 근무일·병원 휴무일은 빼고 · 기록은 그대로', async () => {
+  const e = env(); await call(e, '/state');
+  const att = (d, a, et = null) => e.inv.prepare(`INSERT INTO staff_attendance (staff_id, work_date, attendance, etc_type) VALUES (1, ?, ?, ?)`).run(d, a, et);
+  const day = (d, n) => e.inv.prepare(`INSERT INTO inv_daily (date, patients) VALUES (?, ?)`).run(d, n);
+  att('2026-11-02', '정상근무'); day('2026-11-02', 10);   // 팀장 근무일 → 성과표 쪽
+  att('2026-11-03', '상담'); day('2026-11-03', 8);
+  att('2026-11-04', '휴무'); day('2026-11-04', 5);
+  att('2026-11-05', '연차'); day('2026-11-05', 6);
+  att('2026-11-06', '미기록'); day('2026-11-06', 3);
+  day('2026-11-07', 4);                                    // 팀장 근태 미입력
+  day('2026-11-08', 2);                                    // 일요일(빨간 날)
+  att('2026-11-09', '병원휴무'); day('2026-11-09', 1);
+  e.inv.prepare(`INSERT INTO staff_day_status (work_date, status) VALUES ('2026-11-10', 'clinic_off')`).run(); att('2026-11-10', '휴무'); day('2026-11-10', 7);
+  att('2026-11-11', '기타', 'time'); day('2026-11-11', 9); // 출퇴근 기타 = 근무일
+  att('2026-11-12', '연차'); day('2026-11-12', 0);         // 인원 0은 날로 안 셈
+  const before = e.inv.prepare('SELECT count(*) AS n, sum(patients) AS p FROM inv_daily').get();
+  const r = (await call(e, '/report?month=2026-11')).data;
+  assert.equal(r.off_patients, 8 + 5 + 6 + 3 + 4);
+  assert.equal(r.off_days, 5);
+  assert.equal(r.patients, 10 + 8 + 5 + 6 + 3 + 4 + 2 + 1 + 7 + 9); // 일일재고 합은 그대로
+  const mid = (await call(e, '/report?month=2026-11&to=2026-11-04')).data; // 중간 집계 기간만
+  assert.deepEqual([mid.off_patients, mid.off_days], [13, 2]);
+  const now = e.inv.prepare('SELECT count(*) AS n, sum(patients) AS p FROM inv_daily').get();
+  assert.deepEqual([now.n, now.p], [before.n, before.p]);
+});

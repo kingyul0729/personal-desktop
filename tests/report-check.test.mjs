@@ -12,6 +12,17 @@ test('user 12-12: 기록일수·관리 인원 — 10월까지 예전 기준, 11�
   assert.equal(hoursOf(perf), 27); assert.equal(perDay(13, 2), 6.5); assert.equal(perDay(13, 0), null); assert.equal(perDay(null, 2), null);
 });
 
+test('user 12-31: 11월부터 관리 인원·기록일수 = 성과표 + 팀장이 근무하지 않은 날의 재고체크 인원·날, 10월까지는 그대로', () => {
+  const perf = [{ id: 1, name: '가', mg_dates: ['2026-11-03', '2026-11-04'], total_managed: 9 }, { id: 2, name: '나', mg_dates: ['2026-11-03'], total_managed: 4 }];
+  assert.equal(managedOf('2026-11', 999, perf, 26), 39);
+  assert.equal(recordDays('2026-11', 20, perf, 5), 7);
+  assert.equal(managedOf('2026-11', 999, perf, 0), 13);
+  assert.equal(managedOf('2026-11', 999, perf, null), null);   // 재고체크를 못 받으면 확인 불가
+  assert.equal(recordDays('2026-11', 20, perf, null), null);
+  assert.equal(managedOf('2026-10', 250, perf, 26), 250);       // 10월까지 일일재고 기준 그대로
+  assert.equal(recordDays('2026-10', 21, perf, 5), 21);
+});
+
 test('user 12-12: 중간 집계는 전월 같은 날짜까지 비교(전월에 없는 날은 마지막 날)', () => {
   assert.deepEqual(comparePeriod('2026-12', '2026-11', '2026-12-12'), { mid: true, to: '2026-12-12', cmpTo: '2026-11-12' });
   assert.deepEqual(comparePeriod('2026-03', '2026-02', '2026-03-31'), { mid: true, to: '2026-03-31', cmpTo: '2026-02-28' });

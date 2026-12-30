@@ -121,6 +121,25 @@ async function dailyCheck(db, date) {
   return { ok: works && !red, label: red ? '휴일' : label, skip };
 }
 
+// 팀장이 근무하지 않은 날의 재고체크 총 피부관리 인원(2026-12-31 사용자: 평소엔 직원 성과·예약표 관리 수, '근무 안 한 날이 보통 상담·휴무·연차 —
+// 그건 재고체크의 총 관리 인원으로'). 그런 날은 성과표가 직원 관리 수를 빼므로(팀장 기준) 두 숫자가 겹치지 않는다.
+// 날 고르기는 성과표의 팀장 기준(staff.js leaderWorkContext)과 같게: 팀장 근태 상담·휴무·연차·미기록·미입력 — 병원 휴무일(빨간 날·병원휴무·공휴일)은 뺌
+async function leaderOffPatients(db, from, to) {
+  try {
+    const lead = await one(db, `SELECT id FROM staff WHERE is_leader = 1 LIMIT 1`);
+    const att = new Map(lead ? (await all(db, `SELECT work_date, attendance FROM staff_attendance WHERE staff_id = ? AND work_date BETWEEN ? AND ?`, lead.id, from, to)).map(r => [r.work_date, r.attendance]) : []);
+    const closed = new Set((await all(db, `SELECT work_date FROM staff_day_status WHERE status = 'clinic_off' AND work_date BETWEEN ? AND ?`, from, to)).map(r => r.work_date));
+    let patients = 0, days = 0;
+    for (const r of await all(db, `SELECT date, patients FROM inv_daily WHERE date BETWEEN ? AND ? AND patients > 0`, from, to)) {
+      const a = att.get(r.date);
+      if (closed.has(r.date) || isRedDay(r.date) || a === '병원휴무' || a === '공휴일') continue;
+      if (a && !['휴무', '연차', '상담', '미기록'].includes(a)) continue; // 팀장 근무일은 성과표
+      patients += r.patients; days++;
+    }
+    return { patients, days };
+  } catch { return null; }
+}
+
 // ── 거래명세서 사진(2026-11-09 사용자 지정) ──
 // 입고·선결제·반입 기록에 사진(또는 PDF)을 건다. 한 장을 같은 날 여러 기록에 걸 수 있고, 한 기록에 여러 장도 된다.
 // 파일은 가격표 이미지와 같은 저장소(BUCKET: R2 또는 D1 조각)에 'inventory-invoices/…'로, 로그인한 사람만 받는다.
@@ -1095,10 +1114,11 @@ async function monthReport(db, month, brief = false, until = null) {
   const openDays = days.open_days || days.record_days || 0;
   // 모델링팩 사용 인원 합(일일재고 '사용 인원', 적은 날만 — 안 적은 달은 null)
   const mp = await one(db, `SELECT count(*) AS c, coalesce(sum(json_extract(extra, '$.modeling_people')), 0) AS n FROM inv_daily WHERE date BETWEEN ? AND ? AND json_extract(extra, '$.modeling_people') IS NOT NULL`, from, to);
+  const off = await leaderOffPatients(db, from, to); // 팀장이 근무하지 않은 날의 재고체크 총 피부관리 인원(보고서 피부관리 인원 = 성과표 + 이것)
   const out = {
     month, spend_total: generalPaid + (spend.prepaid || 0) - leaderPrepaid - balUsed, spend_buy: generalPaid + (spend.prepaid || 0) - leaderPrepaid, bal_used: balUsed, bal_refund: Math.round(refund?.n || 0),
     spend_general: generalPaid, spend_prepaid: (spend.prepaid || 0) - leaderPrepaid,
-    in_count: spend.in_count || 0, no_invoice: spend.no_invoice || 0, no_amount: spend.no_amount || 0, patients: days.patients || 0, open_days: openDays,
+    in_count: spend.in_count || 0, no_invoice: spend.no_invoice || 0, no_amount: spend.no_amount || 0, patients: days.patients || 0, open_days: openDays, off_patients: off ? off.patients : null, off_days: off ? off.days : null,
     usage: usage.map(u => ({ ...u, used: round(u.used), per_day: openDays ? Math.round((u.used / openDays) * 10) / 10 : null, ...(/모델링/.test(u.name) ? { people: mp?.c ? mp.n : null } : {}) })),
   };
   if (brief) return out;

@@ -5,18 +5,21 @@ export const MG_FROM = '2026-11'; // 성과표 기준 시작 달(2026-11-30 사�
 
 type Perf = { id: number; name: string; status?: string; mg_dates?: string[]; total_managed?: number | null; total_designated?: number | null; total_hours?: number | null; exclusions?: { date: string; reason: string }[] } ;
 
-// 기록일수: 11월부터 = 관리 수가 집계에 들어간 날(직원 모두의 날짜를 겹치지 않게, 같은 날 여러 명은 1일).
-// 10월까지 = 예전 기준(일일재고 피부관리 인원이 있는 날, 서버 open_days). 성과를 못 받았으면 null(0으로 보이지 않게).
-export function recordDays(month: string, openDays: number, perf: Perf[] | null): number | null {
+// 기록일수: 11월부터 = 관리 수가 집계에 들어간 날(직원 모두의 날짜를 겹치지 않게, 같은 날 여러 명은 1일)
+// + 팀장이 근무하지 않은 날 중 재고체크 총 피부관리 인원이 있는 날(offDays, 2026-12-31 사용자 — 성과표 날짜와 겹치지 않음).
+// 10월까지 = 예전 기준(일일재고 피부관리 인원이 있는 날, 서버 open_days). 성과·재고체크를 못 받았으면 null(0으로 보이지 않게).
+export function recordDays(month: string, openDays: number, perf: Perf[] | null, offDays?: number | null): number | null {
   if (month < MG_FROM) return openDays || 0;
-  if (!perf) return null;
-  return new Set(perf.flatMap(r => r.mg_dates || [])).size;
+  if (!perf || offDays === null) return null;
+  return new Set(perf.flatMap(r => r.mg_dates || [])).size + (offDays || 0);
 }
-// 관리 인원: 11월부터 성과표 관리 수 합(관리 수 없는 사람은 뺌), 10월까지는 일일재고 합. 성과를 못 받으면 null.
-export function managedOf(month: string, invPatients: number, perf: Perf[] | null): number | null {
+// 관리 인원: 11월부터 = 성과표(예약표 포함) 관리 수 합 + 팀장이 근무하지 않은 날(상담·휴무·연차 등)의 재고체크 총 피부관리 인원
+// (2026-12-31 사용자 '근무 안 한 날은 재고체크의 총 관리 인원으로' — 그런 날은 성과표가 직원 관리 수를 빼므로 겹치지 않음),
+// 10월까지는 일일재고 합. 성과나 재고체크를 못 받으면 null.
+export function managedOf(month: string, invPatients: number, perf: Perf[] | null, offPatients?: number | null): number | null {
   if (month < MG_FROM) return invPatients || 0;
-  if (!perf) return null;
-  return perf.reduce((s, r) => s + (Number(r.total_managed) || 0), 0);
+  if (!perf || offPatients === null) return null;
+  return perf.reduce((s, r) => s + (Number(r.total_managed) || 0), 0) + (offPatients || 0);
 }
 // 지정 환자 수 합: 적힌 값만 더함 — 모두 미입력이면 null(0명으로 바꾸지 않음)
 export function designatedOf(perf: Perf[] | null): number | null {
