@@ -5,9 +5,6 @@ import type { PinkFolderVariant } from './components/PinkFolderIcon';
 // A: 개인 공간, B: 다채움피부과 업무 공간, common: 두 공간이 함께 쓰는 도구.
 // Each program belongs to exactly one group, so the Start menu never lists it twice.
 export type Space = 'A' | 'B' | 'common';
-export const spaces: { id: Space; label: string }[] = [
-  { id: 'A', label: '개인 공간' }, { id: 'B', label: '다채움피부과 업무 공간' }, { id: 'common', label: '공통 도구' },
-];
 export const programs: { id: WindowId; label: string; icon: typeof Calculator; variant: PinkFolderVariant; space: Space }[] = [
   { id: 'terminal', label: '공부 보관함', icon: BookOpen, variant: 'heart', space: 'A' },
   { id: 'fileExplorer', label: '가격표 보관함', icon: FolderOpen, variant: 'kitty', space: 'B' },

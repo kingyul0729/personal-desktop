@@ -14,5 +14,4 @@ export const FONTS = [
   { id: 'griun-bbangsim', label: '그리운X국한박 빵심', family: 'PD Griun Bbangsim' },
   { id: 'griun-mongtori', label: '그리운 몽토리체', family: 'PD Griun Mongtori' },
 ] as const;
-export type FontId = typeof FONTS[number]['id'];
 export const fontFamily = (id: string | null) => FONTS.find(font => font.id === id)?.family ?? null;

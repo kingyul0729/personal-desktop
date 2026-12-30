@@ -51,7 +51,6 @@ export function cellDiff(c: Cell | null, o: Cell | null): boolean {
   const x = unit(c.count), y = unit(o.count);
   return !!x && !!y && x.u === y.u && x.n !== y.n;
 }
-export const sameAll = (rows: CompareRow[]) => rows.length > 0 && rows.every(r => !rowDiff(r));
 
 // 만원 단위 표시(2026-11-28 사용자 '양쪽 가격은 모두 만원, 반올림·자릿수 버리기 없이'): 원 계산값 그대로 ÷ 10000 — 93.5만원 · 123.45만원
 export const manwon = (n: number | null) => (n == null ? '—' : `${(n / 10000).toLocaleString('ko-KR', { maximumFractionDigits: 4 })}만원`);

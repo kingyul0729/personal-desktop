@@ -32,8 +32,6 @@ test('user 11-27: 흑자 제거 — 크기별 개수 × 등록 금액, 회차는
   const pico = rows.find(x => x.name === L.PICO_ROW);
   assert.equal(pico.a.count, '4개'); assert.equal(L.PICO_ROW, 'PICO 532'); assert.equal(L.picoQty(sizes), 1); assert.equal(pico.b.count, '얼굴 전체');
   assert.equal(rows.find(x => x.name === '레블라이트 SI').a.count, '4회');
-  assert.deepEqual(L.extraSplit(list[1], list), { base: 1000, extra: 100 });
-  assert.equal(L.extraSplit(list[0], list), null);
 });
 
 test('user 11-27: 흑자 개수 할인 — 크기 무관 전체 개수, 정상 총액에 한 번, 4개 이상 30%(12-18)', () => {
@@ -60,20 +58,10 @@ test('user 12-02: 새 스페셜 토닝 추가 관리 이름(가격표 그대로)
   assert.deepEqual(two.items.map(i => [i.name, i.label]), [['CO₂ 점 제거', '포함'], [L.PICO_ROW, '얼굴 전체']]);
 });
 
-test('user 12-18: 흑자 집중 치료 비교 — 크기 짧게, 정상·할인·최종 원 단위, 할인율 칸 거르기, 오른쪽 짝', () => {
+test('user 12-18: 흑자 집중 치료 비교 — 크기 짧게, 할인율 칸 거르기', () => {
   assert.equal(L.sizeShort('1cm 이하'), '1cm');
   assert.equal(L.sizeShort('1cm 초과 ~ 2cm 이하'), '2cm');
   assert.equal(L.sizeShort('3cm 초과'), '3cm');
-  const u = { 1: 330000, 2: 440000, 3: 550000, 4: 660000 }; // 사용자 문서의 계산 검증 예시(테스트 숫자만)
-  const t = (c, n, r) => L.focusTotal(u[c], n, r);
-  assert.deepEqual(t(1, 2, 0), { normal: 660000, off: 0, final: 660000 });
-  assert.deepEqual(t(1, 2, 10), { normal: 660000, off: 66000, final: 594000 });
-  assert.deepEqual(t(2, 2, 10), { normal: 880000, off: 88000, final: 792000 });
-  assert.deepEqual(t(3, 2, 20), { normal: 1100000, off: 220000, final: 880000 });
-  assert.deepEqual(t(4, 3, 10), { normal: 1980000, off: 198000, final: 1782000 });
-  assert.equal(t(2, 3, 10).final, 1188000);
-  assert.equal(t(1, 1, 12.5).off, 41250);
-  assert.equal(L.focusTotal(333333, 1, 10).off, 33333); // 원 아래 반올림
   assert.equal(L.rateText('12.5'), '12.5');
   assert.equal(L.rateText('1a0'), '10');
   assert.equal(L.rateText('-5'), '5');
@@ -82,9 +70,6 @@ test('user 12-18: 흑자 집중 치료 비교 — 크기 짧게, 정상·할인�
   assert.equal(L.rateText('1.2.3'), null);
   assert.equal(L.rateText('05'), '5');
   assert.equal(L.rateText(''), '');
-  const list = [{ id: 'a', name: '스페셜 토닝 03' }, { id: 'b', name: '스페셜 토닝 03 추가 관리(1개)' }, { id: 'c', name: '스페셜 토닝 03 추가 관리(2개)' }];
-  assert.equal(L.toningPlus(list).id, 'b');
-  assert.equal(L.isToningPlus(list[2]), false);
 });
 
 test('user 12-18 밤: 흑자 집중 치료 v2 — 크기별 개수 합산, 자동·직접 할인 하나만, 협의 금액, 스페셜 토닝 3·4 추가 치료', () => {

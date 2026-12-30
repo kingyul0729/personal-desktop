@@ -44,8 +44,6 @@ export function lentigoProgram(sizes: LSize[], counts: Record<string, number>, c
   return { id: LENTIGO_ID, category, name: LENTIGO_NAME, price, items, desc: sizes[0].desc };
 }
 
-export const lentigoParts = (sizes: LSize[], counts: Record<string, number>) => sizes.filter(z => (counts[z.id] ?? 0) > 0).map(z => ({ size: z.size, price: z.price, n: counts[z.id] }));
-
 // 흑자 비교일 때 상대 프로그램: 추가 관리 항목(이름에 '흑자'와 '532' — 가격표대로 '얼굴 전체 CO₂ / 흑자 제거 (PICO 532)' 택1,
 // '흑자 제거 (PICO 532)' 포함, 2026-12-02)은 PICO 532 줄에 '얼굴 전체', 단독 PICO 532 항목도 같은 줄로
 const isAddon = (n: string) => n === '추가 관리' || (/흑자/.test(n) && /532|PICO/.test(n));
@@ -54,18 +52,12 @@ export const withPicoRow = (p: LProgram): LProgram => ({
   items: p.items.map(i => (isAddon(i.name) ? { name: PICO_ROW, qty: null, label: '얼굴 전체' } : isPico(i.name) ? { ...i, name: PICO_ROW } : i)),
 });
 
-// 추가 금액이 들어간 상품은 등록된 최종 금액 그대로 — 카드 아래 '기본 N + 추가 M' 풀이만(같은 이름의 기본 프로그램이 있을 때)
 // 기본형 ↔ '추가 관리(1개)' 짝: 흑자 비교에서 기본형에 'PICO 532 흑자 제거 추가'를 켜면 등록된 추가 관리(1개) 상품으로 바꿔 보여 줌(금액을 따로 더하지 않아 두 번 가산 없음)
 export function addonPair(p: LProgram, list: LProgram[]): { base: LProgram; plus: LProgram } | null {
   const m = p.name.match(/^(.+?)\s+추가 관리/);
   const base = m ? list.find(x => x.name === m[1]) : p;
   const plus = base && list.find(x => x.name === `${base.name} 추가 관리(1개)`);
   return base && plus ? { base, plus } : null;
-}
-export function extraSplit(p: LProgram, list: LProgram[]): { base: number; extra: number } | null {
-  const m = p.name.match(/^(.+?)\s+추가 관리/);
-  const base = m ? list.find(x => x.name === m[1]) : undefined;
-  return base?.price != null && p.price != null ? { base: base.price, extra: p.price - base.price } : null;
 }
 
 // 고르기 목록: 크기별 흑자 프로그램 자리에 '흑자 제거' 하나
@@ -102,12 +94,6 @@ export const diffText = (right: number, left: number, man: (won: number) => stri
 export const manText = (s: string): string | null => { const t = s.replace(/[^\d.]/g, ''); if ((t.match(/\./g) ?? []).length > 1) return null; return t.replace(/^0+(?=\d)/, ''); };
 // 크기 이름 → 짧게('1cm 초과 ~ 2cm 이하' → '2cm', '1cm 이하' → '1cm')
 export const sizeShort = (size: string) => { const m = [...size.matchAll(/(\d+(?:\.\d+)?)\s*cm/gi)]; return m.length ? `${m[m.length - 1][1]}cm` : size; };
-// 정상 = 1개당 × 개수, 할인 = 정상 × 할인율 ÷ 100(원 단위 반올림), 최종 = 정상 − 할인
-export function focusTotal(unit: number, n: number, rate: number) {
-  const normal = unit * Math.max(1, Math.floor(n));
-  const off = Math.round(normal * Math.min(100, Math.max(0, rate)) / 100);
-  return { normal, off, final: normal - off };
-}
 // 할인율 칸 글자 거르기: 숫자와 소수점 하나만, 100 넘으면 받지 않음(null = 이전 값 유지)
 export function rateText(s: string): string | null {
   const t = s.replace(/[^\d.]/g, '');
@@ -140,6 +126,3 @@ export function tonePrice(t: ToneSet, c: Pick<ToneCond, 'lentigo' | 'co2'>) {
 export const toneAdds = (c: Pick<ToneCond, 'lentigo' | 'co2'>) => [c.lentigo ? '흑자 제거' : '', c.co2 ? '얼굴 전체 CO₂ 제거' : ''].filter(Boolean);
 // 등록 구성의 회차 합(횟수 숫자만)
 export const visitSum = (items?: LItem[]) => (items ?? []).reduce((s, i) => s + (typeof i.qty === 'number' ? i.qty : 0), 0);
-// 오른쪽 짝: 등록된 스페셜 토닝의 '추가 관리(1개)' 상품(여럿이면 등록 순서 첫 번째)
-export const toningPlus = <T extends LProgram>(list: T[]): T | undefined => list.find(p => /스페셜 토닝/.test(p.name) && /추가 관리\(1개\)/.test(p.name));
-export const isToningPlus = (p?: LProgram) => !!p && /스페셜 토닝/.test(p.name) && /추가 관리\(1개\)/.test(p.name);

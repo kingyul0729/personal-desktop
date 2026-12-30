@@ -33,8 +33,6 @@ test('user 11-28: 포함·1회처럼 단위가 다르면 차이로 강조하지 
   assert.equal(E.cellDiff(c('600샷'), c('1회')), false);
   assert.equal(E.cellDiff(c('5회'), c('3회')), true);
   assert.equal(E.cellDiff(c('2cc'), null), true);
-  assert.equal(E.sameAll(compareRows(list[0].items, list[0].items)), true);
-  assert.equal(E.sameAll(compareRows(list[0].items, list[2].items)), false);
 });
 
 test('user 11-28: 만원 단위 그대로 · 리프팅 관리는 포함 · 상세 정도만 다른 줄은 차이 아님', () => {

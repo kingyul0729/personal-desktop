@@ -3,7 +3,6 @@
 // 정가 가격표와는 이름 낱말이 가장 많이 겹치는 것끼리 짝(원장님이 다르면 짝 아님, '01'과 '1'은 같게, 하나도 안 겹치면 없음).
 import { prepaidDiscountRates, type PrepaidTier } from './prepaid.ts';
 export const TIERS = ['300', '400', '500'] as const;
-export type Tier = typeof TIERS[number];
 type Named = { name: string };
 export const docOf = (s: string) => /부원장/.test(s) ? 'sub' : /대표/.test(s) ? 'main' : '';
 // 원장님 이름과 탭 이름(예 '리프팅')은 낱말 수에 넣지 않음 — 원장님은 따로 맞춰 봄
