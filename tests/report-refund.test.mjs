@@ -11,6 +11,7 @@ const bundled = await build({
       export { managedSum, burnOf };
       export const share = (list, total) => renderToStaticMarkup(React.createElement(VendorShare, { list, total }));
       export const month = (a, b, ly) => renderToStaticMarkup(React.createElement(MonthReport, { a, b, ly }));
+      export const monthD = (a, b) => renderToStaticMarkup(React.createElement(MonthReport, { a, b, detail: true }));
       export const monthT = (a, team) => renderToStaticMarkup(React.createElement(MonthReport, { a, b: null, team, today: '2026-12-31' }));
       export const year = (months, book, buy, today, use) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months, book, buy, today, use }));
       export const yearP = (months, perf, today) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months, perf, today }));
@@ -205,17 +206,26 @@ test('user 12-14: 연말 ⑤ 소진율 칸·② 월평균 줄 없음 (계산 함
   assert.match(y, /시트팩 ea 120 /);
 });
 
-test('user 12-25 가: 모델링팩 하루 평균 = 사용 인원 ÷ 같은 날 수 \'N.N명\' · 재고·사용량은 kg 그대로 (월말·연말)', () => {
+test('user 12-25 가 · 12-31: 모델링팩 하루 평균 = 사용 인원 ÷ 같은 날 수 \'N.N명\' · 연말 연간 사용량 = 사용 인원 합 \'N명\' · 재고는 kg 그대로 (월말·연말)', () => {
   const mo = (used, people) => ({ id: 1011, name: '보관용 모델링팩', stock_unit: 'kg', used, per_day: 0.2, people });
   const a = { ...rep('2026-11', 1000), open_days: 20, usage: [mo(4, 113)] }, b = { ...rep('2026-10', 1000), open_days: 20, usage: [mo(3, null)] };
   const m = text(ui.month(a, b)).split('재고·사용량 현황')[1];
   assert.match(m, /보관용 모델링팩 명\/일 — 5\.7명/); // 10월 사용 인원 미입력 → '—'(0명 아님), 11월 113 ÷ 20 = 5.65 → 5.7명
+  // 2026-12-31 사용자: 월말 '재고 상세 보기'의 당월 사용량도 사용 인원 합 'N명'(kg 아님), 원내 재고는 kg 그대로
+  const md = text(ui.monthD({ ...a, stock: [{ id: 1011, name: '보관용 모델링팩', stock_unit: 'kg', hospital_stock: 15 }] }, b)).split('재고·사용량 현황')[1];
+  assert.match(md, /보관용 모델링팩 명\/일 — 5\.7명 113명 15kg /);
+  const mdn = text(ui.monthD({ ...a, usage: [mo(4, null)] }, b)).split('재고·사용량 현황')[1];
+  assert.match(mdn, /보관용 모델링팩 명\/일 — — — /); // 사용 인원을 안 적었으면 '—'(0명 아님)
   const months = Array.from({ length: 12 }, (_, i) => ({ ...rep(`2026-${String(i + 1).padStart(2, '0')}`, 0), open_days: 20, usage: i === 10 ? [mo(4, 113)] : [] }));
   const y = { id: 1011, name: '보관용 모델링팩', stock_unit: 'kg', mode: 'carry', est: false, used: 4.5, people: 300, clinic_days: 120, has_before: true, months: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4.5, 0], rows: 2, flags: [], checks: [] };
   const five = text(ui.year(months, null, null, '2026-12-31', [y])).split('연간 재고·사용량')[1];
-  assert.match(five, /보관용 모델링팩 kg 4\.5 2\.5명 /); // 사용량 kg 그대로, 하루 평균 300 ÷ 120 = 2.5명
-  const none = text(ui.year(months, null, null, '2026-12-31', [{ ...y, used: null, checks: [{ kind: 'pre_neg', date: '2026-06-01', qty: -1 }] }])).split('연간 재고·사용량')[1];
-  assert.match(none, /보관용 모델링팩 kg — — /); // 사용량을 산정할 수 없으면 하루 평균도 '—'
+  assert.match(five, /보관용 모델링팩 kg 300명 2\.5명 /); // 2026-12-31 사용자: 연간 사용량도 사용 인원 합(명), 하루 평균 300 ÷ 120 = 2.5명
+  // kg 재고 흐름을 산정할 수 없거나 기초 0을 썼어도 인원 기준은 그대로, '—'·기초 0 안내·집계 확인 필요에 안 셈
+  const none = text(ui.year(months, null, null, '2026-12-31', [{ ...y, used: null, est: true, checks: [{ kind: 'pre_neg', date: '2026-06-01', qty: -1 }] }])).split('연간 재고·사용량')[1];
+  assert.match(none, /보관용 모델링팩 kg 300명 2\.5명 /);
+  assert.doesNotMatch(none, /산정할 수 없는|기초 재고는 0|집계 확인 필요/);
+  const nop = text(ui.year(months, null, null, '2026-12-31', [{ ...y, people: null }])).split('연간 재고·사용량')[1];
+  assert.match(nop, /보관용 모델링팩 kg — — /); // 사용 인원을 하나도 안 적었으면 '—'(0명 아님)
 });
 
 test('user 12-25 작년 재고: 첫 조사 재고가 그 전 입고보다 많은 품목은 그날부터 센 사용량 + 작은 \'M/D부터\' · 월별 합계와 달라도 확인 필요 아님', () => {

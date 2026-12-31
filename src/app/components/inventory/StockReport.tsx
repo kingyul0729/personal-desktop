@@ -252,10 +252,10 @@ function TaskTable({ tasks, month, onTasks, readOnly }: { tasks: Task[]; month: 
 
 // 월말 보고 6영역(2026-12-12 사용자 승인 시안 → 같은 날 '재고·사용량 아래로'): ① 월간 결산 요약(3줄) ② 예약표 ③ 직원 근태·관리 실적(합계 줄) ④ 재고·사용량(상세 보기) ⑤ 입고·결제 내역 ⑥ 마감 확인사항
 // team/bTeam: undefined = 성과를 넘기지 않음(예전 숫자 그대로) · null = 조회 실패(0으로 보이지 않게 '확인 불가')
-export function MonthReport({ a, b, ly, book, team, bTeam, mid = false, cmpTo = null, at, today, fails = [], meta, onClose, onTasks }: {
+export function MonthReport({ a, b, ly, book, team, bTeam, mid = false, cmpTo = null, at, today, fails = [], meta, onClose, onTasks, detail = false }: {
   a: MonthRep; b: MonthRep | null; ly?: MonthRep | null; book?: BookSum | null; team?: MonthStaff[] | null; bTeam?: MonthStaff[] | null; mid?: boolean; cmpTo?: string | null; at?: string; today?: string;
-  fails?: string[]; meta?: Meta | null; onClose?: (c: Omit<Close, 'at'>) => void; onTasks?: (list: Task[]) => void }) {
-  const [inv, setInv] = useState(false);
+  fails?: string[]; meta?: Meta | null; onClose?: (c: Omit<Close, 'at'>) => void; onTasks?: (list: Task[]) => void; detail?: boolean }) {
+  const [inv, setInv] = useState(detail); // detail: 재고 상세를 펼친 채로 시작(테스트용)
   const ml = (m: string) => `${m.slice(0, 4)}년 ${Number(m.slice(5))}월`;
   const perfOf = (r: MonthRep, t: MonthStaff[] | null | undefined) => (t === undefined ? { days: r.month < MG_FROM ? r.open_days : r.open_days, mg: r.patients } : { days: recordDays(r.month, r.open_days, t, r.off_days), mg: managedOf(r.month, r.patients, t, r.off_patients) });
   const pa = perfOf(a, team), pb = b ? perfOf(b, bTeam) : null;
@@ -323,7 +323,8 @@ export function MonthReport({ a, b, ly, book, team, bTeam, mid = false, cmpTo = 
           const mo = isModeling(nm);
           return <tr key={nm}><td>{nm} <small>{mo ? '명/일' : `${unit}/일`}</small></td>
             <td className="num">{!b ? <small>확인 불가</small> : mo ? (yy ? peopleText(yy.people, b.open_days) : <small>기록 없음</small>) : yy?.per_day != null ? perDayText(b.open_days ? yy.used / b.open_days : yy.per_day, unit) : <small>기록 없음</small>}</td><td className="num">{mo ? (x ? <b>{peopleText(x.people, a.open_days)}</b> : <small>기록 없음</small>) : x?.per_day != null ? <b>{perDayText(a.open_days ? x.used / a.open_days : x.per_day, unit)}</b> : <small>기록 없음</small>}</td>
-            {inv && <><td className="num">{x ? `${qtyText(x.used, unit)}${unit}` : <small>기록 없음</small>}</td><td className="num">{s ? `${qtyText(s.hospital_stock, unit)}${unit}` : <small>기록 없음</small>}</td>
+            {/* 모델링팩 당월 사용량 = 사용 인원 합 'N명'(2026-12-31 사용자 '남은 팩이 기준이 아니라 인원수' — 일평균과 같은 인원, 원내·업체 보관은 kg 그대로) */}
+            {inv && <><td className="num">{mo ? (x ? (x.people != null ? `${cm(x.people)}명` : '—') : <small>기록 없음</small>) : x ? `${qtyText(x.used, unit)}${unit}` : <small>기록 없음</small>}</td><td className="num">{s ? `${qtyText(s.hospital_stock, unit)}${unit}` : <small>기록 없음</small>}</td>
               <td className="num">{k ? `${qtyText(k.vendor_stock, k.stock_unit)}${k.stock_unit}` : <small>해당 없음</small>}</td></>}</tr>; })}</tbody></table></div>}
       {names.length ? <button type="button" className="rp-more iv-noprint" onClick={() => setInv(v => !v)}>{inv ? '재고 상세 접기 ˄' : '재고 상세 보기 ˅'}</button> : null}
       {inv && <p className="rp-note">원내 재고·업체 보관 = {stockWhen}{a.count_date ? ` · 최근 재고조사 ${md(a.count_date)}` : ' · 재고조사 기록 없음'} · 일평균 = 사용량 ÷ 피부관리 인원이 있는 날</p>}
@@ -502,9 +503,11 @@ export function YearReport({ year, months, perf, list, meta, at, today, use, use
   const dayArr = loaded.map(r => (r ? r.open_days || 0 : null));
   const items = new Map([...names].map(([id, nm]) => { const rec = use?.find(q => q.id === id) || null;
     return [id, { ...nm, rec, ...yearItemUse(loaded.map(r => (r ? r.usage.find(u => u.id === id)?.used || 0 : null)), dayArr, rec) }] as const; }));
-  const flagged = [...items.values()].filter(it => it.mismatch || it.rec?.flags?.length || it.rec?.checks?.length);
-  const estNote = [...items.values()].some(it => it.rec?.est);
-  const dashNote = [...items.values()].some(it => it.rec && it.rec.used == null); // 산정 불가 품목이 있을 때만 '—' 뜻 한 줄 // 기초 재고를 0으로 둔 품목이 있을 때만 표 아래 공통 안내(사용자 지정 문구)
+  // 모델링팩 연간 사용량은 사용 인원(명) 기준(2026-12-31 사용자 '남은 팩이 기준이 아니라 인원수') — kg 재고 흐름의 안내·확인 대상에서 뺌
+  const byKg = [...items.values()].filter(it => !isModeling(it.name));
+  const flagged = byKg.filter(it => it.mismatch || it.rec?.flags?.length || it.rec?.checks?.length);
+  const estNote = byKg.some(it => it.rec?.est);
+  const dashNote = byKg.some(it => it.rec && it.rec.used == null); // 산정 불가 품목이 있을 때만 '—' 뜻 한 줄 // 기초 재고를 0으로 둔 품목이 있을 때만 표 아래 공통 안내(사용자 지정 문구)
   const lastRep = [...live].reverse().find(x => x.r?.stock)?.r || null;
   // 업체별 연간 입고·결제
   const vendors = new Map<string, { name: string; method: string | null; amount: number; bal: number; why: string; done: number; due: number; refund: number; missing: number; leader: boolean }>();
@@ -577,7 +580,8 @@ export function YearReport({ year, months, perf, list, meta, at, today, use, use
       {/* 단위는 품목 이름 옆에 한 번만(2026-12-13 사용자 '반복 표기 정리') */}
       {!items.size ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table rp-tight"><thead><tr><th>품목</th><th className="num">연간 사용량</th><th className="num">하루 평균</th><th className="num">원내</th><th className="num">업체 보관</th></tr></thead>
         <tbody>{[...items.entries()].map(([id, it]) => { const s = lastRep?.stock?.find(q => q.id === id), k = lastRep?.prepaid?.find(q => q.id === id);
-          return <tr key={id}><td>{it.name} <small>{it.unit}</small></td><td className="num">{qtyText(it.used, it.unit)}{it.rec?.partial ? <small className="rp-since">{md(it.rec.partial)}부터</small> : null}</td><td className="num">{isModeling(it.name) ? (it.used == null ? '—' : peopleText(it.rec?.people, it.days)) : perDayText(it.raw, it.unit)}</td><td className="num">{s ? qtyText(s.hospital_stock, it.unit) : <small>기록 없음</small>}</td><td className="num">{k ? qtyText(k.vendor_stock, it.unit) : <small>해당 없음</small>}</td></tr>; })}</tbody></table></div>}
+          return <tr key={id}><td>{it.name} <small>{it.unit}</small></td>{isModeling(it.name) ? <><td className="num">{it.rec?.people != null ? `${cm(it.rec.people)}명` : '—'}</td><td className="num">{peopleText(it.rec?.people, it.days)}</td></>
+            : <><td className="num">{qtyText(it.used, it.unit)}{it.rec?.partial ? <small className="rp-since">{md(it.rec.partial)}부터</small> : null}</td><td className="num">{perDayText(it.raw, it.unit)}</td></>}<td className="num">{s ? qtyText(s.hospital_stock, it.unit) : <small>기록 없음</small>}</td><td className="num">{k ? qtyText(k.vendor_stock, it.unit) : <small>해당 없음</small>}</td></tr>; })}</tbody></table></div>}
       {/* 2026-12-13 사용자: 상세 검증은 본문에 기본으로 안 보임 — 확인할 품목이 있을 때만 표 아래 '집계 확인 필요 N품목' 한 줄, 누르면 펼침, 인쇄·PDF에는 없음 */}
       {estNote ? <p className="rp-note">사용량은 거래명세서 및 재고 기록을 기준으로 산출하였으며, 미확인 기초 재고는 0으로 적용하였습니다.</p> : null}
       {dashNote ? <p className="rp-note">‘—’는 사용량을 산정할 수 없는 품목입니다.</p> : null}
