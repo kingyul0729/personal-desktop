@@ -92,11 +92,6 @@ export function tasksFor(tasks: Task[] | null | undefined, month: string) {
   const list = (tasks || []).filter(t => t.month <= month && (t.status !== '완료' || t.done_month === month));
   return { open: list.filter(t => t.status !== '완료').map(t => ({ ...t, carried: t.month < month })), done: list.filter(t => t.status === '완료') };
 }
-// 연말: 그 해까지 만든 업무 중 안 끝난 것(한 번씩만) = 다음 해 이월
-export function tasksForYear(tasks: Task[] | null | undefined, year: string) {
-  const list = (tasks || []).filter(t => t.month.slice(0, 4) <= year);
-  return { open: list.filter(t => t.status !== '완료'), done: list.filter(t => t.status === '완료' && (t.done_month || '').startsWith(year)) };
-}
 
 // 전년도 대비 구매 현황(2026-12-12 사용자): 등록된 구매 기록만 기준 — 마감·완전성 확인 조건 없음(사용자 '확인 절차 추가하지 마').
 // 비교 기간 = 두 해 모두 구매 기록이 있는 달부터(늦게 시작한 쪽의 첫 기록 달 1일) ~ 전년도 마지막 기록 달 끝 · 당해 연도 집계 기준일 중 이른 날(같은 월·일).

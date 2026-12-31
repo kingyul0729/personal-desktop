@@ -13,6 +13,7 @@ const bundled = await build({
       export const month = (a, b, ly) => renderToStaticMarkup(React.createElement(MonthReport, { a, b, ly }));
       export const monthD = (a, b) => renderToStaticMarkup(React.createElement(MonthReport, { a, b, detail: true }));
       export const monthT = (a, team) => renderToStaticMarkup(React.createElement(MonthReport, { a, b: null, team, today: '2026-12-31' }));
+      export const monthBook = (a, book) => renderToStaticMarkup(React.createElement(MonthReport, { a, b: null, book }));
       export const year = (months, book, buy, today, use) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months, book, buy, today, use }));
       export const yearP = (months, perf, today) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months, perf, today }));
     `,
@@ -34,7 +35,17 @@ test('user 12-12: 총 구매금액 = 산 금액(환급 입금은 빼지 않고 �
   assert.doesNotMatch(y.split('전년도 대비')[0], /환급 입금|일반 구매|선결제 신규 구매/); // 2026-12-12 밤: 결산 요약은 3칸만(세부는 다른 영역)
 });
 
-test('user 12-12: 연말 피부관리 인원은 결산 요약 운영 현황에 · 12-31: 예약표 집계는 월말에만', () => {
+test('user 12-31: 월말 예약표 집계 · 연말 운영 계획은 보고서에서 뺌, 나머지 칸 번호는 이어짐', () => {
+  const book = { book: [{ count: 163, cancelled: 17 }], day_book: [{ count: 2, cancelled: 0 }], day_care: [{ count: 9, cancelled: 0 }] };
+  const m = text(ui.monthBook(rep('2026-12', 1000), book));
+  assert.doesNotMatch(m, /예약표 집계|예약취소|당일예약/);
+  assert.match(m, /1 월간 결산 요약.*2 직원 근태·관리 실적.*3 재고·사용량 현황.*4 마감 확인사항/);
+  const y = text(ui.year([rep('2026-12', 1000)]));
+  assert.doesNotMatch(y, /운영 계획|이월 업무|미작성/);
+  assert.match(y, /5 연간 입고·결제 내역/);
+});
+
+test('user 12-12: 연말 피부관리 인원은 결산 요약 운영 현황에 · 12-31: 연말에 예약표 집계 없음', () => {
   const m = [{ ...rep('2026-10', 1000), patients: 400 }, { ...rep('2026-11', 1000), patients: 553 }];
   const y = text(ui.year(m, { book: [{ count: 163, cancelled: 17 }], day_book: [{ count: 2, cancelled: 0 }], day_care: [{ count: 9, cancelled: 0 }] }));
   assert.match(y, /피부관리 인원 953 ?명/);

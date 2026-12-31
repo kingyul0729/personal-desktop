@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recordDays, managedOf, designatedOf, hoursOf, perDay, comparePeriod, reportState, monthChecks, tasksFor, tasksForYear } from '../src/app/reportCheck.ts';
+import { recordDays, managedOf, designatedOf, hoursOf, perDay, comparePeriod, reportState, monthChecks, tasksFor } from '../src/app/reportCheck.ts';
 
 test('user 12-12: 기록일수·관리 인원 — 10월까지 예전 기준, 11월부터 성과표, 못 받으면 0이 아니라 null', () => {
   const perf = [{ id: 1, name: '가', mg_dates: ['2026-11-03', '2026-11-04'], total_managed: 9, total_designated: null, total_hours: 18 }, { id: 2, name: '나', mg_dates: ['2026-11-03'], total_managed: 4, total_designated: 2, total_hours: 9 }];
@@ -51,12 +51,11 @@ test('user 12-12: 마감 확인사항 — 결제 예정은 처리 예정, 실제
   assert.equal(monthChecks({ payments: [], totalBuy: 0, payTableTotal: 0, perf: [], fails: [] }).length, 0);
 });
 
-test('user 12-12: 직접 등록 업무 — 안 끝나면 다음 달 이월, 연말엔 한 번씩만', () => {
+test('user 12-12: 직접 등록 업무 — 안 끝나면 다음 달 이월', () => {
   const t = [{ id: 'a', cat: '재고', text: '반품', status: '진행 중', month: '2026-11' }, { id: 'b', cat: '결제', text: '확인', status: '완료', month: '2026-11', done_month: '2026-11' }, { id: 'c', cat: '근태', text: '새로', status: '확인 필요', month: '2027-01' }];
   const dec = tasksFor(t, '2026-12');
   assert.deepEqual(dec.open.map(x => [x.id, x.carried]), [['a', true]]); assert.equal(dec.done.length, 0);
   assert.deepEqual(tasksFor(t, '2026-11').done.map(x => x.id), ['b']);
-  const y = tasksForYear(t, '2026'); assert.deepEqual(y.open.map(x => x.id), ['a']); assert.deepEqual(y.done.map(x => x.id), ['b']);
 });
 
 import { buyRange, buyCompare, buyPeriodLabel } from '../src/app/reportCheck.ts';

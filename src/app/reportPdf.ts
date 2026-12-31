@@ -71,7 +71,7 @@ export function packPages(pieces: Piece[], pageH: number, gap: number): Page[] {
   return best.map(slots => ({ slots, scale: s }));
 }
 
-const ATOM = 'tr, li, h2, h3, h4, p, summary, .rp-row, .rp-m3 > div, .rp-m4 > div, .rp-donut, .rp-meta, .rp-yoy-h, .rp-plan label, .iv-tiles > div';
+const ATOM = 'tr, li, h2, h3, h4, p, summary, .rp-row, .rp-m3 > div, .rp-donut, .rp-meta, .rp-yoy-h, .iv-tiles > div';
 // 한 칸 안에서 잘라도 되는 자리: 줄·작은 칸의 아래 끝 중 다른 줄을 가로지르지 않는 곳(px, 칸 위 기준)
 export function breaksOf(el: HTMLElement, scale: number): number[] {
   const top = el.getBoundingClientRect().top;

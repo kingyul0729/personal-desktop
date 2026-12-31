@@ -7,8 +7,7 @@ import { InvThumb, Seg, errText } from './shared';
 import { invoiceSrc } from '../../inventoryApi';
 import { staffGet } from '../../staffApi';
 import { staleReload } from '../../staleReload';
-import { BookSummary, bookHasAny, type BookSum } from '../StaffBook';
-import { MG_FROM, comparePeriod, designatedOf, hoursOf, managedOf, monthChecks, perDay, periodLabel, recordDays, reportState, tasksFor, tasksForYear, KIND_LABEL, TASK_STATES, FIG_LABEL, figText, type Check, type Close, type Figures, type Task, summaryOf, yoyPlan, yoyTotal, type BuyMonth, type YearSummary, type YoyPlan, type YoyTotal, yearItemUse, type ItemYearUse, qtyText, perDayText, peopleText, isModeling } from '../../reportCheck';
+import { MG_FROM, comparePeriod, designatedOf, hoursOf, managedOf, monthChecks, perDay, periodLabel, recordDays, reportState, tasksFor, KIND_LABEL, TASK_STATES, FIG_LABEL, figText, type Check, type Close, type Figures, type Task, summaryOf, yoyPlan, yoyTotal, type BuyMonth, type YearSummary, type YoyPlan, type YoyTotal, yearItemUse, type ItemYearUse, qtyText, perDayText, peopleText, isModeling } from '../../reportCheck';
 
 // 직원 성과표 한 명(GET /api/staff/performance)
 export type MonthStaff = { id: number; name: string; status?: string; work_days?: number | null; total_hours?: number | null; total_managed?: number | null; avg_managed?: number | null; total_designated?: number | null; leave_used?: number | null; remain_leave?: number | null; mg_dates?: string[]; mg_days?: number | null; sat_off_count?: number | null; rate_managed?: number | null; exclusions?: { date: string; reason: string }[] };
@@ -92,7 +91,7 @@ function BankTable({ list }: { list: Pay[] }) {
 const bankRows = (list: Pay[]) => list.filter(p => p.amount > 0 && p.timing === 'month' && p.status === '결제 예정' && /계좌/.test(p.payment_method || '')); // 입금 확인한 업체는 계좌입금 표에서 빠짐
 
 
-type Meta = { closes: Close[] | null; tasks: Task[] | null; plan?: Record<string, string> | null };
+type Meta = { closes: Close[] | null; tasks: Task[] | null };
 const loadErr = (e: unknown) => errText(e) + ((e as { detail?: string })?.detail ? ` (${String((e as { detail?: string }).detail).slice(0, 120)})` : '');
 export function StockReport({ shown = true }: { shown?: boolean } = {}) {
   const [tab, setTab] = useState<'month' | 'year'>('month');
@@ -100,7 +99,7 @@ export function StockReport({ shown = true }: { shown?: boolean } = {}) {
   const [cmp, setCmp] = useState(() => shiftMonth(todayLocal().slice(0, 7), -2));
   const [year, setYear] = useState(() => todayLocal().slice(0, 4));
   // 2026-12-12 사용자 '조회 기간을 바꿀 때 이전 결과가 섞이지 않게': 받은 자료에 그 기간 이름표(key)를 붙여, 지금 기간과 같을 때만 보여 줌
-  const [rep, setRep] = useState<{ key: string; a: MonthRep | null; b: MonthRep | null; ly?: MonthRep | null; perfA: MonthStaff[] | null; perfB: MonthStaff[] | null; book: BookSum | null; bookFail: boolean; meta: Meta | null; at: string } | null>(null);
+  const [rep, setRep] = useState<{ key: string; a: MonthRep | null; b: MonthRep | null; ly?: MonthRep | null; perfA: MonthStaff[] | null; perfB: MonthStaff[] | null; meta: Meta | null; at: string } | null>(null);
   const [yr, setYr] = useState<{ key: string; months: (MonthRep | null)[]; perf: (MonthStaff[] | null)[]; list: { id: number; name: string; status?: string; remain_leave?: number | null }[] | null; prev: PrevYear | null; meta: Meta | null; at: string; use: YearUse[] | null; useEx: UseExcluded | null; buy: YearBuy } | null>(null);
   const [error, setError] = useState('');
   const [tick, setTick] = useState(0);
@@ -137,9 +136,8 @@ export function StockReport({ shown = true }: { shown?: boolean } = {}) {
       per.mid ? Promise.resolve(null) : soft(invGet('/report', { month: lyMonth })), // 중간 집계엔 작년 같은 달(전체)과 견주지 않음
       soft(staffGet('/performance', { month, include_retired: 1 })),
       soft(staffGet('/performance', per.cmpTo ? { month: cmp, include_retired: 1, to: per.cmpTo } : { month: cmp, include_retired: 1 })),
-      staffGet('/book/summary', { period: month }).then(r => ({ v: r.kinds as BookSum, fail: false }), () => ({ v: null, fail: true })),
       soft(invGet('/report-meta', { keys: `close:${month},tasks` })),
-    ]).then(([a, b, ly, pa, pb, bk, meta]) => setRep({ key: mkey, a, b, ly, perfA: Array.isArray(pa) ? pa : null, perfB: Array.isArray(pb) ? pb : null, book: bk.v, bookFail: bk.fail,
+    ]).then(([a, b, ly, pa, pb, meta]) => setRep({ key: mkey, a, b, ly, perfA: Array.isArray(pa) ? pa : null, perfB: Array.isArray(pb) ? pb : null,
       meta: meta ? { closes: meta[`close:${month}`] || [], tasks: meta.tasks || [] } : null, at: now() }));
   }, [tab, month, cmp, tick]);
   useEffect(() => {
@@ -155,7 +153,7 @@ export function StockReport({ shown = true }: { shown?: boolean } = {}) {
       Promise.all(ms.map(m => (m > cur ? Promise.resolve(null) : soft(invGet('/report', { month: m }))))),
       Promise.all(ms.map(m => (m > cur ? Promise.resolve(null) : soft(staffGet('/performance', { month: m, include_retired: 1 }))))),
       soft(staffGet('/list')), prevP,
-      soft(invGet('/report-meta', { keys: `close:${year},tasks,plan:${Number(year) + 1}` })),
+      soft(invGet('/report-meta', { keys: `close:${year},tasks` })),
       soft(invGet('/year-use', year === today.slice(0, 4) ? { year, to: today } : { year })),
       invGet('/buy-year', { year: py }).then((r: { months: BuyMonth[] }) => r.months, () => 'fail' as const),
     ]).then(async ([months, perf, list, prev, meta, use, pb]) => {
@@ -173,7 +171,7 @@ export function StockReport({ shown = true }: { shown?: boolean } = {}) {
         if (buy !== 'fail') buy = curBuy ? { prev: pb, cut, sum: prev } : 'fail';
       }
       setYr({ buy, use: use && Array.isArray(use.items) ? use.items : null, useEx: use?.excluded || null, key: year, months, perf: perf.map(p => (Array.isArray(p) ? p : null)), list: Array.isArray(list) ? list : null, prev: null,
-      meta: meta ? { closes: meta[`close:${year}`] || [], tasks: meta.tasks || [], plan: meta[`plan:${Number(year) + 1}`] || null } : null, at: now() });
+      meta: meta ? { closes: meta[`close:${year}`] || [], tasks: meta.tasks || [] } : null, at: now() });
     });
   }, [tab, year, tick]);
   const saveMeta = async (key: string, value: unknown) => { await invSend('POST', '/report-meta', { key, value }); setTick(t => t + 1); };
@@ -196,11 +194,11 @@ export function StockReport({ shown = true }: { shown?: boolean } = {}) {
           : <button type="button" className="sf-btn is-primary" disabled={pdf?.st === 'make'} onClick={printNow}>{pdf?.st === 'make' ? 'PDF 만드는 중…' : 'PDF로 저장·인쇄'}</button>}</div></div>
     {pdf?.st === 'fail' && <p className="sf-hint is-warn iv-noprint">PDF를 만들지 못했어요. 사파리에서 열어 인쇄해 주세요.</p>}
     {error && <p className="sf-hint is-warn">{error}</p>}
-    {tab === 'month' ? (mr ? (mr.a ? <MonthReport a={mr.a} b={mr.b} ly={mr.ly} book={mr.book} team={mr.perfA} bTeam={mr.perfB} mid={per.mid} cmpTo={per.cmpTo} at={mr.at} today={today}
-      fails={[...(mr.b ? [] : ['비교 월 재고']), ...(mr.perfA ? [] : ['성과표']), ...(mr.bookFail ? ['예약표'] : []), ...(mr.meta ? [] : ['마감 기록'])]} meta={mr.meta}
+    {tab === 'month' ? (mr ? (mr.a ? <MonthReport a={mr.a} b={mr.b} ly={mr.ly} team={mr.perfA} bTeam={mr.perfB} mid={per.mid} cmpTo={per.cmpTo} at={mr.at} today={today}
+      fails={[...(mr.b ? [] : ['비교 월 재고']), ...(mr.perfA ? [] : ['성과표']), ...(mr.meta ? [] : ['마감 기록'])]} meta={mr.meta}
       onClose={c => saveMeta(`close:${month}`, c)} onTasks={list => saveMeta('tasks', list)} /> : <p className="sf-hint is-warn">재고·결제 자료를 불러오지 못했어요.</p>) : <LoadingBox />)
       : (y ? <YearReport year={year} months={y.months} perf={y.perf} list={y.list} meta={y.meta} at={y.at} today={today} use={y.use} useEx={y.useEx} buy={y.buy}
-        onClose={c => saveMeta(`close:${year}`, c)} onPlan={v => saveMeta(`plan:${Number(year) + 1}`, v)} /> : <LoadingBox />)}
+        onClose={c => saveMeta(`close:${year}`, c)} /> : <LoadingBox />)}
   </div>;
 }
 
@@ -255,10 +253,10 @@ function TaskTable({ tasks, month, onTasks, readOnly }: { tasks: Task[]; month: 
   </>;
 }
 
-// 월말 보고 6영역(2026-12-12 사용자 승인 시안 → 같은 날 '재고·사용량 아래로'): ① 월간 결산 요약(3줄) ② 예약표 ③ 직원 근태·관리 실적(합계 줄) ④ 재고·사용량(상세 보기) ⑤ 입고·결제 내역 ⑥ 마감 확인사항
+// 월말 보고 5영역(2026-12-31 사용자 '월말 예약표 집계 삭제', 2026-12-12 사용자 승인 시안 → 같은 날 '재고·사용량 아래로'): ① 월간 결산 요약(3줄) ② 직원 근태·관리 실적(합계 줄) ③ 재고·사용량(상세 보기) ④ 입고·결제 내역 ⑤ 마감 확인사항
 // team/bTeam: undefined = 성과를 넘기지 않음(예전 숫자 그대로) · null = 조회 실패(0으로 보이지 않게 '확인 불가')
-export function MonthReport({ a, b, ly, book, team, bTeam, mid = false, cmpTo = null, at, today, fails = [], meta, onClose, onTasks, detail = false }: {
-  a: MonthRep; b: MonthRep | null; ly?: MonthRep | null; book?: BookSum | null; team?: MonthStaff[] | null; bTeam?: MonthStaff[] | null; mid?: boolean; cmpTo?: string | null; at?: string; today?: string;
+export function MonthReport({ a, b, ly, team, bTeam, mid = false, cmpTo = null, at, today, fails = [], meta, onClose, onTasks, detail = false }: {
+  a: MonthRep; b: MonthRep | null; ly?: MonthRep | null; team?: MonthStaff[] | null; bTeam?: MonthStaff[] | null; mid?: boolean; cmpTo?: string | null; at?: string; today?: string;
   fails?: string[]; meta?: Meta | null; onClose?: (c: Omit<Close, 'at'>) => void; onTasks?: (list: Task[]) => void; detail?: boolean }) {
   const [inv, setInv] = useState(detail); // detail: 재고 상세를 펼친 채로 시작(테스트용)
   const ml = (m: string) => `${m.slice(0, 4)}년 ${Number(m.slice(5))}월`;
@@ -314,7 +312,6 @@ export function MonthReport({ a, b, ly, book, team, bTeam, mid = false, cmpTo = 
       </div>
       <Fold label="집계 기준">총 구매금액 = 이달에 구매가 잡힌 금액(카드·온라인 = 주문일, 월말 결제 = 입고일, 선결제 = 결제일), 환급 입금은 따로 · 결제 완료·결제 예정 = 이달 구매 건의 지금 결제 상태 · 기록일수 = {a.month >= MG_FROM ? '성과 관리 수가 집계에 들어간 날(같은 날 여러 명은 1일, 모두 0·빈칸인 날 제외) + 팀장이 근무하지 않은 날 중 재고체크 인원이 있는 날' : '일일재고에 피부관리 인원이 있는 날'} · 관리 인원 = {a.month >= MG_FROM ? '성과표·예약표 관리 수 합 + 팀장이 근무하지 않은 날(상담·휴무·연차 등)의 재고체크 총 피부관리 인원' : '일일재고 피부관리 인원 합'} · 사용량 = 이달 시작 재고 + 이달 입고 − 이달 끝 재고{mid ? ` · 비교 = ${cmpName}` : ''}</Fold>
     </Block>
-    {bookHasAny(book) && <Block n={++n} title="예약표 집계"><BookSummary sum={book!} wide /></Block>}
     <Block n={++n} title="직원 근태·관리 실적" sub={`${mid ? periodLabel(a.month, today || null) : mm(a.month)} · ${snap ? '잔여연차는 마감 당시' : `잔여연차는 현재 기준(${today ? md(today) : '오늘'} 조회)`}`}>
       {team === null ? <p className="sf-hint is-warn">성과표를 불러오지 못했어요.</p> : !rows.length ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table iv-year"><thead><tr><th>직원</th><th className="num">근무일수</th><th className="num">실근무시간</th><th className="num">관리 수</th><th className="num">시간당 관리 수</th><th className="num">지정 환자 수</th><th className="num">이달 사용연차</th><th className="num">{snap ? '잔여연차(마감 당시)' : '잔여연차(현재 기준)'}</th></tr></thead>
         <tbody>{rows.map(x => { const rl = snap ? snap.get(x.id) : x.remain_leave; return <tr key={x.id}><td><b>{x.name}</b></td><td className="num">{x.work_days ? `${x.work_days}일` : '—'}</td><td className="num">{x.total_hours != null ? `${x.total_hours}시간` : '—'}</td><td className="num">{x.total_managed != null ? `${x.total_managed}명` : '—'}</td><td className="num">{x.avg_managed != null ? `${x.avg_managed}명` : '—'}</td><td className="num">{x.total_designated != null ? `${x.total_designated}명` : '—'}</td><td className="num">{x.leave_used ? `${x.leave_used}일` : '—'}</td><td className="num"><b>{rl != null ? `${rl}일` : '—'}</b></td></tr>; })}
@@ -467,12 +464,11 @@ function UseCheck({ items, rowsM, ex }: { items: ({ name: string; unit: string; 
     <p className="rp-note">연간 사용량 = 기초 재고 + 연간 입고(거래명세서 지난 기록 포함) − 기말 재고 · 기초 재고 기록이 없으면 0 + 첫 재고조사까지 입고 − 첫 조사 재고, 그 뒤 첫 조사 재고 + 입고 − 기말 재고 · 월별 합계는 월말 보고 기준 · 하루 평균 = 연간 사용량 ÷ 기록 시작 달(이월 품목은 1월)부터 집계일까지 진료일(일요일·공휴일·병원휴무 제외){ex && (ex.nondaily || ex.sample) ? ` · 집계 제외 출고: ${[ex.nondaily ? `일일재고 품목 아님 ${ex.nondaily}건` : '', ex.sample ? `0원 샘플 ${ex.sample}건` : ''].filter(Boolean).join(' · ')}` : ''}</p>
   </div>;
 }
-// 연말 보고(2026-12-12 사용자 승인 시안 → 같은 날 사용자 그림: 결제 완료·미결제 잔액·기록일수·지정 환자 수·명세서 미등록 칸과 '연말 미처리 업무' 삭제, 재고·사용량은 직원 아래로): ① 연간 결산 요약 ② 월별 운영 비교 ③ 직원별 ④ 연간 재고·사용량 ⑤ 연간 입고·결제 ⑥ 다음 해 운영 계획
-// 예약표 집계는 월말에만(2026-12-31 사용자 그림 '월간에만 표시')
+// 연말 보고(2026-12-12 사용자 승인 시안 → 같은 날 사용자 그림: 결제 완료·미결제 잔액·기록일수·지정 환자 수·명세서 미등록 칸과 '연말 미처리 업무' 삭제, 재고·사용량은 직원 아래로): ① 연간 결산 요약 ② 월별 운영 비교 ③ 직원별 ④ 연간 재고·사용량 ⑤ 연간 입고·결제(2026-12-31 사용자: 예약표 집계·운영 계획 뺌)
 // months[i] = null: 아직 안 온 달이거나 조회 실패(today로 구분), perf[i] = null: 성과 조회 실패·아직 안 온 달
-export function YearReport({ year, months, perf, list, meta, at, today, use, useEx, buy, onClose, onPlan }: {
+export function YearReport({ year, months, perf, list, meta, at, today, use, useEx, buy, onClose }: {
   year: string; months: (MonthRep | null)[]; perf?: (MonthStaff[] | null)[]; list?: StaffRow[] | null; meta?: Meta | null; at?: string; today?: string; use?: YearUse[] | null; useEx?: UseExcluded | null; buy?: YearBuy;
-  onClose?: (c: Omit<Close, 'at'>) => void; onPlan?: (v: Record<string, string>) => void }) {
+  onClose?: (c: Omit<Close, 'at'>) => void }) {
   const cur = (today || `${year}-12-31`).slice(0, 7);
   const ms = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
   const pf = perf || ms.map(() => undefined as unknown as MonthStaff[] | null);
@@ -527,26 +523,22 @@ export function YearReport({ year, months, perf, list, meta, at, today, use, use
   const team = yearStaff(list || [], pf.map(p => p || null) as (PerfMonth | null)[]);
   const snap = st.last?.staff ? new Map(st.last.staff.map(x => [x.id, x.remain_leave])) : null;
   const tsum = (k: 'work_days' | 'hours' | 'managed' | 'designated' | 'leave_used') => { const v = team.filter(x => x[k] != null); return v.length ? Math.round(v.reduce((t, x) => t + Number(x[k]), 0) * 10) / 10 : null; };
-  // 연말 미처리: 그 해 결제 예정(달마다 한 번) · 명세서 미등록 · 결제 시점 미정 + 안 끝난 직접 등록 업무(한 번씩)
+  // 연간 마감 전 확인: 그 해 결제 예정(달마다 한 번) · 명세서 미등록 · 결제 시점 미정 · 조회 실패 · 마감 후 변경
   const auto: Check[] = [];
   for (const x of live) for (const c of monthChecks({ payments: x.r!.payments ? traded(x.r!.payments) : null, totalBuy: null, payTableTotal: null, perf: null, fails: [] })) auto.push({ ...c, text: `${mm(x.m)} · ${c.text}`, kind: c.kind === 'plan' && !yearEnded ? 'plan' : c.kind });
   for (const x of rowsM) if (x.tag === '조회 실패') auto.unshift({ cat: '조회', text: `${mm(x.m)} 자료를 불러오지 못했어요`, kind: 'fail' });
   for (const d of st.diffs) auto.push({ cat: '마감 후 변경', text: `${FIG_LABEL[d.key] || d.key} ${figText(d.key, d.before)} → ${figText(d.key, d.after)}`, kind: 'error' });
-  const tk = tasksForYear(meta?.tasks, year);
   const blocking = auto.some(c => c.kind === 'fail');
   const need = auto.filter(c => c.kind === 'check').length;
-  const [plan, setPlan] = useState<Record<string, string>>(meta?.plan || {});
-  const PLAN = ['재고 및 발주 계획', '구입비 및 지출 관리 계획', '직원 근무 및 업무 운영 계획', '개선 필요 사항'];
   const close = async () => {
     if (need && !await askConfirm({ title: `확인 필요 ${need}건이 남아 있어요`, message: '이대로 연간 마감할까요?', kind: 'ask' })) return;
     onClose?.({ figures, basis: '성과표·예약표 + 팀장 근무 안 한 날 재고체크', staff: team.map(x => ({ id: x.id, name: x.name, remain_leave: x.remain_leave })) });
   };
-  const ny = Number(year) + 1;
   let n = 0;
   const stName = st.state === '중간 집계' ? '연간 중간 집계' : st.state;
   const unitV = (v: React.ReactNode, u: string) => <>{v}<small className="rp-unit">{u}</small></>;
   // 2026-12-15 사용자 시안 PDF '연말보고 디자인개선': 머리(제목 + 오른쪽 상태 상자 + 집계 기간·조회 기준 한 줄 + 아래 선, PDF는 장마다 되풀이),
-  // 예약표는 가로 한 줄 카드(③, 새 장), 입고·결제(⑥)부터 새 장, 운영 계획은 이름 | 내용 상자
+  // 입고·결제(⑤)부터 새 장
   return <article className="iv-paper rp-year">
     <header className="rp-yhead"><div className="rp-yhead-t"><h2>{year}년 피부팀 연말 보고</h2><span className={`rp-state rp-ybadge ${stateCls(stName)}`}>{stName}</span></div>
       <StateLine noState state={stName} period={`1/1 ~ ${yearEnded ? '12/31' : today ? md(today) : '12/31'}`} at={at} last={st.last} /></header>
@@ -597,11 +589,6 @@ export function YearReport({ year, months, perf, list, meta, at, today, use, use
         <tbody>{vendorList.map(v => <tr key={v.name}><td><b>{v.name}</b>{v.leader && <span className="iv-pstate is-leader iv-inline-tag">팀장 결제</span>}</td><td>{v.method || '—'}</td><td className={`num${v.leader ? ' iv-leader-amt' : ''}`}>{v.bal ? <span className="iv-balcalc"><small>구매 금액 {n0(v.amount + v.bal)}</small><small>{v.why} −{n0(v.bal)}</small><b className="iv-pamt">{n0(v.amount)}</b></span> : <b>{n0(v.amount)}</b>}</td><td className="num">{v.done ? n0(v.done) : v.bal ? <small>업체 잔액으로 결제</small> : '—'}</td><td className={`num${v.due ? ' is-due' : ''}`}>{v.due ? n0(v.due) : '—'}</td><td className="num">{v.refund ? n0(v.refund) : '—'}</td></tr>)}
           <tr className="iv-total-row"><td>합계</td><td /><td className="num">{n0(vendorList.reduce((t, v) => t + (v.leader ? 0 : v.amount), 0))}</td><td className="num">{n0(vendorList.reduce((t, v) => t + v.done, 0))}</td><td className="num">{n0(vendorList.reduce((t, v) => t + v.due, 0))}</td><td className="num">{n0(vendorList.reduce((t, v) => t + v.refund, 0))}</td></tr></tbody></table></div>}
       {live.some(x => x.r?.payments?.length) && <Fold keep label="월별·업체별 상세 거래 보기">{live.filter(x => x.r?.payments && traded(x.r.payments).length).map(x => <div key={x.m} className="rp-month-detail"><h4 className="iv-paysub">{mm(x.m)}</h4><PayTable list={traded(x.r!.payments!)} month={x.m} /></div>)}</Fold>}
-    </Block>
-    <Block n={++n} title={`${ny}년 운영 계획`}>
-      <div className="rp-plan">{PLAN.map(t => <label key={t}><b>{t}</b>{onPlan ? <textarea className="iv-noprint-edit" value={plan[t] || ''} placeholder="미작성" onChange={e => setPlan({ ...plan, [t]: e.target.value })} onBlur={() => (plan[t] || '') !== (meta?.plan?.[t] || '') && onPlan({ ...(meta?.plan || {}), ...plan })} /> : null}
-        <span className="rp-plan-print">{plan[t] || '미작성'}</span></label>)}
-        <div><b>다음 해 이월 업무</b><span>{tk.open.length ? tk.open.map(t => t.text).join(' · ') : '없음'}</span></div></div>
     </Block>
     {onClose && yearEnded && st.state !== '마감 완료' && <div className="rp-close iv-noprint"><span>{blocking ? '확인 불가 자료를 먼저 정리해야 마감할 수 있어요' : st.state === '재확인 필요' ? '마감 뒤 숫자가 바뀌었어요' : ''}</span>
       <button type="button" className="sf-btn is-primary" disabled={blocking || !meta} onClick={close}>{st.state === '재확인 필요' ? '다시 마감' : '연간 마감 완료로 저장'}</button></div>}
