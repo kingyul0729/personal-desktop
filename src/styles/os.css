@@ -4259,3 +4259,18 @@ body:has(.pb-costpage) .mac-alert-back { z-index: 1000020; }
 .web-os .bk-cancel { height: 28px; padding: 0 6px; border: 0; border-radius: 0; background: none; color: #8a9099; }
 .web-os .bk-cancel[aria-pressed="true"] { background: none; color: #c2504a; font-weight: 600; }
 .web-os .bk-table td { padding-top: 10px; padding-bottom: 10px; }
+
+/* 주문 받기 · 프로모션 증정(2026-12-31): 한 줄을 다 쓰고 수량 칸은 위 '실제 입고 수량' 칸과 같은 폭, 단위 고르기는 '업체 보관' 칸 자리에 */
+.sf-wrap .iv-recv-two > .sf-input:has(.iv-pair) { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; column-gap: inherit; align-items: center; }
+.sf-wrap .iv-recv-two > .sf-input:has(.iv-pair) > :not(.iv-pair) { grid-column: 1 / -1; }
+.sf-wrap .iv-recv-two > .sf-input:has(.iv-pair) .iv-pair { display: contents; }
+.sf-wrap .iv-recv-two > .sf-input:has(.iv-pair) .iv-pair select { justify-self: start; }
+/* 명세서 창 · 수량 적기(2026-12-31 사용자 '명세서 올릴 때 주문한 물품 수와 프로모션·서비스 수'): 실제 입고 수량 · 프로모션·서비스 칸은 받기 카드와 같은 200px, 단위 고르기는 옆 */
+.sf-wrap .iv-inv-qty { display: grid; gap: 16px; }
+.sf-wrap .iv-inv-qrow { display: grid; gap: 12px; }
+.sf-wrap .iv-inv-qrow > b { font-size: 14px; font-weight: 600; }
+.sf-wrap .sf-modal-panel .iv-inv-qrow .iv-pair input { flex: none; width: 200px; }
+.sf-wrap .sf-modal-panel .iv-inv-qrow .iv-pair select { flex: none; width: auto; }
+.sf-wrap .iv-inv-qfix { margin: 0; font-size: 13px; color: #7d838b; }
+.sf-wrap .iv-inv-qfix b { color: var(--ui-ink); font-weight: 600; }
+.sf-wrap .iv-inv-qsave { display: flex; justify-content: flex-end; }

@@ -47,11 +47,13 @@ export function ItemSelect({ items, value, onChange }: { items: InvItem[]; value
 export function QtyInput({ item, value, onChange, label }: { item: InvItem | undefined; value: string; onChange: (v: string) => void; label: string }) {
   const [unit, setUnit] = useState<'stock' | 'order'>('stock');
   const factor = unit === 'order' && item?.pack_qty ? item.pack_qty : 1;
-  const [raw, setRaw] = useState('');
-  useEffect(() => { if (value === '') setRaw(''); }, [value]);
+  const r3 = (n: number) => String(Math.round(n * 1000) / 1000);
+  const [raw, setRaw] = useState(value); // 처음 값(남은 수량 등)은 재고단위
+  // 밖에서 바뀐 값(비우기·남은 수량 채우기·저장한 값)은 지금 고른 단위로 다시 보여 줌
+  useEffect(() => { if ((raw === '' ? '' : r3(Number(raw) * factor)) !== value) setRaw(value === '' ? '' : r3(Number(value) / factor)); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   return <label className="sf-input"><span>{label}</span><span className="iv-pair">
-    <input type="number" min={0} inputMode="decimal" value={raw} onChange={e => { setRaw(e.target.value); onChange(e.target.value === '' ? '' : String(Number(e.target.value) * factor)); }} />
-    <select value={unit} onChange={e => { const u = e.target.value as 'stock' | 'order'; setUnit(u); const f = u === 'order' && item?.pack_qty ? item.pack_qty : 1; onChange(raw === '' ? '' : String(Number(raw) * f)); }}>
+    <input type="number" min={0} inputMode="decimal" value={raw} onChange={e => { setRaw(e.target.value); onChange(e.target.value === '' ? '' : r3(Number(e.target.value) * factor)); }} />
+    <select value={unit} onChange={e => { const u = e.target.value as 'stock' | 'order'; setUnit(u); const f = u === 'order' && item?.pack_qty ? item.pack_qty : 1; onChange(raw === '' ? '' : r3(Number(raw) * f)); }}>
       <option value="stock">{item?.stock_unit || '개'}</option>{item?.order_unit && item.pack_qty && item.order_unit !== item.stock_unit && <option value="order">{item.order_unit}({fmtQty(item.pack_qty)}{item.stock_unit})</option>}</select></span>
     {unit === 'order' && value !== '' && <small>= {fmtQty(Number(value))} {item?.stock_unit}</small>}</label>;
 }

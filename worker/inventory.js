@@ -526,14 +526,21 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
         const first = !(got?.n > 0);
         const got2 = round(actual + keepQ);
         if (got2 > left) return bad(`남은 수량(${left} ${item.stock_unit})보다 많이 받을 수 없어요. 더 온 것은 '증정·행사로 받기'로 적어 주세요.`);
+        // 프로모션·서비스(2026-12-31 사용자: 마스크 행사가 + 10+3처럼 주문할 땐 정해지지 않은 덤을 받을 때 명세서 사진과 함께 수량·단위를 직접, 가격은 그대로):
+        // 주문과 따로 한 줄(같은 날·같은 업체라 입출고 내역·명세서는 한 묶음) — 결제 0원, 주문 수량·남은 수량·결제에는 안 들어감
+        const promo = num(body.promo_qty) ?? 0;
+        if (!isNum(promo) || promo < 0) return bad('프로모션·서비스 수량을 확인해 주세요.');
         const done = got2 >= left;
         const nth = (got?.n || 0) + 1;
         const base = body.memo || (first && done ? order.option_label : `${order.option_label || '주문'} · 나눠 받음 ${nth}차`);
         const memo = keepQ > 0 ? `${body.memo ? `${body.memo} · ` : ''}주문 ${fmtNum(total)} · 도착 ${fmtNum(actual)} · 업체 보관 ${fmtNum(keepQ)}` : base;
+        const promoTx = promo > 0 ? txStatements(db, { ...item, hospital_stock: round((item.hospital_stock || 0) + actual), vendor_stock: round((item.vendor_stock || 0) + keepQ) },
+          { date, kind: 'in', qty: 0, bonus_qty: promo, amount: 0, hospital_delta: promo, memo: `프로모션·서비스 · ${order.option_label || '주문'}`, by: user, invoice: 0 }) : [];
+        const inQty = round(actual + promo);
         await db.batch([lock,
           ...(done ? [db.prepare(`UPDATE inv_orders SET status = 'received', received_at = ? WHERE id = ? AND status = 'ordered'`).bind(date, order.id)] : []),
-          ...ordered(actual, txStatements(db, item, { date, kind: 'in', qty: actual, bonus_qty: 0, amount: first ? order.amount : 0, hospital_delta: actual, vendor_delta: keepQ, order_id: order.id,
-            memo, by: user, invoice: 0 }), actual ? await keepCountStmts(db, item.id, date, actual, user) : []),
+          ...ordered(inQty, [...txStatements(db, item, { date, kind: 'in', qty: actual, bonus_qty: 0, amount: first ? order.amount : 0, hospital_delta: actual, vendor_delta: keepQ, order_id: order.id,
+            memo, by: user, invoice: 0 }), ...promoTx], inQty ? await keepCountStmts(db, item.id, date, inQty, user) : []),
         ]);
         return json({ ok: true, left: done ? 0 : round(left - got2), tx_id: (await one(db, 'SELECT max(id) AS id FROM inv_tx WHERE order_id = ?', order.id)).id });
       }
@@ -751,11 +758,13 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
         const tx = await one(db, 'SELECT * FROM inv_tx WHERE id = ? AND deleted_at IS NULL', id);
         if (!tx) return bad('기록을 찾을 수 없어요.', 404);
         if (tx.cancelled_at) return bad('취소한 입고는 수량을 고칠 수 없어요.');
-        if (tx.kind === 'in' && !tx.hospital_delta && !tx.vendor_delta && tx.qty > 0) return bad('지난 기록은 수량을 고칠 수 없어요. 지우고 다시 넣어 주세요.'); // 병원재고를 안 늘린 기록(2026-11-29)
+        if (tx.kind === 'in' && !tx.hospital_delta && !tx.vendor_delta && (tx.qty > 0 || tx.bonus_qty > 0)) return bad('지난 기록은 수량을 고칠 수 없어요. 지우고 다시 넣어 주세요.'); // 병원재고를 안 늘린 기록(2026-11-29)
         if (!['in', 'out', 'prepaid_in'].includes(tx.kind) || tx.daily_date) return bad(tx.daily_date ? '일일 마감 소모는 일일재고에서 고쳐 주세요.' : '이 기록은 수량을 고칠 수 없어요.');
         const actual = num(body.actual_qty);
         if (!(actual > 0)) return bad('수량은 0보다 커야 해요.');
-        if (tx.kind === 'in' && actual < tx.bonus_qty) return bad(`증정 수량(${tx.bonus_qty})보다 적게 고칠 수 없어요.`);
+        // 증정만 받은 줄(프로모션·서비스 등, 결제 0원 · 유상 수량 0 — 2026-12-31): 고치면 증정 수량이 바뀌고 유상 수량은 0 그대로
+        const bonusOnly = tx.kind === 'in' && !(tx.qty > 0) && tx.bonus_qty > 0;
+        if (tx.kind === 'in' && !bonusOnly && actual < tx.bonus_qty) return bad(`증정 수량(${tx.bonus_qty})보다 적게 고칠 수 없어요.`);
         if (tx.kind === 'in' && tx.vendor_delta > 0) return bad('업체 보관이 있는 입고는 수량을 고칠 수 없어요. 입고 취소 뒤 다시 받아 주세요.');
         const old = Math.abs(tx.hospital_delta);
         const diff = round(actual - old);
@@ -770,11 +779,11 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
           const cap = o ? round(o.qty + (o.bonus_qty || 0) - (tx.kind === 'in' ? others?.q || 0 : 0)) : Infinity;
           if (actual > cap) return bad(`주문 수량을 넘게 고칠 수 없어요(최대 ${cap} ${item.stock_unit}).`);
         }
-        const qty = tx.kind === 'in' ? round(actual - tx.bonus_qty) : actual;
+        const qty = tx.kind === 'in' ? (bonusOnly ? 0 : round(actual - tx.bonus_qty)) : actual;
         await db.batch(ordered(hd, [
           db.prepare(`UPDATE inv_items SET hospital_stock = round(hospital_stock + ?, 3), vendor_stock = round(vendor_stock + ?, 3), updated_at = ? WHERE id = ?`).bind(hd, vd, Date.now(), item.id),
-          db.prepare(`UPDATE inv_tx SET qty = ?, hospital_delta = round(hospital_delta + ?, 3), vendor_delta = round(vendor_delta + ?, 3), hospital_after = round(coalesce(hospital_after, 0) + ?, 3), vendor_after = round(coalesce(vendor_after, 0) + ?, 3),
-            memo = trim(coalesce(memo, '') || ' ' || ?), updated_at = ?, updated_by = ? WHERE id = ? AND deleted_at IS NULL`).bind(qty, hd, vd, hd, vd, `(수량 ${fmtNum(old)}→${fmtNum(actual)} 수정 · ${user || ''})`.replace(' · )', ')'), Date.now(), user, id),
+          db.prepare(`UPDATE inv_tx SET qty = ?, bonus_qty = ?, hospital_delta = round(hospital_delta + ?, 3), vendor_delta = round(vendor_delta + ?, 3), hospital_after = round(coalesce(hospital_after, 0) + ?, 3), vendor_after = round(coalesce(vendor_after, 0) + ?, 3),
+            memo = trim(coalesce(memo, '') || ' ' || ?), updated_at = ?, updated_by = ? WHERE id = ? AND deleted_at IS NULL`).bind(qty, bonusOnly ? actual : tx.bonus_qty, hd, vd, hd, vd, `(수량 ${fmtNum(old)}→${fmtNum(actual)} 수정 · ${user || ''})`.replace(' · )', ')'), Date.now(), user, id),
         ], await keepCountStmts(db, item.id, tx.date, hd, user)));
         return json({ ok: true, diff });
       }
@@ -788,7 +797,7 @@ async function inventoryRoute(request, env, url, user, db, path, m) {
       // 병원재고 칸 = 그 날짜(같은 날은 기록 순서)까지의 재고. 저장할 때의 재고(hospital_after)는 늦게 적은 기록이면 그때 재고라 날짜와 안 맞아서(2026-11-10 사용자 '10/31 시트팩 맞아?') 지금 재고에서 그 뒤 기록을 빼서 다시 계산.
       const rows = await all(db, `SELECT t.*, round(i.hospital_stock - coalesce((SELECT sum(t2.hospital_delta) FROM inv_tx t2 WHERE t2.item_id = t.item_id AND t2.deleted_at IS NULL AND (t2.date > t.date OR (t2.date = t.date AND t2.id > t.id))), 0), 3) AS stock_asof,
         round(i.vendor_stock - coalesce((SELECT sum(t2.vendor_delta) FROM inv_tx t2 WHERE t2.item_id = t.item_id AND t2.deleted_at IS NULL AND (t2.date > t.date OR (t2.date = t.date AND t2.id > t.id))), 0), 3) AS vendor_asof, i.prepaid AS item_prepaid,
-        i.name AS item_name, i.stock_unit, i.vendor_id, v.name AS vendor_name, (SELECT group_concat(l.invoice_id) FROM inv_invoice_links l WHERE l.tx_id = t.id) AS invoice_ids FROM inv_tx t JOIN inv_items i ON i.id = t.item_id LEFT JOIN inv_vendors v ON v.id = i.vendor_id
+        i.name AS item_name, i.stock_unit, i.order_unit, i.pack_qty, i.vendor_id, v.name AS vendor_name, (SELECT group_concat(l.invoice_id) FROM inv_invoice_links l WHERE l.tx_id = t.id) AS invoice_ids FROM inv_tx t JOIN inv_items i ON i.id = t.item_id LEFT JOIN inv_vendors v ON v.id = i.vendor_id
         WHERE t.deleted_at IS NULL AND NOT (t.daily_date IS NOT NULL AND t.hospital_delta = 0) AND t.date BETWEEN ? AND ? ${kind ? `AND t.kind IN (${kind.split(',').map(() => '?').join(',')})` : ''} ${itemId ? 'AND t.item_id = ?' : ''}
         ORDER BY t.date DESC, t.id DESC LIMIT 500`, from, to, ...(kind ? kind.split(',') : []), ...(itemId ? [Number(itemId)] : []));
       // 업체 보관에서 가져온 줄: 처음 결제한 날짜(먼저 결제한 것부터 씀, 2026-11-12 사용자)

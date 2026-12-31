@@ -83,16 +83,57 @@ export function InvoiceDialog({ tx, rows, notify, onClose, onChange }: { tx: Inv
     catch (e) { notify(errText(e)); } finally { setBusy(false); }
   };
   const remove = async (id: string) => { try { await invSend('DELETE', `/invoices/${id}`); done('사진을 지웠어요.'); } catch (e) { notify(errText(e)); } };
+  // 명세서 올릴 때 수량 적기(2026-12-31 사용자 '주문할 땐 프로모션·서비스가 몇 박스 올지 몰라, 명세서 올릴 때 주문한 물품 수와 프로모션·서비스 수를 단위 골라서'):
+  // 받은 입고 줄마다 실제 입고 수량(고치면 기록 수정과 같은 길 — 결제 그대로) + 품목마다 프로모션·서비스(결제 0원 입고 한 줄, 있으면 그 줄을 고치고 비우면 지움)
+  const got = group.filter(r => r.kind === 'in' && !r.cancelled_at && (r.hospital_delta || r.vendor_delta) && r.qty > 0);
+  // 그날 그 품목의 증정만 있는 줄(유상 0)이 프로모션·서비스 — 여럿이면(같은 날 두 주문) 줄마다 한 칸, 없으면 새로 적는 빈칸 하나
+  const promosOf = (itemId: number) => group.filter(r => r.kind === 'in' && r.item_id === itemId && !r.cancelled_at && !(r.qty > 0) && r.bonus_qty > 0 && r.hospital_delta > 0);
+  const promoItems = [...new Map(got.map(r => [r.item_id, r])).values()];
+  const asItem = (r: InvTx) => ({ stock_unit: r.stock_unit, order_unit: r.order_unit, pack_qty: r.pack_qty }) as InvItem;
+  const optOf = (r: InvTx) => (r.memo || '').split(' · ')[0].replace(/\s*\(수량 .*$/, '');
+  const [qtys, setQtys] = useState<Record<number, string>>({}), [promos, setPromos] = useState<Record<string, string>>({});
+  const qtyOf = (r: InvTx) => qtys[r.id] ?? String(Math.abs(r.hospital_delta));
+  const oldVal = (r: InvTx) => promos[`t${r.id}`] ?? String(r.hospital_delta);
+  const newVal = (itemId: number) => promos[`n${itemId}`] ?? '';
+  const promoGone = promoItems.flatMap(p => promosOf(p.item_id)).filter(r => !(Number(oldVal(r)) > 0));
+  const changed = got.some(r => !r.vendor_delta && Number(qtyOf(r)) !== Math.abs(r.hospital_delta))
+    || promoItems.some(p => promosOf(p.item_id).some(r => Number(oldVal(r)) !== r.hospital_delta) || (!promosOf(p.item_id).length && Number(newVal(p.item_id)) > 0));
+  const saveQty = async () => {
+    if (promoGone.length && !await askConfirm({ title: '프로모션·서비스 기록을 지울까요?', message: promoGone.map(r => `${r.item_name} ${fmtQty(r.hospital_delta)} ${r.stock_unit}`).join(' · '), kind: 'delete' })) return;
+    setBusy(true);
+    try {
+      for (const r of got) { const v = Number(qtyOf(r)); if (!r.vendor_delta && v !== Math.abs(r.hospital_delta)) await invSend('PATCH', `/tx/${r.id}`, { actual_qty: v }); }
+      for (const p of promoItems) {
+        const olds = promosOf(p.item_id);
+        for (const r of olds) { const v = Number(oldVal(r)) || 0; if (!v) await invSend('DELETE', `/tx/${r.id}`); else if (v !== r.hospital_delta) await invSend('PATCH', `/tx/${r.id}`, { actual_qty: v }); }
+        const v = Number(newVal(p.item_id)) || 0;
+        if (!olds.length && v > 0) {
+          const opt = optOf(p);
+          const res = await invSend('POST', '/receive', { item_id: p.item_id, actual_qty: v, bonus_qty: v, amount: 0, date: p.date, memo: `프로모션·서비스${opt ? ` · ${opt}` : ''}` }) as { tx_id?: number };
+          if (res?.tx_id) { for (const id of photosOf(p)) await invSend('POST', `/invoices/${id}/links`, { tx_ids: [res.tx_id] }); setPick(x => [...x, res.tx_id!]); }
+        }
+      }
+      setQtys({}); setPromos({}); done('수량을 저장했어요.');
+    } catch (e) { notify(errText(e)); onChange(); } finally { setBusy(false); }
+  };
   return <Modal title={`${Number(tx.date.slice(5, 7))}/${Number(tx.date.slice(8))} ${tx.vendor_name || tx.item_name} 명세서`} onClose={onClose}>
     {photos.length > 0 && <ul className="iv-inv-photos">{photos.map(id => <li key={id}>
       <button type="button" className="iv-inv-thumb" onClick={() => setBig(id)} aria-label="크게 보기"><InvThumb id={id} /></button>
       <button type="button" className="sf-btn" onClick={async () => { if (await askConfirm({ title: '이 사진을 지울까요?', message: '이 명세서에 걸린 기록에서 모두 빠져요.', kind: 'delete' })) void remove(id); }}>삭제</button></li>)}</ul>}
     {group.length > 1 && <fieldset className="iv-inv-rows"><legend>같은 명세서 · {group.length}건</legend>
       {group.map(r => <label key={r.id} className="iv-check"><input type="checkbox" checked={pick.includes(r.id)} disabled={r.id === tx.id} onChange={e => setPick(p => e.target.checked ? [...p, r.id] : p.filter(x => x !== r.id))} />
-        {r.item_name} · {KIND_LABEL[r.kind]} {fmtQty(r.qty)} {r.stock_unit}{(r.amount || 0) > 0 ? ` · ${fmtWon(r.amount)}` : ''}{photosOf(r).length ? ' · 사진 있음' : ''}</label>)}</fieldset>}
+        {r.item_name} · {KIND_LABEL[r.kind]} {fmtQty(r.qty + (r.bonus_qty || 0))} {r.stock_unit}{(r.amount || 0) > 0 ? ` · ${fmtWon(r.amount)}` : ''}{photosOf(r).length ? ' · 사진 있음' : ''}</label>)}</fieldset>}
     {others.length > 0 && <ul className="iv-inv-photos">{others.map(id => <li key={id}>
       <button type="button" className="iv-inv-thumb" onClick={() => setBig(id)} aria-label="크게 보기"><InvThumb id={id} /></button>
       <button type="button" className="sf-btn is-primary" disabled={busy} onClick={() => void join(id)}>이 명세서에 걸기</button></li>)}</ul>}
+    {got.length > 0 && <div className="iv-inv-qty">{promoItems.map(p => <div key={p.item_id} className="iv-inv-qrow">
+      {promoItems.length > 1 && <b>{p.item_name}</b>}
+      {got.filter(r => r.item_id === p.item_id).map(r => r.vendor_delta ? <p key={r.id} className="iv-inv-qfix">실제 입고 수량 <b>{fmtQty(Math.abs(r.hospital_delta))} {r.stock_unit}</b> · 업체 보관 {fmtQty(r.vendor_delta)}</p>
+        : <QtyInput key={r.id} item={asItem(r)} label={`실제 입고 수량${got.filter(x => x.item_id === p.item_id).length > 1 && optOf(r) ? ` · ${optOf(r)}` : ''}`} value={qtyOf(r)} onChange={v => setQtys(x => ({ ...x, [r.id]: v }))} />)}
+      {promosOf(p.item_id).length ? promosOf(p.item_id).map((r, _i, all) => <QtyInput key={r.id} item={asItem(r)} label={`프로모션·서비스${all.length > 1 ? ` · ${((r.memo || '').split(' · ')[1] || '').replace(/\s*\(수량 .*$/, '') || fmtQty(r.hospital_delta)}` : ''}`} value={oldVal(r)} onChange={v => setPromos(x => ({ ...x, [`t${r.id}`]: v }))} />)
+        : <QtyInput item={asItem(p)} label="프로모션·서비스" value={newVal(p.item_id)} onChange={v => setPromos(x => ({ ...x, [`n${p.item_id}`]: v }))} />}
+    </div>)}
+      {changed && <div className="iv-inv-qsave"><button type="button" className="sf-btn" disabled={busy || got.some(r => !r.vendor_delta && !(Number(qtyOf(r)) > 0))} onClick={() => void saveQty()}>{busy && <SavingMark />}수량 저장</button></div>}</div>}
     <div className="sf-modal-foot">
       <label className={`sf-btn is-primary iv-inv-up${busy ? ' is-busy' : ''}`}>{busy && <SavingMark />}사진 올리기
         <input type="file" accept="image/*,application/pdf" disabled={busy} onChange={e => { void upload(e.target.files?.[0]); e.currentTarget.value = ''; }} /></label>
@@ -175,7 +216,7 @@ export function TxLog({ notify, item }: { notify: (m: string) => void; item?: In
         <span role="cell" className="c-date">{Number(t.date.slice(5, 7))}.{Number(t.date.slice(8))}</span>
         <span role="cell" className="iv-tx-item"><span className="iv-tx-l1"><b>{item ? txTitle(t) : t.item_name}</b>{!item && t.vendor_name && <em>{t.vendor_name}</em>}</span><small>{sub ? subNode : ' '}</small></span>
         <span role="cell" className="mid"><i className={`iv-kdot is-${KIND_TONE[t.kind] || 'adj'}`} role="img" aria-label={KIND_LABEL[t.kind]} title={KIND_LABEL[t.kind]} /></span>
-        <span role="cell" className="num">{t.cancelled_at ? <small className="iv-cancel-tag">취소 </small> : null}{t.cancelled_at ? <s>{fmtQty(t.qty)}</s> : <b className="iv-qty">{sign}{fmtQty(t.qty)}</b>}{t.bonus_qty ? <small> +{fmtQty(t.bonus_qty)}</small> : null}<small className="iv-unit-t"> {t.stock_unit}</small></span>
+        <span role="cell" className="num">{t.cancelled_at ? <small className="iv-cancel-tag">취소 </small> : null}{t.cancelled_at ? <s>{fmtQty(t.qty || t.bonus_qty)}</s> : <b className="iv-qty">{sign}{fmtQty(t.qty || t.bonus_qty)}</b>}{t.bonus_qty ? <small>{t.qty ? ` +${fmtQty(t.bonus_qty)}` : (t.memo || '').startsWith('프로모션') ? '' : ' 증정'}</small> : null}<small className="iv-unit-t"> {t.stock_unit}</small></span>
         <span role="cell" className="num">{fmtQty(t.stock_asof ?? t.hospital_after)}</span>
         <span role="cell" className="num">{t.vendor_delta ? <b className="iv-kv">{fmtQty(vBefore)} → {fmtQty(t.vendor_asof ?? 0)}</b> : (t.vendor_asof || t.item_prepaid) ? fmtQty(t.vendor_asof ?? 0) : <span className="iv-muted">—</span>}</span>
         <span role="cell" className="mid">{keepIn(t) ? <button type="button" className="iv-inv-mini is-src" onClick={() => setSrc(t)} aria-label={`명세서 ${srcLabel(t)}`}>{srcLabel(t)}</button>
@@ -220,7 +261,7 @@ export function TxLog({ notify, item }: { notify: (m: string) => void; item?: In
           const toggle = () => setOpen(o => { const n = new Set(o); if (n.has(v.key)) n.delete(v.key); else n.add(v.key); return n; });
           return <div className={`iv-txrow is-group${isOpen ? ' is-open' : ''}`} role="row" onClick={toggle} aria-expanded={isOpen}>
             <span role="cell" className="c-date">{Number(g[0].date.slice(5, 7))}.{Number(g[0].date.slice(8))}</span>
-            <span role="cell" className="iv-tx-item"><span className="iv-tx-l1"><b>{g[0].vendor_name || '업체 미지정'}</b><em>입고 {g.length}건</em></span><small>{g.map(t => `${t.item_name} ${fmtQty(t.qty)}${t.stock_unit}`).join(' · ')}</small></span>
+            <span role="cell" className="iv-tx-item"><span className="iv-tx-l1"><b>{g[0].vendor_name || '업체 미지정'}</b><em>입고 {g.length}건</em></span><small>{g.map(t => `${t.item_name} ${fmtQty(t.qty + (t.bonus_qty || 0))}${t.stock_unit}`).join(' · ')}</small></span>
             <span role="cell" className="mid"><i className="iv-kdot is-in" role="img" aria-label="입고" title="입고" /></span>
             <span role="cell" className="num"><b className="iv-count">{g.length}건</b></span>
             <span role="cell" className="num"><span className="iv-muted">—</span></span>

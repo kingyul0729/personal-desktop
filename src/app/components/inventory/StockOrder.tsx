@@ -159,6 +159,7 @@ export function ReceiveHere({ item, orders: allOrders, today, notify, vendor = n
   const [date, setDate] = useState(today);
   const [actual, setActual] = useState<Record<number, string>>({});
   const [keep, setKeep] = useState<Record<number, string>>({}); // 일반 품목: 돈은 냈고 일부를 업체에 맡김(2026-11-12 사용자 '킵')
+  const [promo, setPromo] = useState<Record<number, string>>({}); // 프로모션·서비스(2026-12-31 사용자): 받을 때 수량·단위를 직접, 결제는 그대로(재고단위로 바꿔 둠)
   const [bring, setBring] = useState('');
   const [photo, setPhoto] = useState<Record<string, File | undefined>>({});
   const [busy, setBusy] = useState('');
@@ -193,21 +194,24 @@ export function ReceiveHere({ item, orders: allOrders, today, notify, vendor = n
       <div className="iv-recv-what"><b>{o.ordered_at.slice(5).replace('-', '/')} 주문 · {o.prepaid ? '병원 입고 ' : ''}{fmtQty(o.qty)}{o.bonus_qty ? ` + 증정 ${fmtQty(o.bonus_qty)}` : ''} {u}</b>
         <small>{o.prepaid ? (o.contract_qty ? `선결제 계약 ${fmtQty(o.contract_qty)} ${u} · ${fmtWon(o.contract_amount ?? null)}` : '업체 보관 잔량에서') : `${o.option_label || ''} · ${fmtWon(o.amount)}`}{(o.received_qty || 0) > 0 ? ` · 받음 ${fmtQty(o.received_qty || 0)} · 남음 ${fmtQty(left(o))}` : ''}</small></div>
       {!o.prepaid && !(o.received_qty || 0) && <PayInfo vendor={vendor} amount={o.amount} />}
-      {(() => { const a = Number(actual[o.id] ?? left(o)) || 0, k = o.prepaid ? 0 : Number(keep[o.id]) || 0, over = Math.round((a + k) * 1000) / 1000 > left(o);
+      {(() => { const a = Number(actual[o.id] ?? left(o)) || 0, k = o.prepaid ? 0 : Number(keep[o.id]) || 0, over = Math.round((a + k) * 1000) / 1000 > left(o), pr = o.prepaid ? 0 : Number(promo[o.id]) || 0;
         return <>
       <div className={o.prepaid ? 'iv-recv-one' : 'iv-recv-two'}>
-        <label className="sf-input"><span>실제 입고 수량 ({u})</span><input type="number" min={0} inputMode="decimal" value={actual[o.id] ?? String(left(o))} onChange={e => setActual(x => ({ ...x, [o.id]: e.target.value }))} /></label>
+        {o.prepaid ? <label className="sf-input"><span>실제 입고 수량 ({u})</span><input type="number" min={0} inputMode="decimal" value={actual[o.id] ?? String(left(o))} onChange={e => setActual(x => ({ ...x, [o.id]: e.target.value }))} /></label>
+          : <QtyInput item={item} label="실제 입고 수량" value={actual[o.id] ?? String(left(o))} onChange={v => setActual(x => ({ ...x, [o.id]: v }))} />}
+        {!o.prepaid && <QtyInput item={item} label="프로모션·서비스" value={promo[o.id] ?? ''} onChange={v => setPromo(x => ({ ...x, [o.id]: v }))} />}
         {!o.prepaid && <label className="sf-input"><span>업체 보관 ({u})</span><input type="number" min={0} inputMode="decimal" value={keep[o.id] ?? ''} placeholder="0" onChange={e => { const v = e.target.value; setKeep(x => ({ ...x, [o.id]: v })); if (actual[o.id] == null) setActual(x => ({ ...x, [o.id]: String(Math.max(0, Math.round((left(o) - (Number(v) || 0)) * 1000) / 1000)) })); }} /></label>}
       </div>
       {!o.prepaid && (a > 0 || k > 0) && <div className="iv-recv-calc">
-        <span>병원재고 {fmtQty(item.hospital_stock)} → <b>{fmtQty(Math.round((item.hospital_stock + a) * 1000) / 1000)}</b></span>
-        {k > 0 && <span>업체 보관 {fmtQty(item.vendor_stock)} → <b>{fmtQty(Math.round((item.vendor_stock + k) * 1000) / 1000)}</b></span>}
         {!(o.received_qty || 0) && <span>결제 <b>{fmtWon(o.amount)}</b></span>}
+        <span>병원재고 {fmtQty(item.hospital_stock)} → <b>{fmtQty(Math.round((item.hospital_stock + a + pr) * 1000) / 1000)}</b></span>
+        {k > 0 && <span>업체 보관 {fmtQty(item.vendor_stock)} → <b>{fmtQty(Math.round((item.vendor_stock + k) * 1000) / 1000)}</b></span>}
+        {pr > 0 && <span>프로모션·서비스 <b>{fmtQty(pr)} {u}</b></span>}
         {over && <span className="is-warn">남은 수량 {fmtQty(left(o))} {u}보다 많아요</span>}</div>}
       <PhotoPick file={photo[`o${o.id}`]} onPick={f => setPhoto(v => ({ ...v, [`o${o.id}`]: f }))} />
       <div className="iv-recv-acts">
         <button type="button" className="sf-btn" onClick={() => void cancel(o.id)}>{(o.received_qty || 0) > 0 ? '마감' : '취소'}</button>
-        <button type="button" className="sf-btn is-primary" disabled={busy === `o${o.id}` || !(a + k > 0) || over} onClick={() => void run(`o${o.id}`, () => invSend('POST', '/receive', { order_id: o.id, actual_qty: a, ...(k > 0 ? { keep_qty: k } : {}), date }), k > 0 ? `입고확정했어요. 업체 보관 ${fmtQty(k)} ${u}` : '입고확정했어요.').then(okd => { if (okd) { setKeep(x => ({ ...x, [o.id]: '' })); setActual(x => { const n = { ...x }; delete n[o.id]; return n; }); } })}>{busy === `o${o.id}` && <SavingMark />}입고확정</button>
+        <button type="button" className="sf-btn is-primary" disabled={busy === `o${o.id}` || !(a + k > 0) || over} onClick={() => void run(`o${o.id}`, () => invSend('POST', '/receive', { order_id: o.id, actual_qty: a, ...(k > 0 ? { keep_qty: k } : {}), ...(pr > 0 ? { promo_qty: pr } : {}), date }), `입고확정했어요.${k > 0 ? ` 업체 보관 ${fmtQty(k)} ${u}` : ''}${pr > 0 ? ` 프로모션·서비스 ${fmtQty(pr)} ${u}` : ''}`).then(okd => { if (okd) { setKeep(x => ({ ...x, [o.id]: '' })); setPromo(x => ({ ...x, [o.id]: '' })); setActual(x => { const n = { ...x }; delete n[o.id]; return n; }); } })}>{busy === `o${o.id}` && <SavingMark />}입고확정</button>
       </div></>; })()}
     
       {o.prepaid ? (() => { const a = Number(actual[o.id] ?? left(o)) || 0; return <div className="iv-recv-calc">

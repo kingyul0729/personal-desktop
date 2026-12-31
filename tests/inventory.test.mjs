@@ -1524,3 +1524,68 @@ test('user 12-31: /report off_patients = 팀장 상담·휴무·연차·미기�
   const now = e.inv.prepare('SELECT count(*) AS n, sum(patients) AS p FROM inv_daily').get();
   assert.deepEqual([now.n, now.p], [before.n, before.p]);
 });
+
+// 2026-12-31 사용자: 마스크 행사가 + 10+3처럼 덤은 받을 때 명세서 사진과 함께 수량·단위를 직접(결제 그대로)
+test('user 12-31: 주문 받기의 프로모션·서비스 — 병원재고 + 따로 한 줄(0원), 주문 남은 수량·결제는 그대로 · 나눠 받기도 그대로', async () => {
+  const e = env(); await call(e, '/state');
+  const it = item(e, '일회용해면');
+  const opts = (await call(e, '/options', 'POST', { item_id: it.id, label: '15', qty: 15, amount: 300000 })).data.items.find(i => i.id === it.id).options;
+  const op = opts.find(o => o.qty === 15 && o.amount === 300000);
+  assert.equal((await call(e, '/orders', 'POST', { item_id: it.id, option_id: op.id, count: 1, date: '2026-12-29' })).status, 200);
+  const ord = (await call(e, '/state')).data.orders.find(o => o.item_id === it.id);
+  const h0 = item(e, '일회용해면').hospital_stock;
+  assert.equal((await call(e, '/receive', 'POST', { order_id: ord.id, actual_qty: 10, promo_qty: -1, date: '2026-12-30' })).status, 400);
+  const rc = await call(e, '/receive', 'POST', { order_id: ord.id, actual_qty: 10, promo_qty: 3, date: '2026-12-30' });
+  assert.equal(rc.status, 200, JSON.stringify(rc.data));
+  assert.equal(rc.data.left, 5);                                   // 주문 15 중 10만 받음 — 프로모션 3은 안 셈
+  assert.equal(item(e, '일회용해면').hospital_stock, h0 + 13);
+  const rows = e.inv.prepare(`SELECT qty, bonus_qty, amount, hospital_delta, hospital_after, order_id, memo FROM inv_tx WHERE item_id = ? AND kind = 'in' ORDER BY id`).all(it.id);
+  const last2 = rows.slice(-2);
+  assert.deepEqual([last2[0].qty, last2[0].amount, last2[0].hospital_delta, last2[0].order_id], [10, 300000, 10, ord.id]);
+  assert.deepEqual([last2[1].qty, last2[1].bonus_qty, last2[1].amount, last2[1].hospital_delta, last2[1].hospital_after, last2[1].order_id], [0, 3, 0, 3, h0 + 13, null]);
+  assert.match(last2[1].memo, /^프로모션·서비스/);
+  assert.equal(rc.data.tx_id, e.inv.prepare(`SELECT max(id) AS id FROM inv_tx WHERE order_id = ?`).get(ord.id).id); // 명세서 사진은 주문 줄에(같은 날·업체 묶음)
+  const rest = await call(e, '/receive', 'POST', { order_id: ord.id, actual_qty: 5, date: '2026-12-31' }); // 나머지 5 — 결제는 처음 한 번만
+  assert.equal(rest.data.left, 0);
+  assert.equal(e.inv.prepare(`SELECT amount FROM inv_tx WHERE order_id = ? ORDER BY id DESC`).get(ord.id).amount, 0);
+  assert.equal(e.inv.prepare(`SELECT status FROM inv_orders WHERE id = ?`).get(ord.id).status, 'received');
+  assert.equal(item(e, '일회용해면').hospital_stock, h0 + 18);
+});
+
+test('user 12-31: 명세서 올릴 때 프로모션·서비스 나중에 적기 — 0원 입고 한 줄, 고치면 증정 수량만 바뀌고(유상 0 그대로) 지우면 되돌림, 사진은 같은 명세서', async () => {
+  const e = env(); await call(e, '/state');
+  const it = item(e, '일회용해면');
+  const opts = (await call(e, '/options', 'POST', { item_id: it.id, label: '15', qty: 15, amount: 300000 })).data.items.find(i => i.id === it.id).options;
+  const op = opts.find(o => o.qty === 15 && o.amount === 300000);
+  await call(e, '/orders', 'POST', { item_id: it.id, option_id: op.id, count: 1, date: '2026-12-29' });
+  const ord = (await call(e, '/state')).data.orders.find(o => o.item_id === it.id);
+  const rc = await call(e, '/receive', 'POST', { order_id: ord.id, actual_qty: 15, date: '2026-12-30' }); // 입고확정 먼저(프로모션 모름)
+  const h0 = item(e, '일회용해면').hospital_stock;
+  // 나중에 명세서 창에서: 주문 없는 받기 길 — 산 0 + 증정 3, 결제 0원
+  const pr = await call(e, '/receive', 'POST', { item_id: it.id, actual_qty: 3, bonus_qty: 3, amount: 0, date: '2026-12-30', memo: '프로모션·서비스 · 15' });
+  assert.equal(pr.status, 200, JSON.stringify(pr.data));
+  const row = () => e.inv.prepare(`SELECT qty, bonus_qty, amount, hospital_delta, deleted_at FROM inv_tx WHERE id = ?`).get(pr.data.tx_id);
+  assert.deepEqual([row().qty, row().bonus_qty, row().amount, row().hospital_delta], [0, 3, 0, 3]);
+  assert.equal(item(e, '일회용해면').hospital_stock, h0 + 3);
+  assert.equal(e.inv.prepare(`SELECT status FROM inv_orders WHERE id = ?`).get(ord.id).status, 'received'); // 주문은 그대로
+  // 같은 날·같은 업체라 주문 줄 사진에 걸 수 있음
+  const inv = e.inv.prepare(`INSERT INTO inv_invoices (object_key, mime, size, created_at) VALUES ('k', 'image/png', 1, 0)`).run().lastInsertRowid;
+  e.inv.prepare(`INSERT INTO inv_invoice_links (invoice_id, tx_id) VALUES (?, ?)`).run(inv, rc.data.tx_id);
+  assert.equal((await call(e, `/invoices/${inv}/links`, 'POST', { tx_ids: [pr.data.tx_id] })).status, 200);
+  assert.equal(e.inv.prepare(`SELECT count(*) AS n FROM inv_invoice_links WHERE tx_id = ?`).get(pr.data.tx_id).n, 1);
+  // 3 → 2(줄이기)·4(늘리기): 증정 수량만 바뀌고 유상 0·결제 0 그대로
+  assert.equal((await call(e, `/tx/${pr.data.tx_id}`, 'PATCH', { actual_qty: 2 })).status, 200);
+  assert.deepEqual([row().qty, row().bonus_qty, row().amount, row().hospital_delta], [0, 2, 0, 2]);
+  assert.equal((await call(e, `/tx/${pr.data.tx_id}`, 'PATCH', { actual_qty: 4 })).status, 200);
+  assert.deepEqual([row().qty, row().bonus_qty, row().amount, row().hospital_delta], [0, 4, 0, 4]);
+  assert.equal(item(e, '일회용해면').hospital_stock, h0 + 4);
+  // 유상 줄은 예전 그대로(증정보다 적게 못 고침 규칙도 그대로)
+  const paid = await call(e, '/receive', 'POST', { item_id: it.id, actual_qty: 12, bonus_qty: 2, amount: 0, date: '2026-12-30' });
+  assert.equal((await call(e, `/tx/${paid.data.tx_id}`, 'PATCH', { actual_qty: 1 })).status, 400);
+  assert.equal((await call(e, `/tx/${paid.data.tx_id}`, 'PATCH', { actual_qty: 14 })).status, 200);
+  assert.deepEqual(['qty', 'bonus_qty'].map(k => e.inv.prepare(`SELECT ${k} AS v FROM inv_tx WHERE id = ?`).get(paid.data.tx_id).v), [12, 2]);
+  // 비우면 지움 → 병원재고 되돌림
+  assert.equal((await call(e, `/tx/${pr.data.tx_id}`, 'DELETE')).status, 200);
+  assert.ok(row().deleted_at);
+  assert.equal(item(e, '일회용해면').hospital_stock, h0 + 14);
+});
