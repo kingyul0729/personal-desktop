@@ -162,7 +162,7 @@ export function AppShell({ desktop, dispatch }: { desktop: typeof initialDesktop
         {pane('stockCheck', <StockCheck />)}
         {pane('stockOrder', <StockOrder />)}
         {pane('vendorStore', <VendorStore />)}
-        {pane('stockReport', <StockReport />)}
+        {pane('stockReport', <StockReport shown={active === 'stockReport'} />)}
         {(Object.keys(PENDING) as WindowId[]).map(id => pane(id, <div className="pending-screen"><strong>{menuOf(id)!.label}</strong><p>{PENDING[id]}</p><small>준비 중이에요.</small></div>))}
         {pane('controlPanel', <ControlPanel />)}
         {pane('trash', <TrashWindow />)}

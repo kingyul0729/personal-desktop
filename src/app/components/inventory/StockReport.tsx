@@ -6,6 +6,7 @@ import { isHomeScreenApp, paperToPdf, sharePdf } from '../../reportPdf';
 import { InvThumb, Seg, errText } from './shared';
 import { invoiceSrc } from '../../inventoryApi';
 import { staffGet } from '../../staffApi';
+import { staleReload } from '../../staleReload';
 import { BookSummary, bookHasAny, type BookSum } from '../StaffBook';
 import { MG_FROM, comparePeriod, designatedOf, hoursOf, managedOf, monthChecks, perDay, periodLabel, recordDays, reportState, tasksFor, tasksForYear, KIND_LABEL, TASK_STATES, FIG_LABEL, figText, type Check, type Close, type Figures, type Task, summaryOf, yoyPlan, yoyTotal, type BuyMonth, type YearSummary, type YoyPlan, type YoyTotal, yearItemUse, type ItemYearUse, qtyText, perDayText, peopleText, isModeling } from '../../reportCheck';
 
@@ -93,7 +94,7 @@ const bankRows = (list: Pay[]) => list.filter(p => p.amount > 0 && p.timing === 
 
 type Meta = { closes: Close[] | null; tasks: Task[] | null; plan?: Record<string, string> | null };
 const loadErr = (e: unknown) => errText(e) + ((e as { detail?: string })?.detail ? ` (${String((e as { detail?: string }).detail).slice(0, 120)})` : '');
-export function StockReport() {
+export function StockReport({ shown = true }: { shown?: boolean } = {}) {
   const [tab, setTab] = useState<'month' | 'year'>('month');
   const [month, setMonth] = useState(() => shiftMonth(todayLocal().slice(0, 7), -1));
   const [cmp, setCmp] = useState(() => shiftMonth(todayLocal().slice(0, 7), -2));
@@ -104,6 +105,10 @@ export function StockReport() {
   const [error, setError] = useState('');
   const [tick, setTick] = useState(0);
   useEffect(() => subscribeInventory(() => setTick(t => t + 1)), []);
+  // 예약표·성과·근태를 바꾸면 보고서도 새로(2026-12-31 사용자 '넣었는데' — 열어 둔 보고서가 예전 숫자 그대로였음)
+  const [fresh] = useState(() => staleReload(() => setTick(t => t + 1)));
+  useEffect(() => { window.addEventListener('staff-data-changed', fresh.changed); return () => window.removeEventListener('staff-data-changed', fresh.changed); }, [fresh]);
+  useEffect(() => fresh.show(shown), [fresh, shown]);
   // 홈 화면 앱은 아이패드가 인쇄 창을 막아(2026-12-13) PDF를 직접 만들고, 다 되면 [PDF 공유·저장]을 한 번 더 눌러 공유 창(파일에 저장 · 프린트)
   const [pdf, setPdf] = useState<{ st: 'make' } | { st: 'ready'; blob: Blob; name: string } | { st: 'fail' } | null>(null);
   useEffect(() => setPdf(null), [tab, month, cmp, year, tick]);
