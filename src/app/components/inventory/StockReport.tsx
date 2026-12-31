@@ -310,7 +310,6 @@ export function MonthReport({ a, b, ly, team, bTeam, mid = false, cmpTo = null, 
         </div>
         {a.no_invoice > 0 && <p className="rp-mnote">거래명세서 미등록 {a.no_invoice}건</p>}
       </div>
-      <Fold label="집계 기준">총 구매금액 = 이달에 구매가 잡힌 금액(카드·온라인 = 주문일, 월말 결제 = 입고일, 선결제 = 결제일), 환급 입금은 따로 · 결제 완료·결제 예정 = 이달 구매 건의 지금 결제 상태 · 기록일수 = {a.month >= MG_FROM ? '성과 관리 수가 집계에 들어간 날(같은 날 여러 명은 1일, 모두 0·빈칸인 날 제외) + 팀장이 근무하지 않은 날 중 재고체크 인원이 있는 날' : '일일재고에 피부관리 인원이 있는 날'} · 관리 인원 = {a.month >= MG_FROM ? '성과표·예약표 관리 수 합 + 팀장이 근무하지 않은 날(상담·휴무·연차 등)의 재고체크 총 피부관리 인원' : '일일재고 피부관리 인원 합'} · 사용량 = 이달 시작 재고 + 이달 입고 − 이달 끝 재고{mid ? ` · 비교 = ${cmpName}` : ''}</Fold>
     </Block>
     <Block n={++n} title="직원 근태·관리 실적" sub={`${mid ? periodLabel(a.month, today || null) : mm(a.month)} · ${snap ? '잔여연차는 마감 당시' : `잔여연차는 현재 기준(${today ? md(today) : '오늘'} 조회)`}`}>
       {team === null ? <p className="sf-hint is-warn">성과표를 불러오지 못했어요.</p> : !rows.length ? <p className="sf-hint">기록 없음</p> : <div className="iv-scroll"><table className="sf-table iv-year"><thead><tr><th>직원</th><th className="num">근무일수</th><th className="num">실근무시간</th><th className="num">관리 수</th><th className="num">시간당 관리 수</th><th className="num">지정 환자 수</th><th className="num">이달 사용연차</th><th className="num">{snap ? '잔여연차(마감 당시)' : '잔여연차(현재 기준)'}</th></tr></thead>

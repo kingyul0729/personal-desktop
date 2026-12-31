@@ -45,6 +45,14 @@ test('user 12-31: 월말 예약표 집계 · 연말 운영 계획은 보고서�
   assert.match(y, /5 연간 입고·결제 내역/);
 });
 
+test('user 12-31: 월말 결산 요약 아래 설명 글(집계 기준) 없음 — 숫자와 맨 아래 출력 줄은 그대로', () => {
+  const m = text(ui.monthBook(rep('2026-12', 1000), {}));
+  assert.doesNotMatch(m, /총 구매금액 =|기록일수 =|관리 인원 =|사용량 = 이달/);
+  assert.doesNotMatch(m, /집계 기준(?!일)/);
+  assert.match(m, /관리 인원.*기록일수.*입고 건수/);
+  assert.match(m, /집계 기준일/);
+});
+
 test('user 12-12: 연말 피부관리 인원은 결산 요약 운영 현황에 · 12-31: 연말에 예약표 집계 없음', () => {
   const m = [{ ...rep('2026-10', 1000), patients: 400 }, { ...rep('2026-11', 1000), patients: 553 }];
   const y = text(ui.year(m, { book: [{ count: 163, cancelled: 17 }], day_book: [{ count: 2, cancelled: 0 }], day_care: [{ count: 9, cancelled: 0 }] }));
