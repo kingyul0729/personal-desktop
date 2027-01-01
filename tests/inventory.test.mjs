@@ -1499,30 +1499,46 @@ test('user 12-25 가: 첫 해는 전년도 12월 입고(지난 기록)를 1/1 �
 });
 
 // 2026-12-31 사용자: 피부관리 인원 = 평소 직원 성과·예약표 관리 수 + 팀장이 근무하지 않은 날(상담·휴무·연차 등)의 재고체크 총 피부관리 인원
-test('user 12-31: /report off_patients = 팀장 상담·휴무·연차·미기록·미입력 날의 재고체크 인원, 근무일·병원 휴무일은 빼고 · 기록은 그대로', async () => {
+test('user 1-02: /report care_patients — 팀장 근무일은 예약표, 예약표가 비면 재고체크 · 팀장 휴무·연차·상담·기타는 재고체크, 휴무일은 빼고 기록은 그대로', async () => {
   const e = env(); await call(e, '/state');
-  const att = (d, a, et = null) => e.inv.prepare(`INSERT INTO staff_attendance (staff_id, work_date, attendance, etc_type) VALUES (1, ?, ?, ?)`).run(d, a, et);
+  const att = (d, a, et = null, mg = null, id = 1) => e.inv.prepare(`INSERT INTO staff_attendance (staff_id, work_date, attendance, etc_type, managed_count) VALUES (?, ?, ?, ?, ?)`).run(id, d, a, et, mg);
   const day = (d, n) => e.inv.prepare(`INSERT INTO inv_daily (date, patients) VALUES (?, ?)`).run(d, n);
-  att('2026-11-02', '정상근무'); day('2026-11-02', 10);   // 팀장 근무일 → 성과표 쪽
-  att('2026-11-03', '상담'); day('2026-11-03', 8);
-  att('2026-11-04', '휴무'); day('2026-11-04', 5);
-  att('2026-11-05', '연차'); day('2026-11-05', 6);
-  att('2026-11-06', '미기록'); day('2026-11-06', 3);
-  day('2026-11-07', 4);                                    // 팀장 근태 미입력
-  day('2026-11-08', 2);                                    // 일요일(빨간 날)
-  att('2026-11-09', '병원휴무'); day('2026-11-09', 1);
-  e.inv.prepare(`INSERT INTO staff_day_status (work_date, status) VALUES ('2026-11-10', 'clinic_off')`).run(); att('2026-11-10', '휴무'); day('2026-11-10', 7);
-  att('2026-11-11', '기타', 'time'); day('2026-11-11', 9); // 출퇴근 기타 = 근무일
-  att('2026-11-12', '연차'); day('2026-11-12', 0);         // 인원 0은 날로 안 셈
-  const before = e.inv.prepare('SELECT count(*) AS n, sum(patients) AS p FROM inv_daily').get();
+  const book = (d, list) => list.forEach(([staff, kind = 'book', cancelled = 0], i) => e.inv.prepare(`INSERT INTO staff_book (date, kind, time, customer, staff_id, cancelled) VALUES (?, ?, '10:00', ?, ?, ?)`).run(d, kind, `가짜${i}`, staff, cancelled));
+  const want = {}; // 날짜마다 세야 하는 인원(손으로 셈)
+  // ── 팀장 근무일: 예약표 기준 ──
+  att('2026-11-02', '정상근무', null, 2); att('2026-11-02', '정상근무', null, 1, 2); day('2026-11-02', 3);
+  book('2026-11-02', [[1], [1, 'day_book'], [2, 'day_care'], [null], [2, 'book', 1]]); want['2026-11-02'] = 4; // 담당을 안 고른 1줄도 셈, 취소 1줄은 뺌(성과는 3)
+  att('2026-11-03', '정상근무', null, null); book('2026-11-03', [[null], [null], [null]]); want['2026-11-03'] = 3; // 예약표만 넣고 담당을 하나도 안 고른 날(성과 미작성일)
+  att('2026-11-04', '정상근무', null, 6); day('2026-11-04', 6); want['2026-11-04'] = 6;       // 예약표가 없던 날 = 성과에 적은 수 그대로
+  att('2026-11-05', '정상근무', null, null); day('2026-11-05', 9); want['2026-11-05'] = 9;    // 예약표·성과 모두 빈 날 = 재고체크
+  att('2026-11-06', '기타', 'time', null); book('2026-11-06', [[1], [1]]); want['2026-11-06'] = 2; // 출퇴근 기타 + 예약표 있음
+  att('2026-11-07', '기타', 'time', null); day('2026-11-07', 7); want['2026-11-07'] = 7;      // 출퇴근 기타 + 예약표 없음 = 재고체크
+  att('2026-11-09', '정상근무', null, 8); day('2026-11-09', 8); book('2026-11-09', [[null, 'day_care']]); want['2026-11-09'] = 8; // 신환 1줄만 더한 날 — 적어 둔 8명이 1명으로 줄지 않음
+  att('2026-11-21', '정상근무', null, 12); day('2026-11-21', 12); book('2026-11-21', [[1], [1]]); want['2026-11-21'] = 2; // 담당을 고른 날은 예약표가 기준(성과는 아직 안 맞춰진 예전 값)
+  // ── 팀장이 근무하지 않은 날: 재고체크 총 피부관리 인원 ──
+  att('2026-11-10', '상담'); day('2026-11-10', 8); book('2026-11-10', [[1], [1]]); want['2026-11-10'] = 8; // 예약표 2줄과 더하지 않음
+  att('2026-11-11', '휴무'); day('2026-11-11', 5); want['2026-11-11'] = 5;
+  att('2026-11-12', '연차'); day('2026-11-12', 6); want['2026-11-12'] = 6;
+  att('2026-11-13', '미기록'); day('2026-11-13', 3); want['2026-11-13'] = 3;
+  att('2026-11-14', '기타', 'unpaid'); day('2026-11-14', 4); want['2026-11-14'] = 4;          // 무급 기타 — 예전엔 성과표에도 재고체크에도 안 잡혀 빠졌음
+  day('2026-11-16', 2); want['2026-11-16'] = 2;                                                // 팀장 근태 미입력
+  att('2026-11-17', '상담'); book('2026-11-17', [[1], [null]]); want['2026-11-17'] = 2;       // 재고체크를 안 적은 날은 예약표(0명으로 빠지지 않게)
+  att('2026-11-18', '연차'); day('2026-11-18', 0);                                            // 0명은 날로 안 셈
+  // ── 병원 휴무일은 안 셈 ──
+  day('2026-11-08', 2);                                                                        // 일요일
+  att('2026-11-19', '병원휴무'); day('2026-11-19', 1);
+  e.inv.prepare(`INSERT INTO staff_day_status (work_date, status) VALUES ('2026-11-20', 'clinic_off')`).run(); att('2026-11-20', '휴무'); day('2026-11-20', 7);
+  const sum = (to) => Object.entries(want).filter(([d]) => d <= to).reduce((s, [, n]) => s + n, 0), cnt = (to) => Object.keys(want).filter(d => d <= to).length;
+  const snap = () => JSON.stringify([e.inv.prepare('SELECT * FROM inv_daily ORDER BY date').all(), e.inv.prepare('SELECT * FROM staff_attendance ORDER BY id').all(), e.inv.prepare('SELECT * FROM staff_book ORDER BY id').all()]);
+  const before = snap();
   const r = (await call(e, '/report?month=2026-11')).data;
-  assert.equal(r.off_patients, 8 + 5 + 6 + 3 + 4);
-  assert.equal(r.off_days, 5);
-  assert.equal(r.patients, 10 + 8 + 5 + 6 + 3 + 4 + 2 + 1 + 7 + 9); // 일일재고 합은 그대로
-  const mid = (await call(e, '/report?month=2026-11&to=2026-11-04')).data; // 중간 집계 기간만
-  assert.deepEqual([mid.off_patients, mid.off_days], [13, 2]);
-  const now = e.inv.prepare('SELECT count(*) AS n, sum(patients) AS p FROM inv_daily').get();
-  assert.deepEqual([now.n, now.p], [before.n, before.p]);
+  assert.deepEqual([r.care_patients, r.care_days], [sum('2026-11-31'), cnt('2026-11-31')]);
+  for (const d of ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07', '2026-11-08', '2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21']) { // 날짜마다 하나씩 늘려 가며
+    const m = (await call(e, `/report?month=2026-11&to=${d}`)).data;
+    assert.deepEqual([d, m.care_patients, m.care_days], [d, sum(d), cnt(d)]);
+  }
+  assert.equal(snap(), before); // 읽기만
+  assert.equal((await call(e, '/report?month=2026-10')).data.care_patients, 0);
 });
 
 // 2026-12-31 사용자: 마스크 행사가 + 10+3처럼 덤은 받을 때 명세서 사진과 함께 수량·단위를 직접(결제 그대로)

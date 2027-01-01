@@ -2,25 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { recordDays, managedOf, designatedOf, hoursOf, perDay, comparePeriod, reportState, monthChecks, tasksFor } from '../src/app/reportCheck.ts';
 
-test('user 12-12: 기록일수·관리 인원 — 10월까지 예전 기준, 11월부터 성과표, 못 받으면 0이 아니라 null', () => {
-  const perf = [{ id: 1, name: '가', mg_dates: ['2026-11-03', '2026-11-04'], total_managed: 9, total_designated: null, total_hours: 18 }, { id: 2, name: '나', mg_dates: ['2026-11-03'], total_managed: 4, total_designated: 2, total_hours: 9 }];
-  assert.equal(recordDays('2026-11', 20, perf), 2);            // 같은 날 두 명 = 1일
-  assert.equal(recordDays('2026-10', 21, perf), 21);           // 10월은 일일재고 기준 그대로
-  assert.equal(recordDays('2026-11', 20, null), null);         // 조회 실패
-  assert.equal(managedOf('2026-11', 999, perf), 13); assert.equal(managedOf('2026-10', 250, perf), 250); assert.equal(managedOf('2026-12', 1, null), null);
+test('user 1-02: 기록일수·관리 인원 — 10월까지 일일재고 기준, 11월부터 날짜마다 센 수(팀장 근무일 예약표 + 근무 안 한 날 재고체크), 못 받으면 0이 아니라 null', () => {
+  const perf = [{ id: 1, name: '가', total_designated: null, total_hours: 18 }, { id: 2, name: '나', total_designated: 2, total_hours: 9 }];
+  assert.equal(recordDays('2026-11', 20, 22), 22); assert.equal(managedOf('2026-11', 999, 264), 264);
+  assert.equal(recordDays('2026-11', 20, 0), 0); assert.equal(managedOf('2026-11', 999, 0), 0);
+  assert.equal(recordDays('2026-10', 21, 23), 21); assert.equal(managedOf('2026-10', 250, 260), 250); // 10월까지 그대로
+  assert.equal(recordDays('2026-11', 20, null), null); assert.equal(managedOf('2026-12', 1, undefined), null); // 못 받음
   assert.equal(designatedOf(perf), 2); assert.equal(designatedOf([{ id: 1, name: 'a', total_designated: null }]), null); // 미입력은 0명 아님
   assert.equal(hoursOf(perf), 27); assert.equal(perDay(13, 2), 6.5); assert.equal(perDay(13, 0), null); assert.equal(perDay(null, 2), null);
-});
-
-test('user 12-31: 11월부터 관리 인원·기록일수 = 성과표 + 팀장이 근무하지 않은 날의 재고체크 인원·날, 10월까지는 그대로', () => {
-  const perf = [{ id: 1, name: '가', mg_dates: ['2026-11-03', '2026-11-04'], total_managed: 9 }, { id: 2, name: '나', mg_dates: ['2026-11-03'], total_managed: 4 }];
-  assert.equal(managedOf('2026-11', 999, perf, 26), 39);
-  assert.equal(recordDays('2026-11', 20, perf, 5), 7);
-  assert.equal(managedOf('2026-11', 999, perf, 0), 13);
-  assert.equal(managedOf('2026-11', 999, perf, null), null);   // 재고체크를 못 받으면 확인 불가
-  assert.equal(recordDays('2026-11', 20, perf, null), null);
-  assert.equal(managedOf('2026-10', 250, perf, 26), 250);       // 10월까지 일일재고 기준 그대로
-  assert.equal(recordDays('2026-10', 21, perf, 5), 21);
 });
 
 test('user 12-12: 중간 집계는 전월 같은 날짜까지 비교(전월에 없는 날은 마지막 날)', () => {

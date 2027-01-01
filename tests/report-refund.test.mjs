@@ -7,12 +7,12 @@ const bundled = await build({
     contents: `
       import React from 'react';
       import { renderToStaticMarkup } from 'react-dom/server.browser';
-      import { MonthReport, YearReport, VendorShare, burnOf, managedSum } from './src/app/components/inventory/StockReport';
-      export { managedSum, burnOf };
+      import { MonthReport, YearReport, VendorShare, burnOf } from './src/app/components/inventory/StockReport';
+      export { burnOf };
       export const share = (list, total) => renderToStaticMarkup(React.createElement(VendorShare, { list, total }));
       export const month = (a, b, ly) => renderToStaticMarkup(React.createElement(MonthReport, { a, b, ly }));
       export const monthD = (a, b) => renderToStaticMarkup(React.createElement(MonthReport, { a, b, detail: true }));
-      export const monthT = (a, team) => renderToStaticMarkup(React.createElement(MonthReport, { a, b: null, team, today: '2026-12-31' }));
+      export const monthT = (a, team, b = null) => renderToStaticMarkup(React.createElement(MonthReport, { a, b, team, today: '2026-12-31' }));
       export const monthBook = (a, book) => renderToStaticMarkup(React.createElement(MonthReport, { a, b: null, book }));
       export const year = (months, book, buy, today, use) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months, book, buy, today, use }));
       export const yearP = (months, perf, today) => renderToStaticMarkup(React.createElement(YearReport, { year: '2026', months, perf, today }));
@@ -54,7 +54,7 @@ test('user 12-31: 월말 결산 요약 아래 설명 글(집계 기준) 없음 �
 });
 
 test('user 12-12: 연말 피부관리 인원은 결산 요약 운영 현황에 · 12-31: 연말에 예약표 집계 없음', () => {
-  const m = [{ ...rep('2026-10', 1000), patients: 400 }, { ...rep('2026-11', 1000), patients: 553 }];
+  const m = [{ ...rep('2026-10', 1000), care_patients: 400 }, { ...rep('2026-11', 1000), care_patients: 553 }];
   const y = text(ui.year(m, { book: [{ count: 163, cancelled: 17 }], day_book: [{ count: 2, cancelled: 0 }], day_care: [{ count: 9, cancelled: 0 }] }));
   assert.match(y, /피부관리 인원 953 ?명/);
   assert.doesNotMatch(y, /예약표 집계|예약취소|당일예약|신환/);
@@ -85,41 +85,28 @@ test('user 11-29: 월말은 작년 같은 달 기록이 있을 때만 비교', (
   assert.match(text(ui.month(a, b)), /일반 구매 1,800,000원 10월 대비 \+300,000원/); // 일반 구매 전월 비교는 그대로
 });
 
-test('user 12-25: 연말 ① 피부관리 인원 = 1~12월 성과표 관리 수 합 — ④ 직원별 총 관리 수 합계와 같음(10월 이전도 일일재고 인원 안 씀)', () => {
+test('user 1-02: 연말 ① 피부관리 인원 = 달마다 센 수(팀장 근무일 예약표 + 근무 안 한 날 재고체크)의 합 — ③ 직원별 총 관리 수는 성과·예약표 그대로', () => {
   const mo = (i) => `2026-${String(i + 1).padStart(2, '0')}`;
-  const months = Array.from({ length: 12 }, (_, i) => ({ ...rep(mo(i), 1000), patients: i === 9 ? 400 : i === 10 ? 553 : 0 }));
-  const perf = Array.from({ length: 12 }, (_, i) => (i === 9 ? [{ id: 1, name: '가', total_managed: 300, work_days: 20 }, { id: 2, name: '나', total_managed: 150, work_days: 18 }]
-    : i === 10 ? [{ id: 1, name: '가', total_managed: 300, work_days: 20 }, { id: 2, name: '나', total_managed: 260, work_days: 19 }]
-    : [{ id: 1, name: '가', total_managed: 0 }, { id: 2, name: '나', total_managed: null }]));
-  const t = text(ui.yearP(months, perf, '2027-01-05'));
-  assert.match(t, /피부관리 인원 1,010 ?명/); // 10월 450 + 11월 560 (일일재고 400 + 553 = 953 아님)
-  assert.match(t, /합계·평균 1,010/);
-  const fail = perf.map((p, i) => (i === 9 ? null : p)); // 성과를 못 받은 달은 일일재고로 채우지 않음
-  assert.match(text(ui.yearP(months, fail, '2027-01-05')), /피부관리 인원 560 ?명/);
-});
-
-test('user 12-31: 연말 ① 피부관리 인원 = 성과표·예약표 관리 수 + 팀장이 근무하지 않은 날의 재고체크 인원 — ④ 직원 관리 실적은 성과표 그대로', () => {
-  const mo = (i) => `2026-${String(i + 1).padStart(2, '0')}`;
-  const months = Array.from({ length: 12 }, (_, i) => ({ ...rep(mo(i), 1000), patients: 0, off_patients: i === 9 ? 30 : i === 10 ? 45 : 0, off_days: i === 9 ? 3 : i === 10 ? 5 : 0 }));
+  const care = { 9: [480, 23], 10: [605, 26] };
+  const months = Array.from({ length: 12 }, (_, i) => ({ ...rep(mo(i), 1000), patients: i === 9 ? 400 : i === 10 ? 553 : 0, care_patients: care[i]?.[0] ?? 0, care_days: care[i]?.[1] ?? 0 }));
   const perf = Array.from({ length: 12 }, (_, i) => (i === 9 ? [{ id: 1, name: '가', total_managed: 300 }, { id: 2, name: '나', total_managed: 150 }]
     : i === 10 ? [{ id: 1, name: '가', total_managed: 300 }, { id: 2, name: '나', total_managed: 260 }] : [{ id: 1, name: '가', total_managed: 0 }]));
   const t = text(ui.yearP(months, perf, '2027-01-05'));
-  assert.match(t, /피부관리 인원 1,085 ?명/); // 성과표 1,010 + 재고체크 30 + 45
-  assert.match(t, /합계·평균 1,010/);       // 직원별 관리 실적은 성과표만
-  const off = months.map((m, i) => (i === 10 ? { ...m, off_patients: null, off_days: null } : m)); // 재고체크를 못 받은 달은 확인 불가로 빠짐
-  assert.match(text(ui.yearP(off, perf, '2027-01-05')), /피부관리 인원 480 ?명/);
+  assert.match(t, /피부관리 인원 1,085 ?명/); // 480 + 605(일일재고 합 953도, 성과표 합 1,010도 아님)
+  assert.match(t, /합계·평균 1,010/);       // 직원별 관리 실적
+  const miss = months.map((m, i) => (i === 10 ? { ...m, care_patients: null, care_days: null } : m)); // 못 받은 달은 0이 아니라 빠짐
+  assert.match(text(ui.yearP(miss, perf, '2027-01-05')), /피부관리 인원 480 ?명/);
+  assert.match(text(ui.yearP(months, perf.map((p, i) => (i === 9 ? null : p)), '2027-01-05')), /피부관리 인원 1,085 ?명/); // 성과표를 못 받아도 인원은 그대로
 });
 
-test('user 12-31: 월말 관리 인원·기록일수도 성과표 + 팀장이 근무하지 않은 날의 재고체크 인원', () => {
-  const a = { ...rep('2026-11', 1000), patients: 0, off_patients: 45, off_days: 5 };
-  const team = [{ id: 1, name: '가', total_managed: 300, mg_dates: ['2026-11-02', '2026-11-04'] }, { id: 2, name: '나', total_managed: 260, mg_dates: ['2026-11-02'] }];
-  const t = text(ui.monthT(a, team));
-  assert.match(t, /관리 인원 605 ?명/); // 300 + 260 + 45
-  assert.match(t, /기록일수 7 ?일/);    // 성과표 2일 + 재고체크 5일
-});
-
-test('user 11-30: 총 피부관리 인원 = 성과표 관리 수 합', async () => {
-  assert.equal(ui.managedSum([{ total_managed: 58 }, { total_managed: 45 }, { total_managed: 34 }, { total_managed: 42 }, { total_managed: 35 }, { total_managed: null }]), 214);
+test('user 1-02: 월말 관리 인원·기록일수·일평균·지난달 비교도 같은 기준(11월부터), 10월까지는 일일재고 그대로', () => {
+  const a = { ...rep('2026-12', 1000), patients: 1, care_patients: 605, care_days: 20 }, b = { ...rep('2026-11', 1000), patients: 2, care_patients: 600, care_days: 20 };
+  const team = [{ id: 1, name: '가', total_managed: 300, mg_dates: ['2026-12-02'] }, { id: 2, name: '나', total_managed: 260, mg_dates: ['2026-12-02'] }];
+  const t = text(ui.monthT(a, team, b));
+  assert.match(t, /관리 인원 605 ?명 일평균 30\.3 ?명 11월 대비 \+5명/);
+  assert.match(t, /기록일수 20 ?일/);
+  assert.match(text(ui.monthT({ ...a, care_patients: null, care_days: null }, team, b)), /관리 인원 확인 불가/);
+  assert.match(text(ui.monthT({ ...rep('2026-10', 1000), patients: 250, open_days: 21, care_patients: 260, care_days: 22 }, team, null)), /관리 인원 250 ?명.*기록일수 21 ?일/);
 });
 
 test('user 12-12: 업체별 구매 비중 — 금액 큰 업체부터 · 비중 = 업체 ÷ 합계 · 팀장 결제 제외 · 합계가 총 구매금액과 다르면 집계 확인 필요', () => {

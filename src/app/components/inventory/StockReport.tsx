@@ -12,7 +12,7 @@ import { MG_FROM, comparePeriod, designatedOf, hoursOf, managedOf, monthChecks, 
 // 직원 성과표 한 명(GET /api/staff/performance)
 export type MonthStaff = { id: number; name: string; status?: string; work_days?: number | null; total_hours?: number | null; total_managed?: number | null; avg_managed?: number | null; total_designated?: number | null; leave_used?: number | null; remain_leave?: number | null; mg_dates?: string[]; mg_days?: number | null; sat_off_count?: number | null; rate_managed?: number | null; exclusions?: { date: string; reason: string }[] };
 export type MonthRep = { month: string; spend_total: number; spend_general: number; spend_prepaid: number; in_count: number; no_invoice: number; no_amount: number; patients: number; open_days: number;
-  off_patients?: number | null; off_days?: number | null; // 팀장이 근무하지 않은 날의 재고체크 총 피부관리 인원·그런 날 수(2026-12-31)
+  care_patients?: number | null; care_days?: number | null; // 피부관리 인원·날 수(2027-01-02): 팀장 근무일 = 예약표, 근무 안 한 날 = 재고체크 — 못 받으면 null
   usage: { id: number; name: string; stock_unit: string; used: number; per_day: number | null; people?: number | null }[];
   inbound?: { date: string; kind: string; qty: number; bonus_qty: number; amount: number | null; invoice: number; memo: string | null; item_name: string; stock_unit: string; vendor_name: string | null; payment_method: string | null; cancelled_at?: number | null; cancel_reason?: string | null }[];
   prepaid?: { id: number; name: string; stock_unit: string; vendor_stock: number; hospital_stock: number }[];
@@ -99,7 +99,7 @@ export function StockReport({ shown = true }: { shown?: boolean } = {}) {
   const [cmp, setCmp] = useState(() => shiftMonth(todayLocal().slice(0, 7), -2));
   const [year, setYear] = useState(() => todayLocal().slice(0, 4));
   // 2026-12-12 사용자 '조회 기간을 바꿀 때 이전 결과가 섞이지 않게': 받은 자료에 그 기간 이름표(key)를 붙여, 지금 기간과 같을 때만 보여 줌
-  const [rep, setRep] = useState<{ key: string; a: MonthRep | null; b: MonthRep | null; ly?: MonthRep | null; perfA: MonthStaff[] | null; perfB: MonthStaff[] | null; meta: Meta | null; at: string } | null>(null);
+  const [rep, setRep] = useState<{ key: string; a: MonthRep | null; b: MonthRep | null; ly?: MonthRep | null; perfA: MonthStaff[] | null; meta: Meta | null; at: string } | null>(null);
   const [yr, setYr] = useState<{ key: string; months: (MonthRep | null)[]; perf: (MonthStaff[] | null)[]; list: { id: number; name: string; status?: string; remain_leave?: number | null }[] | null; prev: PrevYear | null; meta: Meta | null; at: string; use: YearUse[] | null; useEx: UseExcluded | null; buy: YearBuy } | null>(null);
   const [error, setError] = useState('');
   const [tick, setTick] = useState(0);
@@ -135,9 +135,8 @@ export function StockReport({ shown = true }: { shown?: boolean } = {}) {
       soft(invGet('/report', per.cmpTo ? { month: cmp, to: per.cmpTo } : { month: cmp })),
       per.mid ? Promise.resolve(null) : soft(invGet('/report', { month: lyMonth })), // 중간 집계엔 작년 같은 달(전체)과 견주지 않음
       soft(staffGet('/performance', { month, include_retired: 1 })),
-      soft(staffGet('/performance', per.cmpTo ? { month: cmp, include_retired: 1, to: per.cmpTo } : { month: cmp, include_retired: 1 })),
       soft(invGet('/report-meta', { keys: `close:${month},tasks` })),
-    ]).then(([a, b, ly, pa, pb, meta]) => setRep({ key: mkey, a, b, ly, perfA: Array.isArray(pa) ? pa : null, perfB: Array.isArray(pb) ? pb : null,
+    ]).then(([a, b, ly, pa, meta]) => setRep({ key: mkey, a, b, ly, perfA: Array.isArray(pa) ? pa : null,
       meta: meta ? { closes: meta[`close:${month}`] || [], tasks: meta.tasks || [] } : null, at: now() }));
   }, [tab, month, cmp, tick]);
   useEffect(() => {
@@ -194,7 +193,7 @@ export function StockReport({ shown = true }: { shown?: boolean } = {}) {
           : <button type="button" className="sf-btn is-primary" disabled={pdf?.st === 'make'} onClick={printNow}>{pdf?.st === 'make' ? 'PDF 만드는 중…' : 'PDF로 저장·인쇄'}</button>}</div></div>
     {pdf?.st === 'fail' && <p className="sf-hint is-warn iv-noprint">PDF를 만들지 못했어요. 사파리에서 열어 인쇄해 주세요.</p>}
     {error && <p className="sf-hint is-warn">{error}</p>}
-    {tab === 'month' ? (mr ? (mr.a ? <MonthReport a={mr.a} b={mr.b} ly={mr.ly} team={mr.perfA} bTeam={mr.perfB} mid={per.mid} cmpTo={per.cmpTo} at={mr.at} today={today}
+    {tab === 'month' ? (mr ? (mr.a ? <MonthReport a={mr.a} b={mr.b} ly={mr.ly} team={mr.perfA} mid={per.mid} cmpTo={per.cmpTo} at={mr.at} today={today}
       fails={[...(mr.b ? [] : ['비교 월 재고']), ...(mr.perfA ? [] : ['성과표']), ...(mr.meta ? [] : ['마감 기록'])]} meta={mr.meta}
       onClose={c => saveMeta(`close:${month}`, c)} onTasks={list => saveMeta('tasks', list)} /> : <p className="sf-hint is-warn">재고·결제 자료를 불러오지 못했어요.</p>) : <LoadingBox />)
       : (y ? <YearReport year={year} months={y.months} perf={y.perf} list={y.list} meta={y.meta} at={y.at} today={today} use={y.use} useEx={y.useEx} buy={y.buy}
@@ -203,7 +202,6 @@ export function StockReport({ shown = true }: { shown?: boolean } = {}) {
 }
 
 export { MG_FROM };
-export const managedSum = (rows: { total_managed?: number | null }[]) => rows.reduce((s, r) => s + (Number(r.total_managed) || 0), 0);
 export const won = (v: number) => `${Math.round(v).toLocaleString('ko-KR')}원`;
 export const diff = (a: number, b: number, f: (v: number) => string) => { const d = a - b; return d === 0 ? '0' : `${d > 0 ? '+' : '−'}${f(Math.abs(d))}`; };
 const wonOr = (v: number | null | undefined, miss = '확인 불가') => (v == null ? miss : won(v));
@@ -254,14 +252,14 @@ function TaskTable({ tasks, month, onTasks, readOnly }: { tasks: Task[]; month: 
 }
 
 // 월말 보고 5영역(2026-12-31 사용자 '월말 예약표 집계 삭제', 2026-12-12 사용자 승인 시안 → 같은 날 '재고·사용량 아래로'): ① 월간 결산 요약(3줄) ② 직원 근태·관리 실적(합계 줄) ③ 재고·사용량(상세 보기) ④ 입고·결제 내역 ⑤ 마감 확인사항
-// team/bTeam: undefined = 성과를 넘기지 않음(예전 숫자 그대로) · null = 조회 실패(0으로 보이지 않게 '확인 불가')
-export function MonthReport({ a, b, ly, team, bTeam, mid = false, cmpTo = null, at, today, fails = [], meta, onClose, onTasks, detail = false }: {
-  a: MonthRep; b: MonthRep | null; ly?: MonthRep | null; team?: MonthStaff[] | null; bTeam?: MonthStaff[] | null; mid?: boolean; cmpTo?: string | null; at?: string; today?: string;
+// team: undefined = 성과를 넘기지 않음 · null = 조회 실패
+export function MonthReport({ a, b, ly, team, mid = false, cmpTo = null, at, today, fails = [], meta, onClose, onTasks, detail = false }: {
+  a: MonthRep; b: MonthRep | null; ly?: MonthRep | null; team?: MonthStaff[] | null; mid?: boolean; cmpTo?: string | null; at?: string; today?: string;
   fails?: string[]; meta?: Meta | null; onClose?: (c: Omit<Close, 'at'>) => void; onTasks?: (list: Task[]) => void; detail?: boolean }) {
   const [inv, setInv] = useState(detail); // detail: 재고 상세를 펼친 채로 시작(테스트용)
   const ml = (m: string) => `${m.slice(0, 4)}년 ${Number(m.slice(5))}월`;
-  const perfOf = (r: MonthRep, t: MonthStaff[] | null | undefined) => (t === undefined ? { days: r.month < MG_FROM ? r.open_days : r.open_days, mg: r.patients } : { days: recordDays(r.month, r.open_days, t, r.off_days), mg: managedOf(r.month, r.patients, t, r.off_patients) });
-  const pa = perfOf(a, team), pb = b ? perfOf(b, bTeam) : null;
+  const careOf = (r: MonthRep) => ({ days: recordDays(r.month, r.open_days, r.care_days), mg: managedOf(r.month, r.patients, r.care_patients) });
+  const pa = careOf(a), pb = b ? careOf(b) : null;
   const list = a.payments ? traded(a.payments) : null;
   const totalBuy = a.spend_total; // 2026-12-12 사용자: 총 구매금액 = 이달에 산 금액(환급 입금은 빼지 않고 따로 칸)
   const ended = !mid && !!a.as_of;
@@ -279,7 +277,7 @@ export function MonthReport({ a, b, ly, team, bTeam, mid = false, cmpTo = null, 
   const tsum = (k: keyof MonthStaff) => { const v = rows.filter(x => x[k] != null); return v.length ? Math.round(v.reduce((t, x) => t + Number(x[k]), 0) * 10) / 10 : null; };
   const close = async () => {
     if (need && !await askConfirm({ title: `확인 필요 ${need}건이 남아 있어요`, message: '이대로 마감할까요?', kind: 'ask' })) return;
-    onClose?.({ figures, basis: a.month >= MG_FROM ? '성과표·예약표 + 팀장 근무 안 한 날 재고체크' : '일일재고 기준', staff: rows.map(x => ({ id: x.id, name: x.name, remain_leave: x.remain_leave ?? null })) });
+    onClose?.({ figures, basis: a.month >= MG_FROM ? '팀장 근무일 예약표 + 근무 안 한 날 재고체크' : '일일재고 기준', staff: rows.map(x => ({ id: x.id, name: x.name, remain_leave: x.remain_leave ?? null })) });
   };
   const names = Array.from(new Set([...a.usage, ...(b?.usage || [])].map(u => u.name)));
   const stockOf = (id: number) => a.stock?.find(s => s.id === id), keepOf = (id: number) => a.prepaid?.find(s => s.id === id);
@@ -475,9 +473,9 @@ export function YearReport({ year, months, perf, list, meta, at, today, use, use
     const r = months[i] || null, p = perf ? perf[i] : undefined;
     const future = m > cur, mid = m === cur;
     const has = !!r && (r.spend_total || r.in_count || r.patients || r.usage.length || r.payments?.some(x => x.amount > 0 || (x.lines?.length ?? 0) > 0));
-    // 연말 ① 피부관리 인원 = 1~12월 모두 성과표(예약표 포함) 관리 수 합(2026-12-25 사용자) + 팀장이 근무하지 않은 날(상담·휴무·연차 등)의 재고체크 총 피부관리 인원(2026-12-31 사용자),
-    // 성과나 재고체크를 못 받은 달은 null(월말 보고 10월 이전은 일일재고 그대로)
-    const days = r ? (p === undefined ? r.open_days : recordDays(m, r.open_days, p, r.off_days)) : null, mg = r ? (p === undefined ? r.patients : p && r.off_patients !== null ? managedSum(p) + (r.off_patients || 0) : null) : null;
+    // 연말 ① 피부관리 인원 = 1~12월 모두 서버가 날짜마다 센 수(2027-01-02 사용자: 팀장 근무일 = 예약표, 근무 안 한 날 = 재고체크, 예약표가 없던 달은 성과표),
+    // 못 받은 달은 null(월말 보고 10월 이전은 일일재고 그대로)
+    const days = r ? recordDays(m, r.open_days, r.care_days) : null, mg = r ? r.care_patients ?? null : null;
     const tag = future ? '아직' : !r ? '조회 실패' : mid ? '중간 집계' : !has && !days ? '기록 없음' : '';
     return { m, r, p, future, mid, has, days, mg, dg: p === undefined ? null : designatedOf(p ?? null), hrs: p === undefined ? null : hoursOf(p ?? null), tag };
   });

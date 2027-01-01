@@ -5,21 +5,13 @@ export const MG_FROM = '2026-11'; // 성과표 기준 시작 달(2026-11-30 사�
 
 type Perf = { id: number; name: string; status?: string; mg_dates?: string[]; total_managed?: number | null; total_designated?: number | null; total_hours?: number | null; exclusions?: { date: string; reason: string }[] } ;
 
-// 기록일수: 11월부터 = 관리 수가 집계에 들어간 날(직원 모두의 날짜를 겹치지 않게, 같은 날 여러 명은 1일)
-// + 팀장이 근무하지 않은 날 중 재고체크 총 피부관리 인원이 있는 날(offDays, 2026-12-31 사용자 — 성과표 날짜와 겹치지 않음).
-// 10월까지 = 예전 기준(일일재고 피부관리 인원이 있는 날, 서버 open_days). 성과·재고체크를 못 받았으면 null(0으로 보이지 않게).
-export function recordDays(month: string, openDays: number, perf: Perf[] | null, offDays?: number | null): number | null {
-  if (month < MG_FROM) return openDays || 0;
-  if (!perf || offDays === null) return null;
-  return new Set(perf.flatMap(r => r.mg_dates || [])).size + (offDays || 0);
+// 기록일수·관리 인원(2027-01-02 사용자): 11월부터 = 서버가 날짜마다 센 피부관리 인원(팀장 근무일 = 예약표, 근무 안 한 날 = 재고체크 총 피부관리 인원 — worker/careCount.js)의 날 수·합,
+// 10월까지 = 예전 기준(일일재고 피부관리 인원이 있는 날·합). 못 받았으면 null(0으로 보이지 않게).
+export function recordDays(month: string, openDays: number, careDays?: number | null): number | null {
+  return month < MG_FROM ? openDays || 0 : careDays ?? null;
 }
-// 관리 인원: 11월부터 = 성과표(예약표 포함) 관리 수 합 + 팀장이 근무하지 않은 날(상담·휴무·연차 등)의 재고체크 총 피부관리 인원
-// (2026-12-31 사용자 '근무 안 한 날은 재고체크의 총 관리 인원으로' — 그런 날은 성과표가 직원 관리 수를 빼므로 겹치지 않음),
-// 10월까지는 일일재고 합. 성과나 재고체크를 못 받으면 null.
-export function managedOf(month: string, invPatients: number, perf: Perf[] | null, offPatients?: number | null): number | null {
-  if (month < MG_FROM) return invPatients || 0;
-  if (!perf || offPatients === null) return null;
-  return perf.reduce((s, r) => s + (Number(r.total_managed) || 0), 0) + (offPatients || 0);
+export function managedOf(month: string, invPatients: number, carePatients?: number | null): number | null {
+  return month < MG_FROM ? invPatients || 0 : carePatients ?? null;
 }
 // 지정 환자 수 합: 적힌 값만 더함 — 모두 미입력이면 null(0명으로 바꾸지 않음)
 export function designatedOf(perf: Perf[] | null): number | null {
@@ -78,7 +70,7 @@ export function monthChecks(o: { payments: PayLite[] | null; totalBuy: number | 
     if (x.reason.startsWith('미기록')) out.push({ cat: '근태', text: `${mdd(x.date)} ${r.name} · 근태 미기록`, kind: 'check' });
     if (x.reason === '성과 미작성일') unwritten.add(x.date);
   }
-  for (const d of [...unwritten].sort()) out.push({ cat: '성과표', text: `${mdd(d)} 성과 미작성(모두 빈칸·0명) — 집계에서 빠짐`, kind: 'check' });
+  for (const d of [...unwritten].sort()) out.push({ cat: '성과표', text: `${mdd(d)} 성과 미작성(모두 빈칸·0명) — 직원 관리 수에서 빠짐`, kind: 'check' });
   // 요약과 상세 표가 같은 자료인데 합계가 다르면 집계 오류(단위·대상이 다른 지표끼리는 견주지 않음)
   if (o.totalBuy != null && o.payTableTotal != null && Math.round(o.totalBuy) !== Math.round(o.payTableTotal)) out.push({ cat: '집계', text: `총 구매금액 ${won(o.totalBuy)} ≠ 입고·결제 내역 합계 ${won(o.payTableTotal)}`, kind: 'error' });
   for (const d of o.diffs || []) out.push({ cat: '마감 후 변경', text: `${FIG_LABEL[d.key] || d.key} ${figText(d.key, d.before)} → ${figText(d.key, d.after)}`, kind: 'error' });
